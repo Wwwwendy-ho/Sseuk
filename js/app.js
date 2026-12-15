@@ -8,7 +8,7 @@
 
   const THEMES = [
     // 18 Living Animated Canvas Scenes
-    { id: 'snow-dyn', cat: 'scenes', name: 'Winter Snow', color: 'linear-gradient(135deg,#e0f2fe,#3b82f6)', dynamic: true },
+    { id: 'snow-dyn', cat: 'scenes', name: 'Seoul Snow', color: 'linear-gradient(135deg,#e0f2fe,#3b82f6)', dynamic: true },
     { id: 'marine-dyn', cat: 'scenes', name: 'Marine Reef', color: 'linear-gradient(135deg,#22d3ee,#0284c7)', dynamic: true },
     { id: 'sakura-dyn', cat: 'scenes', name: 'Cherry Wind', color: 'linear-gradient(135deg,#f9a8d4,#fb7185)', dynamic: true },
     { id: 'koi-dyn', cat: 'scenes', name: 'Koi Pond', color: 'linear-gradient(135deg,#fb923c,#113834)', dynamic: true },
@@ -70,6 +70,20 @@
   let consecutiveMisses = 0;
   let lastTapTime = 0;
   let singleTapTimer = null;
+  let tapHintShown = false;
+  let tapHintTimer = null;
+
+  function scheduleTapHintFade(el) {
+    if (!el) return;
+    tapHintShown = true;
+    clearTimeout(tapHintTimer);
+    tapHintTimer = setTimeout(function () {
+      el.classList.add('fade-out');
+      setTimeout(function () {
+        if (el && el.classList) el.classList.add('hidden');
+      }, 480);
+    }, 2400);
+  }
 
   const els = {};
 
@@ -697,17 +711,22 @@
     const front = buildFrontHint(card, cp.level, false);
     const isLong = card.ko.length >= 6;
     const cardStageObj = C.getStage(cardStageId);
+    const showPrompt = idx === 0 && !tapHintShown && !item.revealed && Boolean(front.prompt);
 
     slide.innerHTML =
       '<div class="card-stage" data-card-id="' + card.id + '">' +
         renderEyebrowHtml(cardStageObj ? cardStageObj.title : stage.title, cardStageId) +
         '<div class="ko-hero ' + (isLong ? 'long-phrase' : '') + '">' + card.ko + '</div>' +
         (front.rom ? '<div class="rom-hint">' + front.rom + '</div>' : '') +
-        '<div class="tap-prompt ' + (item.revealed ? 'hidden' : '') + '">' + front.prompt + '</div>' +
+        (showPrompt ? '<div class="tap-prompt">' + front.prompt + '</div>' : '') +
         '<div class="reveal-box ' + (item.revealed ? '' : 'hidden') + '">' +
           buildRevealHtml(card, cp.level, cardStageId) +
         '</div>' +
       '</div>';
+
+    if (showPrompt && state.onboarded) {
+      scheduleTapHintFade(slide.querySelector('.tap-prompt'));
+    }
 
     wireScaffoldButtons(slide);
 
@@ -724,7 +743,8 @@
       lastTapTime = now;
       singleTapTimer = setTimeout(function () {
         item.revealed = !item.revealed;
-        slide.querySelector('.tap-prompt').classList.toggle('hidden', item.revealed);
+        const promptEl = slide.querySelector('.tap-prompt');
+        if (promptEl) promptEl.classList.add('hidden');
         slide.querySelector('.reveal-box').classList.toggle('hidden', !item.revealed);
         playCardAudio(card, 1);
       }, 220);
@@ -753,13 +773,14 @@
     const cp = F.getStageCheckpoint(state, cardStageId);
     const front = buildFrontHint(card, cp.level, true);
     const isLong = card.ko.length >= 6;
+    const showAnkiPrompt = ankiIdx === 0 && !tapHintShown && !ankiRevealed && Boolean(front.prompt);
 
     els.ankiWrap.innerHTML =
       '<div class="card-stage" id="anki-card-tap">' +
         renderEyebrowHtml(stage.title, cardStageId) +
         '<div class="ko-hero ' + (isLong ? 'long-phrase' : '') + '">' + card.ko + '</div>' +
         ((!ankiRevealed && front.rom) ? '<div class="rom-hint">' + front.rom + '</div>' : '') +
-        (!ankiRevealed ? '<div class="tap-prompt">' + front.prompt + '</div>' : '') +
+        (showAnkiPrompt ? '<div class="tap-prompt">' + front.prompt + '</div>' : '') +
         (ankiRevealed
           ? '<div class="reveal-box">' + buildRevealHtml(card, cp.level, cardStageId) + '</div>'
           : '') +
@@ -776,6 +797,9 @@
       '</div>';
 
     wireScaffoldButtons(els.ankiWrap);
+    if (showAnkiPrompt && state.onboarded) {
+      scheduleTapHintFade(els.ankiWrap.querySelector('.tap-prompt'));
+    }
 
     const revealFn = function () {
       if (!ankiRevealed) {

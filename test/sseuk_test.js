@@ -191,9 +191,21 @@ function startServer() {
       assert(mp3.size > 1000, `${id}.mp3 should be > 1KB`);
     }
 
-    // Verify Hangul Scroll build-up (Start from zero -> Vowels -> Consonants -> Syllable Bits 사/서/국)
+    // Verify Hangul Scroll build-up + first-card-only auto-fading tap prompt
     await page.click('#ob-zero-btn');
     await page.waitForSelector('#modal-root.hidden', { state: 'attached' });
+    const promptInit = await page.evaluate(() => ({
+      slide0Count: document.querySelectorAll('.feed-slide[data-slide-idx="0"] .tap-prompt').length,
+      otherCount: document.querySelectorAll('.feed-slide:not([data-slide-idx="0"]) .tap-prompt').length
+    }));
+    assert.strictEqual(promptInit.slide0Count, 1, 'First card should show tap-prompt initially');
+    assert.strictEqual(promptInit.otherCount, 0, 'Cards after the first should NOT show tap-prompt');
+    await page.waitForTimeout(3000);
+    const promptFaded = await page.evaluate(() => {
+      const el = document.querySelector('.feed-slide[data-slide-idx="0"] .tap-prompt');
+      return !el || el.classList.contains('hidden') || el.classList.contains('fade-out') || getComputedStyle(el).opacity === '0';
+    });
+    assert.strictEqual(promptFaded, true, 'First card tap-prompt should auto-fade after a couple seconds');
     const hangulRamp = await page.evaluate(() => ({
       sa: Boolean(document.querySelector('[data-card-id="sy-sa"]')),
       seo: Boolean(document.querySelector('[data-card-id="sy-seo"]')),
@@ -224,13 +236,15 @@ function startServer() {
     await page.click('[data-pick-stage="beg-survival"]');
     await page.waitForSelector('#sheet-root.hidden', { state: 'attached' });
 
-    // Check 36 themes across 3 category tabs + general theme names + scene animation
-    const forbiddenRe = /Seoul|Han |Hanji|Jeju|Namsan|Busan|Onggi|Hinoki|Sumi|Washi/;
+    // Check 36 themes across 3 category tabs + general theme names (with Seoul Snow kept) + scene animation
+    const forbiddenRe = /Han |Hanji|Jeju|Namsan|Busan|Onggi|Hinoki|Sumi|Washi/;
     const allThemeNames = [];
     await page.click('#rail-theme');
     const scenesCount = await page.locator('#sheet-root [data-pick-theme]').count();
     assert.strictEqual(scenesCount, 18, `Expected 18 animated scenes, got ${scenesCount}`);
-    allThemeNames.push(...(await page.locator('#sheet-root [data-pick-theme]').allTextContents()));
+    const sceneNames = await page.locator('#sheet-root [data-pick-theme]').allTextContents();
+    assert(sceneNames.some((n) => n.includes('Seoul Snow')), 'Seoul Snow title should be kept');
+    allThemeNames.push(...sceneNames);
     await page.screenshot({ path: path.join(SHOTS_DIR, '27-v8-themes-36.png') });
 
     await page.click('[data-theme-cat="craft"]');
@@ -262,6 +276,19 @@ function startServer() {
       assert.notStrictEqual(frameA, frameB, `${sc.id} should animate`);
       if (sc.shot) await page.screenshot({ path: path.join(SHOTS_DIR, sc.shot) });
     }
+
+    // Also capture Desktop (1440x900) Rainy Cafe screenshot
+    const deskCtx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const deskPage = await deskCtx.newPage();
+    await deskPage.goto(baseUrl, { waitUntil: 'networkidle' });
+    await deskPage.click('#ob-basics-btn');
+    await deskPage.waitForSelector('#modal-root.hidden', { state: 'attached' });
+    await deskPage.click('#rail-theme');
+    await deskPage.click('[data-pick-theme="cafe-dyn"]');
+    await deskPage.click('#sheet-close');
+    await deskPage.waitForTimeout(380);
+    await deskPage.screenshot({ path: path.join(SHOTS_DIR, '38-v11-rainy-cafe-desktop.png') });
+    await deskCtx.close();
 
     // Check spoken pronunciation bracket [감사함니다] in Notes for 감사합니다 (s-thx)
     await page.evaluate(() => {

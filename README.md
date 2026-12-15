@@ -19,7 +19,7 @@ TikTok-style Korean doomscrolling & FSRS-6 Anki PWA — from **Hangul letters & 
 - **Spoken Pronunciation & Reading Checkpoints**: Spoken-Korean pronunciation brackets (e.g. `[감사함니다]`) and a 4-dot **Checkpoints** progress bar (`Guided` → `Hints` → `Hangul` → `Solo`) inside **Progress** so learners transition smoothly to reading pure Korean.
 
 ## 36 Customizable Themes
-- **18 Living Animated Scenes**: 60fps Canvas 2D scenes including `Winter Snow`, `Marine Reef`, `Cherry Wind`, `Koi Pond`, `Sky Lanterns`, `Autumn Leaves`, `Northern Lights`, `Firefly Woods`, `Neon Rain`, `Shooting Stars`, `Pastel Clouds`, `Meadow Wings`, `Rainy Cafe`, `Dandelion`, `Deep Biolume`, `Campfire`, `Night River`, and `Misty Bamboo`.
+- **18 Living Animated Scenes**: 60fps Canvas 2D scenes including `Seoul Snow`, `Marine Reef`, `Cherry Wind`, `Koi Pond`, `Sky Lanterns`, `Autumn Leaves`, `Northern Lights`, `Firefly Woods`, `Neon Rain`, `Shooting Stars`, `Pastel Clouds`, `Meadow Wings`, `Rainy Cafe`, `Dandelion`, `Deep Biolume`, `Campfire`, `Night River`, and `Misty Bamboo`.
 - **10 Craft & Paper Textures**: `Warm Paper`, `Cedar Wood`, `Pale Pine`, `Jade Tile`, `Lattice Slate`, `Charcoal Linen`, `Blush Paper`, `Terracotta`, `Sage Paper`, and `Draft Grid`.
 - **8 Mood Palettes**: `Basalt`, `Twilight`, `Deep Cove`, `Oat Latte`, `Lilac Mist`, `Mulberry`, `Forest Moss`, and `5mm Grid`.
 

@@ -1119,66 +1119,126 @@
     ctx.globalAlpha = 1;
   }
 
-  // Reworked Scene 3: Cozy Rainy Cafe Window at Night
+  // Reworked Scene 3: Warm-vs-Cool Rainy Cafe Window at Twilight
   function initCafe() {
     const warmBokeh = getGlowSprite('cafe-warm-bokeh', [
       [0, 'rgba(251, 191, 36, 0.85)'],
-      [0.65, 'rgba(251, 191, 36, 0.35)'],
+      [0.55, 'rgba(251, 191, 36, 0.36)'],
       [1, 'rgba(251, 191, 36, 0)']
     ]);
     const tailBokeh = getGlowSprite('cafe-tail-bokeh', [
       [0, 'rgba(251, 113, 133, 0.82)'],
-      [0.65, 'rgba(251, 113, 133, 0.32)'],
+      [0.55, 'rgba(251, 113, 133, 0.30)'],
       [1, 'rgba(251, 113, 133, 0)']
     ]);
+    const coolBokeh = getGlowSprite('cafe-cool-bokeh', [
+      [0, 'rgba(125, 211, 252, 0.72)'],
+      [0.55, 'rgba(96, 165, 250, 0.28)'],
+      [1, 'rgba(96, 165, 250, 0)']
+    ]);
     const lampHalo = getGlowSprite('cafe-lamp-halo', [
-      [0, 'rgba(254, 240, 138, 0.72)'],
-      [0.4, 'rgba(251, 191, 36, 0.28)'],
+      [0, 'rgba(254, 240, 138, 0.80)'],
+      [0.4, 'rgba(251, 191, 36, 0.32)'],
       [1, 'rgba(251, 191, 36, 0)']
     ]);
+    const fairyHalo = getGlowSprite('cafe-fairy-halo', [
+      [0, 'rgba(254, 243, 199, 0.88)'],
+      [0.45, 'rgba(251, 191, 36, 0.34)'],
+      [1, 'rgba(251, 191, 36, 0)']
+    ]);
+    const candleHalo = getGlowSprite('cafe-candle-halo', [
+      [0, 'rgba(253, 224, 71, 0.78)'],
+      [0.45, 'rgba(249, 115, 22, 0.28)'],
+      [1, 'rgba(249, 115, 22, 0)']
+    ]);
+
+    const sillY = h * 0.865;
+    const streetGrad = ctx.createLinearGradient(0, h * 0.66, 0, sillY);
+    streetGrad.addColorStop(0, 'rgba(15, 23, 42, 0)');
+    streetGrad.addColorStop(1, 'rgba(10, 14, 24, 0.68)');
+
+    const lampConeGrad = ctx.createLinearGradient(0, 0, 0, h * 0.34);
+    lampConeGrad.addColorStop(0, 'rgba(253, 224, 71, 0.14)');
+    lampConeGrad.addColorStop(0.55, 'rgba(251, 191, 36, 0.05)');
+    lampConeGrad.addColorStop(1, 'rgba(251, 191, 36, 0)');
+
+    const sillGrad = ctx.createLinearGradient(0, sillY, 0, h);
+    sillGrad.addColorStop(0, '#3d261a');
+    sillGrad.addColorStop(0.18, '#2b1a11');
+    sillGrad.addColorStop(1, '#140c08');
+
+    // Across-the-street twilight buildings & warm glowing windows
+    const buildings = [];
+    let bx = 0;
+    let bIdx = 0;
+    while (bx < w) {
+      const bw = Math.max(46, Math.min(92, w * rand(0.14, 0.23)));
+      const bh = h * rand(0.16, 0.34);
+      const topY = sillY - bh;
+      const wins = [];
+      const cols = Math.max(2, Math.floor(bw / 22));
+      const rows = Math.max(2, Math.floor(bh / 34));
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          if ((r + c + bIdx) % 3 === 0 || (r === rows - 1 && c % 2 === 0)) {
+            wins.push({
+              x: bx + 10 + c * ((bw - 18) / cols),
+              y: topY + 14 + r * 26,
+              w: r === rows - 1 ? 12 : 8,
+              h: r === rows - 1 ? 16 : 11,
+              warm: (c + bIdx) % 4 !== 0
+            });
+          }
+        }
+      }
+      buildings.push({ x: bx, w: bw, topY: topY, h: bh, wins: wins });
+      bx += bw + 4;
+      bIdx += 1;
+    }
 
     const bokeh = [];
-    for (let i = 0; i < 14; i++) {
+    for (let i = 0; i < 16; i++) {
+      const pick = i % 5;
       bokeh.push({
         x: rand(w * 0.06, w * 0.94),
-        y: rand(h * 0.24, h * 0.86),
-        r: rand(18, 42),
+        y: rand(h * 0.22, sillY - 24),
+        r: rand(18, 40),
         phase: rand(0, 6.28),
-        sprite: i % 3 !== 0 ? warmBokeh : tailBokeh
+        sprite: pick === 0 ? tailBokeh : (pick === 1 ? coolBokeh : warmBokeh)
       });
     }
 
     const extRain = [];
-    for (let i = 0; i < 42; i++) {
+    for (let i = 0; i < 55; i++) {
       extRain.push({
         x: rand(-20, w + 40),
-        y: rand(0, h * 0.9),
+        y: rand(0, sillY),
         len: rand(14, 28),
-        vy: rand(260, 400),
-        vx: -48,
-        alpha: rand(0.08, 0.18)
+        vy: rand(280, 430),
+        vx: -54,
+        alpha: rand(0.10, 0.22)
       });
     }
 
     const beads = [];
-    for (let i = 0; i < 38; i++) {
+    for (let i = 0; i < 45; i++) {
       beads.push({
-        x: rand(14, w - 14),
-        y: rand(h * 0.17, h * 0.87),
-        r: rand(1.1, 2.4)
+        x: rand(16, w - 16),
+        y: rand(h * 0.16, sillY - 8),
+        r: rand(1.1, 2.3)
       });
     }
 
     const rivulets = [];
-    for (let i = 0; i < 14; i++) {
+    for (let i = 0; i < 16; i++) {
       rivulets.push({
-        x: rand(18, w - 18),
-        y: rand(h * 0.16, h * 0.85),
-        r: rand(2.2, 3.8),
-        vy: rand(18, 48),
+        x: rand(20, w - 20),
+        y: rand(h * 0.16, sillY - 12),
+        r: rand(2.3, 3.8),
+        vy: rand(18, 46),
         pause: rand(0, 1.5),
         wobble: rand(0, 6.28),
-        trail: rand(22, 54)
+        trail: rand(26, 58)
       });
     }
 
@@ -1187,24 +1247,56 @@
       steam.push({ phase: i * 2.1, offset: i * 0.33 });
     }
 
-    state = { lampHalo, bokeh, extRain, beads, rivulets, steam };
+    state = {
+      warmBokeh, tailBokeh, coolBokeh, lampHalo, fairyHalo, candleHalo,
+      streetGrad, lampConeGrad, sillGrad,
+      buildings, bokeh, extRain, beads, rivulets, steam
+    };
   }
 
   function drawCafe(dt) {
-    // 1. Exterior streetlamp & taillight bokeh
+    const frameW = Math.max(10, Math.min(20, w * 0.032));
+    const transomY = h * 0.155;
+    const sillY = h * 0.865;
+
+    // -------- LAYER 1 & 2: Outside Street + Glass Raindrops (clipped to window pane) --------
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(frameW, 0, Math.max(10, w - frameW * 2), sillY);
+    ctx.clip();
+
+    // 1a. Distant across-the-street twilight buildings & warm glowing windows
+    ctx.fillStyle = 'rgba(11, 16, 28, 0.72)';
+    for (const b of state.buildings) {
+      ctx.fillRect(b.x, b.topY, b.w, b.h);
+    }
+    for (const b of state.buildings) {
+      for (const wn of b.wins) {
+        ctx.fillStyle = wn.warm ? 'rgba(251, 191, 36, 0.24)' : 'rgba(253, 186, 116, 0.17)';
+        ctx.fillRect(wn.x, wn.y, wn.w, wn.h);
+        // Subtle wet-pavement reflection below storefront windows
+        ctx.fillStyle = wn.warm ? 'rgba(251, 191, 36, 0.07)' : 'rgba(253, 186, 116, 0.05)';
+        ctx.fillRect(wn.x + 1, sillY - 22, wn.w - 2, 22);
+      }
+    }
+
+    ctx.fillStyle = state.streetGrad;
+    ctx.fillRect(frameW, h * 0.66, w - frameW * 2, sillY - h * 0.66);
+
+    // 1b. Multi-colored exterior bokeh orbs
     for (const b of state.bokeh) {
       b.phase += dt * 0.85;
-      ctx.globalAlpha = 0.14 + 0.08 * Math.sin(b.phase);
+      ctx.globalAlpha = 0.16 + 0.09 * Math.sin(b.phase);
       ctx.drawImage(b.sprite, b.x - b.r, b.y - b.r, b.r * 2, b.r * 2);
     }
 
-    // 2. Soft diagonal rain streaks outside window
-    ctx.strokeStyle = '#e2e8f0';
-    ctx.lineWidth = 1;
+    // 1c. Exterior slanted rain streaks
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.lineWidth = 1.05;
     for (const r of state.extRain) {
       r.x += r.vx * dt;
       r.y += r.vy * dt;
-      if (r.y > h * 0.92) { r.y = -20; r.x = rand(-20, w + 50); }
+      if (r.y > sillY + 10) { r.y = -20; r.x = rand(-20, w + 50); }
       ctx.globalAlpha = r.alpha;
       ctx.beginPath();
       ctx.moveTo(r.x, r.y);
@@ -1213,8 +1305,8 @@
     }
     ctx.globalAlpha = 1;
 
-    // 3. Static condensation beads on the glass
-    ctx.fillStyle = 'rgba(226, 232, 240, 0.18)';
+    // 2a. Static glass condensation beads
+    ctx.fillStyle = 'rgba(226, 232, 240, 0.20)';
     ctx.beginPath();
     for (const b of state.beads) {
       ctx.moveTo(b.x + b.r, b.y);
@@ -1222,7 +1314,17 @@
     }
     ctx.fill();
 
-    // 4. Meandering gravity-pulled raindrops + glistening vertical trails
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.42)';
+    ctx.beginPath();
+    for (const b of state.beads) {
+      const gx = b.x - b.r * 0.32;
+      const gy = b.y - b.r * 0.32;
+      ctx.moveTo(gx + b.r * 0.28, gy);
+      ctx.arc(gx, gy, b.r * 0.28, 0, Math.PI * 2);
+    }
+    ctx.fill();
+
+    // 2b. Glossy meandering glass raindrops + wet trails
     for (const d of state.rivulets) {
       if (d.pause > 0) {
         d.pause -= dt;
@@ -1230,109 +1332,273 @@
         d.y += d.vy * dt;
         d.wobble += dt * 3.2;
         d.x += Math.sin(d.wobble) * 5 * dt;
-        if (d.y > h * 0.89) {
-          d.y = h * 0.17;
-          d.x = rand(18, w - 18);
+        if (d.y > sillY - 4) {
+          d.y = transomY + 4;
+          d.x = rand(frameW + 10, w - frameW - 10);
           d.pause = rand(0.2, 1.4);
         }
       }
-      ctx.strokeStyle = 'rgba(226, 232, 240, 0.14)';
-      ctx.lineWidth = d.r * 0.65;
+      const trailTop = Math.max(transomY, d.y - d.trail);
+      const midX = d.x - Math.sin(d.wobble) * 3.2;
+      ctx.strokeStyle = 'rgba(226, 232, 240, 0.16)';
+      ctx.lineWidth = d.r * 0.62;
       ctx.beginPath();
-      ctx.moveTo(d.x, Math.max(h * 0.16, d.y - d.trail));
-      ctx.quadraticCurveTo(d.x - Math.sin(d.wobble) * 3, d.y - d.trail * 0.5, d.x, d.y);
+      ctx.moveTo(d.x, trailTop);
+      ctx.quadraticCurveTo(midX, (trailTop + d.y) * 0.5, d.x, d.y);
       ctx.stroke();
 
-      ctx.fillStyle = 'rgba(226, 232, 240, 0.34)';
+      // Pinned micro-beads along trail
+      ctx.fillStyle = 'rgba(226, 232, 240, 0.24)';
+      ctx.beginPath();
+      ctx.arc(midX, trailTop + (d.y - trailTop) * 0.38, d.r * 0.34, 0, Math.PI * 2);
+      ctx.arc(d.x - Math.sin(d.wobble) * 1.4, trailTop + (d.y - trailTop) * 0.72, d.r * 0.30, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Drop lower rim shadow + translucent lens + specular highlight
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.35)';
+      ctx.beginPath();
+      ctx.arc(d.x, d.y + 0.7, d.r, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = 'rgba(226, 232, 240, 0.38)';
       ctx.beginPath();
       ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.68)';
       ctx.beginPath();
-      ctx.arc(d.x - d.r * 0.3, d.y - d.r * 0.3, d.r * 0.32, 0, Math.PI * 2);
+      ctx.arc(d.x - d.r * 0.32, d.y - d.r * 0.32, d.r * 0.34, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    // 5. Warm cafe interior window frame & transom
-    const transomY = h * 0.16;
-    const sillY = h * 0.89;
-    ctx.fillStyle = 'rgba(20, 13, 9, 0.72)';
+    ctx.restore(); // End glass clip
+
+    // -------- LAYER 3: Warm Cozy Cafe Interior Framing (unclipped) --------
+    // 3a. Walnut wood window jambs, upper transom & slim mullions
+    ctx.fillStyle = '#24160e';
+    ctx.fillRect(0, 0, frameW, sillY);
+    ctx.fillRect(w - frameW, 0, frameW, sillY);
     ctx.fillRect(0, transomY - 3, w, 6);
+    ctx.fillRect(w * 0.34 - 2, 0, 4, transomY);
+    ctx.fillRect(w * 0.66 - 2, 0, 4, transomY);
+
+    // Subtle warm bevels on wood frame
+    ctx.fillStyle = 'rgba(217, 159, 68, 0.18)';
+    ctx.fillRect(frameW - 1.5, 0, 1.5, sillY);
+    ctx.fillRect(w - frameW, 0, 1.5, sillY);
+    ctx.fillRect(0, transomY + 2, w, 1.2);
+
+    // Walnut wood counter/sill at bottom
+    ctx.fillStyle = state.sillGrad;
     ctx.fillRect(0, sillY, w, h - sillY);
-    ctx.fillStyle = 'rgba(120, 74, 42, 0.26)';
+    ctx.fillStyle = 'rgba(251, 191, 36, 0.22)';
     ctx.fillRect(0, sillY, w, 2);
 
-    // 6. Two hanging brass pendant cafe lamps (upper-left & upper-right corners)
-    const lampXs = [w * 0.14, w * 0.86];
-    const lampY = h * 0.125;
+    // 3b. Draped warm fairy string lights along upper transom
+    const spanW = w - frameW * 2;
+    const midX = w * 0.5;
+    ctx.strokeStyle = 'rgba(46, 30, 20, 0.72)';
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.moveTo(frameW, transomY + 2);
+    ctx.quadraticCurveTo((frameW + midX) * 0.5, transomY + 24, midX, transomY + 3);
+    ctx.quadraticCurveTo((midX + w - frameW) * 0.5, transomY + 24, w - frameW, transomY + 2);
+    ctx.stroke();
+
+    for (let i = 1; i <= 9; i++) {
+      const u = i / 10;
+      const fx = frameW + u * spanW;
+      const localU = (u < 0.5) ? (u * 2) : ((u - 0.5) * 2);
+      const fy = transomY + 2 + Math.sin(localU * Math.PI) * 18;
+      const tw = 0.72 + 0.28 * Math.sin(elapsed * 2.4 + i * 1.1);
+      ctx.globalAlpha = 0.55 * tw;
+      ctx.drawImage(state.fairyHalo, fx - 12, fy - 12, 24, 24);
+      ctx.globalAlpha = 0.92 * tw;
+      ctx.fillStyle = '#fffbeb';
+      ctx.beginPath();
+      ctx.arc(fx, fy, 1.9, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // 3c. Two hanging brass cafe pendant lamps (left & right corners)
+    const lampXs = [w * 0.15, w * 0.85];
+    const lampY = h < 460 ? h * 0.11 : h * 0.125;
     for (let i = 0; i < lampXs.length; i++) {
       const lx = lampXs[i];
-      ctx.globalAlpha = 0.52 + 0.08 * Math.sin(elapsed * 2 + i);
-      ctx.drawImage(state.lampHalo, lx - 48, lampY - 24, 96, 96);
+      const sway = 0.92 + 0.08 * Math.sin(elapsed * 1.9 + i);
+
+      // Soft downward golden light cone
+      ctx.save();
+      ctx.translate(lx, lampY + 4);
+      ctx.globalAlpha = sway;
+      ctx.fillStyle = state.lampConeGrad;
+      ctx.beginPath();
+      ctx.moveTo(-16, 0);
+      ctx.lineTo(16, 0);
+      ctx.lineTo(66, h * 0.34);
+      ctx.lineTo(-66, h * 0.34);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
+      ctx.globalAlpha = 0.62 * sway;
+      ctx.drawImage(state.lampHalo, lx - 52, lampY - 26, 104, 104);
       ctx.globalAlpha = 1;
 
-      ctx.strokeStyle = 'rgba(38, 28, 20, 0.88)';
+      ctx.strokeStyle = 'rgba(38, 28, 20, 0.92)';
       ctx.lineWidth = 1.6;
       ctx.beginPath();
       ctx.moveTo(lx, 0);
-      ctx.lineTo(lx, lampY - 9);
+      ctx.lineTo(lx, lampY - 10);
       ctx.stroke();
 
-      ctx.fillStyle = 'rgba(46, 32, 20, 0.92)';
-      ctx.strokeStyle = 'rgba(217, 159, 68, 0.45)';
-      ctx.lineWidth = 1;
+      // Flared dark-brass dome shade + warm inner lip
+      ctx.fillStyle = '#2a1c13';
+      ctx.strokeStyle = 'rgba(217, 159, 68, 0.58)';
+      ctx.lineWidth = 1.1;
       ctx.beginPath();
-      ctx.moveTo(lx - 4, lampY - 10);
-      ctx.lineTo(lx + 4, lampY - 10);
-      ctx.quadraticCurveTo(lx + 16, lampY - 4, lx + 17, lampY + 4);
-      ctx.lineTo(lx - 17, lampY + 4);
-      ctx.quadraticCurveTo(lx - 16, lampY - 4, lx - 4, lampY - 10);
+      ctx.moveTo(lx - 4, lampY - 11);
+      ctx.lineTo(lx + 4, lampY - 11);
+      ctx.quadraticCurveTo(lx + 18, lampY - 4, lx + 19, lampY + 4);
+      ctx.lineTo(lx - 19, lampY + 4);
+      ctx.quadraticCurveTo(lx - 18, lampY - 4, lx - 4, lampY - 11);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
 
       ctx.fillStyle = '#fef08a';
       ctx.beginPath();
-      ctx.arc(lx, lampY + 5, 3.6, 0, Math.PI * 2);
+      ctx.arc(lx, lampY + 5, 3.8, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    // 7. Steaming coffee mug on bottom-left window sill
-    const mx = Math.max(46, w * 0.17);
-    const my = sillY;
-    ctx.save();
-    ctx.fillStyle = 'rgba(44, 30, 22, 0.90)';
-    ctx.strokeStyle = 'rgba(214, 184, 150, 0.35)';
-    ctx.lineWidth = 1.2;
-    ctx.beginPath();
-    ctx.roundRect(mx - 12, my - 21, 24, 21, [2, 2, 6, 6]);
-    ctx.fill();
-    ctx.stroke();
+    // 3d. Cozy tabletop vignette resting ON the wooden sill (skip only on ultra-short landscape)
+    if (h >= 460) {
+      // Left: Cream ceramic coffee cup on saucer + rising steam
+      const mx = Math.max(52, w * 0.17);
+      const my = sillY;
+      ctx.save();
 
-    // C-handle
-    ctx.strokeStyle = 'rgba(44, 30, 22, 0.90)';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.arc(mx + 12, my - 11, 5.5, -Math.PI * 0.45, Math.PI * 0.45);
-    ctx.stroke();
-
-    // Rising translucent steam wisps
-    ctx.strokeStyle = '#f5ede2';
-    ctx.lineWidth = 1.5;
-    ctx.lineCap = 'round';
-    for (const s of state.steam) {
-      const t = (elapsed * 0.38 + s.offset) % 1;
-      const sx = mx + (s.offset - 0.33) * 14 + Math.sin(t * 5 + s.phase) * 4;
-      const sy = my - 24 - t * 34;
-      ctx.globalAlpha = Math.sin(t * Math.PI) * 0.28;
+      // Saucer
+      ctx.fillStyle = '#8b735b';
+      ctx.strokeStyle = 'rgba(254, 243, 199, 0.32)';
+      ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.moveTo(sx, sy + 10);
-      ctx.quadraticCurveTo(sx + Math.cos(t * 6 + s.phase) * 5, sy + 5, sx, sy);
+      ctx.ellipse(mx, my + 0.5, 19, 3.2, 0, 0, Math.PI * 2);
+      ctx.fill();
       ctx.stroke();
+
+      // Cup body
+      ctx.fillStyle = '#d6c7b2';
+      ctx.strokeStyle = 'rgba(255, 251, 235, 0.45)';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.roundRect(mx - 12, my - 20, 24, 19, [2, 2, 7, 7]);
+      ctx.fill();
+      ctx.stroke();
+
+      // Warm coffee rim peek + C-handle
+      ctx.fillStyle = '#451a03';
+      ctx.beginPath();
+      ctx.ellipse(mx, my - 19, 10, 2.2, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = '#d6c7b2';
+      ctx.lineWidth = 2.8;
+      ctx.beginPath();
+      ctx.arc(mx + 12, my - 11, 5.2, -Math.PI * 0.45, Math.PI * 0.45);
+      ctx.stroke();
+
+      // Rising translucent steam wisps
+      ctx.strokeStyle = '#fef3c7';
+      ctx.lineWidth = 1.5;
+      ctx.lineCap = 'round';
+      for (const s of state.steam) {
+        const t = (elapsed * 0.38 + s.offset) % 1;
+        const sx = mx + (s.offset - 0.33) * 14 + Math.sin(t * 5 + s.phase) * 4;
+        const sy = my - 24 - t * 36;
+        ctx.globalAlpha = Math.sin(t * Math.PI) * 0.34;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy + 10);
+        ctx.quadraticCurveTo(sx + Math.cos(t * 6 + s.phase) * 5, sy + 5, sx, sy);
+        ctx.stroke();
+      }
+      ctx.restore();
+      ctx.globalAlpha = 1;
+
+      // Beside cup: Warm glowing votive candle
+      const cx = Math.max(mx + 40, w * 0.29);
+      const flicker = 0.8 + 0.2 * Math.sin(elapsed * 7.5);
+      ctx.globalAlpha = 0.55 * flicker;
+      ctx.drawImage(state.candleHalo, cx - 26, my - 30, 52, 52);
+      ctx.globalAlpha = 1;
+
+      ctx.fillStyle = 'rgba(251, 191, 36, 0.24)';
+      ctx.strokeStyle = 'rgba(254, 215, 170, 0.45)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.roundRect(cx - 7, my - 13, 14, 13, [2, 2, 3, 3]);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.ellipse(cx + Math.sin(elapsed * 9) * 0.6, my - 15.5, 2.1, 3.6, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(cx, my - 15, 1.0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Right-of-center (clear of right-rail): Terracotta pot with trailing plant leaves
+      const px = Math.min(w - 86, w * 0.72);
+      ctx.fillStyle = '#9a3412';
+      ctx.strokeStyle = 'rgba(253, 186, 116, 0.35)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(px - 10, my - 18);
+      ctx.lineTo(px + 10, my - 18);
+      ctx.lineTo(px + 7.5, my);
+      ctx.lineTo(px - 7.5, my);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#b45309';
+      ctx.fillRect(px - 11.5, my - 21, 23, 3.5);
+
+      const leafSpecs = [
+        { ang: -0.95, len: 16, col: '#15803d' },
+        { ang: -0.45, len: 20, col: '#16a34a' },
+        { ang: 0.05, len: 18, col: '#22c55e' },
+        { ang: 0.55, len: 19, col: '#15803d' },
+        { ang: 1.05, len: 15, col: '#4ade80' }
+      ];
+      for (let li = 0; li < leafSpecs.length; li++) {
+        const lf = leafSpecs[li];
+        const sw = Math.sin(elapsed * 1.4 + li * 0.9) * 0.06;
+        ctx.save();
+        ctx.translate(px, my - 21);
+        ctx.rotate(lf.ang + sw);
+        ctx.strokeStyle = '#14532d';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(0, -lf.len);
+        ctx.stroke();
+
+        ctx.fillStyle = lf.col;
+        ctx.globalAlpha = 0.85;
+        ctx.beginPath();
+        ctx.moveTo(0, -lf.len + 2);
+        ctx.quadraticCurveTo(6, -lf.len - 4, 0, -lf.len - 10);
+        ctx.quadraticCurveTo(-6, -lf.len - 4, 0, -lf.len + 2);
+        ctx.fill();
+        ctx.restore();
+      }
+      ctx.globalAlpha = 1;
     }
-    ctx.restore();
-    ctx.globalAlpha = 1;
   }
 
   function initDandelion() {

@@ -123,7 +123,7 @@
 [data-theme="aurora-dyn"] { --bg: #051118; --bg-grad: linear-gradient(180deg, #071d29 0%, #051019 65%, #03080e 100%); }
 [data-theme="clouds-dyn"] { --bg: #dbeeff; --bg-grad: linear-gradient(180deg, #cbe4fc 0%, #e6f3ff 65%, #f5faff 100%); }
 [data-theme="butterfly-dyn"] { --bg: #181124; --bg-grad: radial-gradient(circle at 50% 30%, #2d1f44 0%, #140e1f 78%); }
-[data-theme="cafe-dyn"] { --bg: #120e0c; --bg-grad: linear-gradient(180deg, #1d1714 0%, #120e0c 65%, #0a0807 100%); }
+[data-theme="cafe-dyn"] { --bg: #151b2a; --bg-grad: linear-gradient(180deg, #131a2c 0%, #1b2235 50%, #241c1a 82%, #130e0b 100%); }
 [data-theme="dandelion-dyn"] { --bg: #121c18; --bg-grad: linear-gradient(180deg, #1d2d26 0%, #121c18 65%, #0b120f 100%); }
 [data-theme="jelly-dyn"] { --bg: #040714; --bg-grad: radial-gradient(circle at 50% 40%, #0b1433 0%, #03050f 80%); }
 [data-theme="ember-dyn"] { --bg: #140b08; --bg-grad: linear-gradient(180deg, #160d0b 0%, #1f100a 65%, #2b1208 100%); }
@@ -602,6 +602,12 @@ button {
   font-size: 12px;
   font-weight: 500;
   color: var(--faint);
+  transition: opacity 0.45s ease;
+}
+
+.tap-prompt.fade-out {
+  opacity: 0;
+  pointer-events: none;
 }
 
 .reveal-box {

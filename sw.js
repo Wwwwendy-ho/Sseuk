@@ -1,17 +1,17 @@
-const CACHE_NAME = 'sseuk-v10';
+const CACHE_NAME = 'sseuk-v11';
 const ASSETS = [
   './',
   './index.html',
-  './css/sseuk.css?v=10',
-  './js/fsrs.js?v=10',
-  './js/curriculum.js?v=10',
-  './js/onboarding.js?v=10',
-  './js/scenes.js?v=10',
-  './js/app.js?v=10',
+  './css/sseuk.css?v=11',
+  './js/fsrs.js?v=11',
+  './js/curriculum.js?v=11',
+  './js/onboarding.js?v=11',
+  './js/scenes.js?v=11',
+  './js/app.js?v=11',
   './manifest.webmanifest',
-  './icons/icon-180.png?v=10',
-  './icons/icon-192.png?v=10',
-  './icons/icon-512.png?v=10'
+  './icons/icon-180.png?v=11',
+  './icons/icon-192.png?v=11',
+  './icons/icon-512.png?v=11'
 ];
 
 self.addEventListener('install', (event) => {
