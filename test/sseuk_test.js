@@ -180,8 +180,8 @@ function startServer() {
     page.on('pageerror', (e) => errors.push(`v8 pageerror: ${e.message}`));
     await page.goto(baseUrl, { waitUntil: 'networkidle' });
 
-    // Check native MP3 clips load
-    for (const id of ['v-a', 's-thx']) {
+    // Check native MP3 clips load (including new Syllable Bits)
+    for (const id of ['v-a', 's-thx', 'sy-sa', 'sy-seo', 'sy-guk']) {
       const mp3 = await page.evaluate(async (cid) => {
         const res = await fetch(`./audio/${cid}.mp3`);
         const b = await res.blob();
@@ -191,9 +191,38 @@ function startServer() {
       assert(mp3.size > 1000, `${id}.mp3 should be > 1KB`);
     }
 
-    // Start via "I know the basics" -> Survival Essentials (has [감사함니다])
-    await page.click('#ob-basics-btn');
+    // Verify Hangul Scroll build-up (Start from zero -> Vowels -> Consonants -> Syllable Bits 사/서/국)
+    await page.click('#ob-zero-btn');
     await page.waitForSelector('#modal-root.hidden', { state: 'attached' });
+    const hangulRamp = await page.evaluate(() => ({
+      sa: Boolean(document.querySelector('[data-card-id="sy-sa"]')),
+      seo: Boolean(document.querySelector('[data-card-id="sy-seo"]')),
+      guk: Boolean(document.querySelector('[data-card-id="sy-guk"]'))
+    }));
+    assert(hangulRamp.sa && hangulRamp.seo && hangulRamp.guk, 'Hangul zero feed should build up to Syllable Bits (사, 서, 국)');
+
+    // Switch to cb-syllables, reveal sy-guk, confirm clean sound + assembly formula, capture screenshot
+    await page.click('#stage-pill');
+    await page.click('[data-pick-stage="cb-syllables"]');
+    await page.waitForSelector('#sheet-root.hidden', { state: 'attached' });
+    const sylCount = await page.locator('.card-stage[data-card-id^="sy-"]').count();
+    assert.strictEqual(sylCount, 24, `Expected 24 Syllable Bits cards, got ${sylCount}`);
+    await page.evaluate(() => {
+      const feed = document.getElementById('feed-viewport');
+      const slide = document.querySelector('[data-card-id="sy-guk"]').closest('.feed-slide');
+      feed.scrollTo({ top: slide.offsetTop, behavior: 'instant' });
+      feed.dispatchEvent(new Event('scroll'));
+    });
+    await page.waitForTimeout(200);
+    await page.click('[data-card-id="sy-guk"] .ko-hero');
+    const gukText = await page.textContent('[data-card-id="sy-guk"] .reveal-box');
+    assert(gukText.includes('guk') && gukText.includes('ㄱ + ㅜ + ㄱ'), `sy-guk reveal should show sound + formula, got: ${gukText}`);
+    await page.screenshot({ path: path.join(SHOTS_DIR, '37-v10-syllable-bits.png') });
+
+    // Switch to Survival Essentials (has [감사함니다]) for remaining checks
+    await page.click('#stage-pill');
+    await page.click('[data-pick-stage="beg-survival"]');
+    await page.waitForSelector('#sheet-root.hidden', { state: 'attached' });
 
     // Check 36 themes across 3 category tabs + general theme names + scene animation
     const forbiddenRe = /Seoul|Han |Hanji|Jeju|Namsan|Busan|Onggi|Hinoki|Sumi|Washi/;

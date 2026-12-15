@@ -14,8 +14,8 @@ TikTok-style Korean doomscrolling & FSRS-6 Anki PWA — from **Hangul letters & 
 - **3-Choice Onboarding & Placement**: Instant start (*"Can you read Korean letters?"* → **Start from zero (Hangul)**, **I know the basics**, or **Find my level (30s quiz)**).
 
 ## Curriculum & Native Audio
-- **200 Curated Cards across 10 Stages**: Basic Vowels → Basic Consonants → First Syllable Blocks → Batchim & Double Consonants → Survival Essentials → Daily Life → Core Verbs → A2–B1 Patterns → Texting & K-Drama Slang → Street Signs & Idioms.
-- **Native Korean Audio**: 200 pre-generated neural Korean MP3 clips (`ko-KR-SunHiNeural` in `audio/`) with automatic `speechSynthesis` fallback.
+- **224 Curated Cards across 11 Stages**: Basic Vowels → Basic Consonants → **Syllable Bits** (`사`, `서`, `국`, etc.) → First Words & Loanwords → Batchim & Double Consonants → Survival Essentials → Daily Life → Core Verbs → A2–B1 Patterns → Texting & K-Drama Slang → Street Signs & Idioms.
+- **Native Korean Audio**: 224 pre-generated neural Korean MP3 clips (`ko-KR-SunHiNeural` in `audio/`) with automatic `speechSynthesis` fallback.
 - **Spoken Pronunciation & Reading Checkpoints**: Spoken-Korean pronunciation brackets (e.g. `[감사함니다]`) and a 4-dot **Checkpoints** progress bar (`Guided` → `Hints` → `Hangul` → `Solo`) inside **Progress** so learners transition smoothly to reading pure Korean.
 
 ## 36 Customizable Themes

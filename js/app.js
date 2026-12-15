@@ -181,9 +181,25 @@
   }
 
   function buildFeedItems() {
-    const base = getActiveDeckCards();
+    let base = getActiveDeckCards().slice();
+    if (!drillSoonMode && (state.stageId === 'cb-vowels' || state.stageId === 'cb-consonants')) {
+      const seen = {};
+      base.forEach(function (card) { seen[card.id] = true; });
+      const nextStages = state.stageId === 'cb-vowels' ? ['cb-consonants', 'cb-syllables'] : ['cb-syllables'];
+      nextStages.forEach(function (sid) {
+        C.getCardsForStage(sid).forEach(function (card) {
+          if (!seen[card.id]) {
+            seen[card.id] = true;
+            base.push(card);
+          }
+        });
+      });
+    }
+
     const stageObj = C.getStage(state.stageId);
     const isBeginnerHangul = stageObj.tier === 'complete_beginner';
+    const twoPartDrills = C.BUILDER_DRILLS.filter(function (d) { return !d.T; });
+    const threePartDrills = C.BUILDER_DRILLS.filter(function (d) { return Boolean(d.T); });
     const out = [];
     let challengeSeq = 0;
 
@@ -194,8 +210,10 @@
         challengeSeq += 1;
 
         if (kind === 0 && isBeginnerHangul && C.BUILDER_DRILLS.length) {
-          const drill = C.BUILDER_DRILLS[(idx + challengeSeq) % C.BUILDER_DRILLS.length];
-          out.push({ type: 'builder', drill: drill, pickedL: '', pickedV: '', solved: false });
+          const useThree = (card.stage === 'cb-batchim' || (card.stage === 'cb-syllables' && idx > 30)) && threePartDrills.length;
+          const pool = useThree ? threePartDrills : (twoPartDrills.length ? twoPartDrills : C.BUILDER_DRILLS);
+          const drill = pool[(idx + challengeSeq) % pool.length];
+          out.push({ type: 'builder', drill: drill, pickedL: '', pickedV: '', pickedT: '', solved: false });
         } else if (kind === 1) {
           out.push(pickListenChallenge(card, base));
         } else if (kind === 2) {
@@ -394,8 +412,8 @@
       ? '<button type="button" class="cp-stepback-btn" data-stepback-stage="' + stageId + '" data-stepback-to="' + (cpLevel - 1) + '">Back to Checkpoint ' + (cpLevel - 1) + '</button>'
       : '';
 
-    // Hangul letters only need sound & clean syllable — no translation or description clutter
-    if (card.stage === 'cb-vowels' || card.stage === 'cb-consonants') {
+    // Hangul letters & syllable bits only need sound & assembly — no translation or description clutter
+    if (card.stage === 'cb-vowels' || card.stage === 'cb-consonants' || card.stage === 'cb-syllables') {
       return (
         '<div class="en-gloss">' + card.en + '</div>' +
         (card.ex ? '<div class="ex-ko">' + card.ex + '</div>' : '') +
@@ -560,25 +578,28 @@
 
     if (item.type === 'builder') {
       const d = item.drill;
+      const hasFinal = Boolean(d.T && d.finals && d.finals.length);
       slide.innerHTML =
         '<div class="poll-card">' +
-          '<span class="stage-eyebrow">Build Block · ' + d.meaning + '</span>' +
+          '<span class="stage-eyebrow">Build Syllable · ' + d.meaning + '</span>' +
           '<div class="builder-preview">' +
             '<span class="builder-slot" data-slot-l>?</span>' +
             '<span>+</span>' +
             '<span class="builder-slot" data-slot-v>?</span>' +
+            (hasFinal ? '<span>+</span><span class="builder-slot" data-slot-t>?</span>' : '') +
             '<span>→</span>' +
             '<span class="builder-slot" data-slot-res>' + d.target + '</span>' +
           '</div>' +
           '<div class="builder-grid">' +
             d.consonants.map(function (ch) { return '<button type="button" class="builder-tile" data-bl="' + ch + '">' + ch + '</button>'; }).join('') +
             d.vowels.map(function (ch) { return '<button type="button" class="builder-tile" data-bv="' + ch + '">' + ch + '</button>'; }).join('') +
+            (hasFinal ? d.finals.map(function (ch) { return '<button type="button" class="builder-tile" data-bt="' + ch + '">' + ch + '</button>'; }).join('') : '') +
           '</div>' +
         '</div>';
 
       const checkBuild = function () {
-        if (item.solved || !item.pickedL || !item.pickedV) return;
-        const built = C.hangulCompose(item.pickedL, item.pickedV, '');
+        if (item.solved || !item.pickedL || !item.pickedV || (hasFinal && !item.pickedT)) return;
+        const built = C.hangulCompose(item.pickedL, item.pickedV, hasFinal ? item.pickedT : '');
         const resEl = slide.querySelector('[data-slot-res]');
         if (built === d.target) {
           item.solved = true;
@@ -589,9 +610,12 @@
         } else {
           item.pickedL = '';
           item.pickedV = '';
+          item.pickedT = '';
           slide.querySelectorAll('.builder-tile').forEach(function (t) { t.classList.remove('picked'); });
           slide.querySelector('[data-slot-l]').textContent = '?';
           slide.querySelector('[data-slot-v]').textContent = '?';
+          const slotT = slide.querySelector('[data-slot-t]');
+          if (slotT) slotT.textContent = '?';
         }
       };
 
@@ -613,6 +637,18 @@
           slide.querySelectorAll('[data-bv]').forEach(function (t) { t.classList.remove('picked'); });
           btn.classList.add('picked');
           slide.querySelector('[data-slot-v]').textContent = item.pickedV;
+          checkBuild();
+        });
+      });
+
+      slide.querySelectorAll('[data-bt]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          if (item.solved) return;
+          item.pickedT = btn.getAttribute('data-bt');
+          slide.querySelectorAll('[data-bt]').forEach(function (t) { t.classList.remove('picked'); });
+          btn.classList.add('picked');
+          const slotT = slide.querySelector('[data-slot-t]');
+          if (slotT) slotT.textContent = item.pickedT;
           checkBuild();
         });
       });

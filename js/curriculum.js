@@ -68,7 +68,8 @@
   const STAGES = [
     { id: 'cb-vowels', tier: 'complete_beginner', short: 'Vowels', title: 'Basic Vowels', handle: '@hangul.vowels', tag: '#hangul #vowels' },
     { id: 'cb-consonants', tier: 'complete_beginner', short: 'Consonants', title: 'Basic Consonants', handle: '@hangul.consonants', tag: '#hangul #consonants' },
-    { id: 'cb-blocks', tier: 'complete_beginner', short: 'Blocks', title: 'First Blocks & Loanwords', handle: '@hangul.blocks', tag: '#hangul #reading' },
+    { id: 'cb-syllables', tier: 'complete_beginner', short: 'Syllables', title: 'Syllable Bits', handle: '@hangul.syllables', tag: '#hangul #syllables' },
+    { id: 'cb-blocks', tier: 'complete_beginner', short: 'Blocks', title: 'First Words & Loanwords', handle: '@hangul.blocks', tag: '#hangul #reading' },
     { id: 'cb-batchim', tier: 'complete_beginner', short: 'Batchim', title: 'Tense & Batchim', handle: '@hangul.batchim', tag: '#hangul #batchim' },
     { id: 'beg-survival', tier: 'beginner', short: 'Survival', title: 'Survival Essentials', handle: '@korean.survival', tag: '#survival #a1' },
     { id: 'beg-daily', tier: 'beginner', short: 'Daily', title: 'Cafe, Food & Transit', handle: '@korean.daily', tag: '#daily #cafe' },
@@ -87,14 +88,16 @@
   }
 
   const BUILDER_DRILLS = [
-    { L: 'ㄱ', V: 'ㅏ', target: '가', meaning: 'ga (as in 가다 = to go)', consonants: ['ㄱ', 'ㄴ', 'ㅁ'], vowels: ['ㅏ', 'ㅗ', 'ㅜ'] },
-    { L: 'ㄴ', V: 'ㅏ', target: '나', meaning: 'na (I / me)', consonants: ['ㄱ', 'ㄴ', 'ㅅ'], vowels: ['ㅏ', 'ㅓ', 'ㅣ'] },
-    { L: 'ㅁ', V: 'ㅗ', target: '모', meaning: 'mo (as in 모자 = hat)', consonants: ['ㅁ', 'ㅂ', 'ㅈ'], vowels: ['ㅏ', 'ㅗ', 'ㅡ'] },
-    { L: 'ㅂ', V: 'ㅏ', target: '바', meaning: 'ba (as in 바나나)', consonants: ['ㄴ', 'ㅂ', 'ㅎ'], vowels: ['ㅏ', 'ㅓ', 'ㅜ'] },
-    { L: 'ㅅ', V: 'ㅏ', target: '사', meaning: 'sa (as in 사다 = to buy)', consonants: ['ㅅ', 'ㅈ', 'ㄷ'], vowels: ['ㅏ', 'ㅗ', 'ㅣ'] },
-    { L: 'ㅎ', V: 'ㅏ', target: '하', meaning: 'ha (as in 하늘 = sky)', consonants: ['ㄱ', 'ㅁ', 'ㅎ'], vowels: ['ㅏ', 'ㅓ', 'ㅗ'] },
-    { L: 'ㅇ', V: 'ㅜ', target: '우', meaning: 'u (as in 우유 = milk)', consonants: ['ㅇ', 'ㄴ', 'ㄷ'], vowels: ['ㅗ', 'ㅜ', 'ㅡ'] },
-    { L: 'ㅋ', V: 'ㅓ', target: '커', meaning: 'keo (as in 커피 = coffee)', consonants: ['ㄱ', 'ㅋ', 'ㅍ'], vowels: ['ㅏ', 'ㅓ', 'ㅗ'] }
+    { L: 'ㄱ', V: 'ㅏ', T: '', target: '가', meaning: 'ga', consonants: ['ㄱ', 'ㄴ', 'ㅁ'], vowels: ['ㅏ', 'ㅗ', 'ㅜ'] },
+    { L: 'ㅅ', V: 'ㅏ', T: '', target: '사', meaning: 'sa', consonants: ['ㅅ', 'ㅈ', 'ㄷ'], vowels: ['ㅏ', 'ㅓ', 'ㅗ'] },
+    { L: 'ㅅ', V: 'ㅓ', T: '', target: '서', meaning: 'seo', consonants: ['ㄱ', 'ㅅ', 'ㅎ'], vowels: ['ㅏ', 'ㅓ', 'ㅜ'] },
+    { L: 'ㄴ', V: 'ㅏ', T: '', target: '나', meaning: 'na', consonants: ['ㄱ', 'ㄴ', 'ㅅ'], vowels: ['ㅏ', 'ㅓ', 'ㅣ'] },
+    { L: 'ㅁ', V: 'ㅗ', T: '', target: '모', meaning: 'mo', consonants: ['ㅁ', 'ㅂ', 'ㅈ'], vowels: ['ㅏ', 'ㅗ', 'ㅡ'] },
+    { L: 'ㅎ', V: 'ㅏ', T: '', target: '하', meaning: 'ha', consonants: ['ㄱ', 'ㅁ', 'ㅎ'], vowels: ['ㅏ', 'ㅓ', 'ㅗ'] },
+    { L: 'ㄱ', V: 'ㅜ', T: 'ㄱ', target: '국', meaning: 'guk', consonants: ['ㄱ', 'ㅂ', 'ㅅ'], vowels: ['ㅗ', 'ㅜ', 'ㅓ'], finals: ['ㄱ', 'ㄴ', 'ㅁ'] },
+    { L: 'ㅎ', V: 'ㅏ', T: 'ㄴ', target: '한', meaning: 'han', consonants: ['ㄱ', 'ㅎ', 'ㅁ'], vowels: ['ㅏ', 'ㅓ', 'ㅣ'], finals: ['ㄴ', 'ㄹ', 'ㅇ'] },
+    { L: 'ㅁ', V: 'ㅣ', T: 'ㄴ', target: '민', meaning: 'min', consonants: ['ㅁ', 'ㄴ', 'ㅂ'], vowels: ['ㅏ', 'ㅣ', 'ㅜ'], finals: ['ㄱ', 'ㄴ', 'ㅁ'] },
+    { L: 'ㄱ', V: 'ㅏ', T: 'ㅇ', target: '강', meaning: 'gang', consonants: ['ㄱ', 'ㄷ', 'ㅅ'], vowels: ['ㅏ', 'ㅗ', 'ㅓ'], finals: ['ㄴ', 'ㅁ', 'ㅇ'] }
   ];
 
   // Hangul spoken pronunciation brackets [발음] when spelling != actual sound
@@ -192,6 +195,32 @@
     c('c-t', 'cb-consonants', 'ㅌ', 't', 't', '타'),
     c('c-p', 'cb-consonants', 'ㅍ', 'p', 'p', '파'),
     c('c-h', 'cb-consonants', 'ㅎ', 'h', 'h', '하'),
+
+    // 2.5. Complete Beginner — Syllable Bits (24: 14 open 2-letter + 10 closed 3-letter)
+    c('sy-ga', 'cb-syllables', '가', 'ga', 'ga', 'ㄱ + ㅏ'),
+    c('sy-na', 'cb-syllables', '나', 'na', 'na', 'ㄴ + ㅏ'),
+    c('sy-da', 'cb-syllables', '다', 'da', 'da', 'ㄷ + ㅏ'),
+    c('sy-ra', 'cb-syllables', '라', 'ra', 'ra', 'ㄹ + ㅏ'),
+    c('sy-ma', 'cb-syllables', '마', 'ma', 'ma', 'ㅁ + ㅏ'),
+    c('sy-ba', 'cb-syllables', '바', 'ba', 'ba', 'ㅂ + ㅏ'),
+    c('sy-sa', 'cb-syllables', '사', 'sa', 'sa', 'ㅅ + ㅏ'),
+    c('sy-seo', 'cb-syllables', '서', 'seo', 'seo', 'ㅅ + ㅓ'),
+    c('sy-so', 'cb-syllables', '소', 'so', 'so', 'ㅅ + ㅗ'),
+    c('sy-su', 'cb-syllables', '수', 'su', 'su', 'ㅅ + ㅜ'),
+    c('sy-no', 'cb-syllables', '노', 'no', 'no', 'ㄴ + ㅗ'),
+    c('sy-mi', 'cb-syllables', '미', 'mi', 'mi', 'ㅁ + ㅣ'),
+    c('sy-ja', 'cb-syllables', '자', 'ja', 'ja', 'ㅈ + ㅏ'),
+    c('sy-ha', 'cb-syllables', '하', 'ha', 'ha', 'ㅎ + ㅏ'),
+    c('sy-guk', 'cb-syllables', '국', 'guk', 'guk', 'ㄱ + ㅜ + ㄱ'),
+    c('sy-han', 'cb-syllables', '한', 'han', 'han', 'ㅎ + ㅏ + ㄴ'),
+    c('sy-min', 'cb-syllables', '민', 'min', 'min', 'ㅁ + ㅣ + ㄴ'),
+    c('sy-gam', 'cb-syllables', '감', 'gam', 'gam', 'ㄱ + ㅏ + ㅁ'),
+    c('sy-bak', 'cb-syllables', '박', 'bak', 'bak', 'ㅂ + ㅏ + ㄱ'),
+    c('sy-gim', 'cb-syllables', '김', 'gim', 'gim', 'ㄱ + ㅣ + ㅁ'),
+    c('sy-dal', 'cb-syllables', '달', 'dal', 'dal', 'ㄷ + ㅏ + ㄹ'),
+    c('sy-bul', 'cb-syllables', '불', 'bul', 'bul', 'ㅂ + ㅜ + ㄹ'),
+    c('sy-gang', 'cb-syllables', '강', 'gang', 'gang', 'ㄱ + ㅏ + ㅇ'),
+    c('sy-seong', 'cb-syllables', '성', 'seong', 'seong', 'ㅅ + ㅓ + ㅇ'),
 
     // 3. Complete Beginner — First Syllable Blocks & Loanwords (16)
     c('b-ga', 'cb-blocks', '가다', 'ga-da', 'to go', '집에 가다', 'to go home', 'ㄱ(g)+ㅏ(a) = 가. Read left-to-right!'),
@@ -521,6 +550,7 @@
     const registerMap = {
       'cb-vowels': 'Hangul Vowel (Jamo)',
       'cb-consonants': 'Hangul Consonant (Jamo)',
+      'cb-syllables': 'Hangul Syllable Bit',
       'cb-blocks': 'Starter Syllable Block / Loanword',
       'cb-batchim': 'Tense Consonant / Final Batchim',
       'beg-survival': 'Polite Everyday Survival (~요 / ~습니다)',
