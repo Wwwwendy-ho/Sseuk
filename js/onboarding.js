@@ -1,48 +1,41 @@
-// Sseuk (쓱) — Onboarding Difficulty Picker & Optional Placement Quiz
+// Sseuk (쓱) — Clean 3-Choice Onboarding + Optional 30s Placement Quiz
 (function (global) {
   'use strict';
 
   function renderOnboarding(container, state, onComplete) {
     const cur = global.SseukCurriculum;
-    let selectedTier = state.tier || 'complete_beginner';
     let quizIdx = -1;
     let quizCorrect = 0;
 
     function drawPicker() {
-      const tiersHtml = cur.TIERS.map(function (t) {
-        const cls = t.id === selectedTier ? 'tier-card selected' : 'tier-card';
-        return (
-          '<button type="button" class="' + cls + '" data-tier="' + t.id + '">' +
-            '<span class="tier-badge">' + t.badge + '</span>' +
-            '<span class="tier-name">' + t.label + '</span>' +
-            '<span class="tier-desc">' + t.desc + '</span>' +
-          '</button>'
-        );
-      }).join('');
-
       container.innerHTML =
-        '<div class="modal-card" role="dialog" aria-modal="true" aria-label="Choose your Korean level">' +
+        '<div class="modal-card" role="dialog" aria-modal="true" aria-label="Choose where to start">' +
           '<div class="modal-head">' +
             '<h2 class="modal-title">Sseuk · 쓱</h2>' +
           '</div>' +
-          '<p class="modal-sub">Where should we start?</p>' +
-          '<div class="tier-grid">' + tiersHtml + '</div>' +
-          '<div class="cta-row">' +
-            '<button type="button" class="btn-secondary" id="ob-quiz-btn">Quick 30s quiz</button>' +
-            '<button type="button" class="btn-primary" id="ob-start-btn">Start</button>' +
+          '<p class="modal-sub">Can you read Korean letters?</p>' +
+          '<div class="ob-choice-list">' +
+            '<button type="button" class="ob-choice ob-choice-primary" id="ob-zero-btn">' +
+              '<strong>Start from zero (Hangul)</strong>' +
+              '<span>Learn the alphabet, sounds &amp; first syllable blocks</span>' +
+            '</button>' +
+            '<button type="button" class="ob-choice" id="ob-basics-btn">' +
+              '<strong>I know the basics</strong>' +
+              '<span>Skip letters &amp; jump into survival Korean</span>' +
+            '</button>' +
+            '<button type="button" class="ob-choice" id="ob-quiz-btn">' +
+              '<strong>Find my level (30s quiz)</strong>' +
+              '<span>6 quick questions to place you automatically</span>' +
+            '</button>' +
           '</div>' +
         '</div>';
 
-      container.querySelectorAll('[data-tier]').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-          selectedTier = btn.getAttribute('data-tier');
-          drawPicker();
-        });
+      container.querySelector('#ob-zero-btn').addEventListener('click', function () {
+        onComplete({ tier: 'complete_beginner', stageId: 'cb-vowels', fromQuiz: false });
       });
 
-      container.querySelector('#ob-start-btn').addEventListener('click', function () {
-        const tierObj = cur.getTier(selectedTier);
-        onComplete({ tier: tierObj.id, stageId: tierObj.defaultStage, fromQuiz: false });
+      container.querySelector('#ob-basics-btn').addEventListener('click', function () {
+        onComplete({ tier: 'beginner', stageId: 'beg-survival', fromQuiz: false });
       });
 
       container.querySelector('#ob-quiz-btn').addEventListener('click', function () {
@@ -62,7 +55,7 @@
       container.innerHTML =
         '<div class="modal-card" role="dialog" aria-modal="true" aria-label="Placement Quiz">' +
           '<div class="modal-head">' +
-            '<h2 class="modal-title">Placement Quiz (' + (quizIdx + 1) + '/' + total + ')</h2>' +
+            '<h2 class="modal-title">Quick Check (' + (quizIdx + 1) + '/' + total + ')</h2>' +
             '<button type="button" class="btn-secondary" style="padding:5px 10px;font-size:12px" id="ob-back-btn">Back</button>' +
           '</div>' +
           '<p class="modal-sub">' + q.prompt + '</p>' +
@@ -80,7 +73,7 @@
           if (quizIdx < total) {
             drawQuiz();
           } else {
-            const placed = cur.scorePlacement(selectedTier, quizCorrect);
+            const placed = cur.scorePlacement('complete_beginner', quizCorrect);
             const stage = cur.getStage(placed.stageId);
             drawQuizResult(placed, stage);
           }
@@ -92,12 +85,12 @@
       container.innerHTML =
         '<div class="modal-card" role="dialog" aria-modal="true" aria-label="Placement Result">' +
           '<div class="modal-head">' +
-            '<h2 class="modal-title">Your Starting Stage</h2>' +
-            '<span class="tier-badge">' + quizCorrect + '/' + cur.PLACEMENT_QUESTIONS.length + ' RIGHT</span>' +
+            '<h2 class="modal-title">Starting Stage</h2>' +
+            '<span class="tier-badge">' + quizCorrect + '/' + cur.PLACEMENT_QUESTIONS.length + '</span>' +
           '</div>' +
-          '<p class="modal-sub">We placed you in <strong>' + cur.getTier(placed.tier).label + ' → ' + stage.title + '</strong>. You can switch stages anytime.</p>' +
+          '<p class="modal-sub">Placed in <strong>' + cur.getTier(placed.tier).label + ' · ' + stage.title + '</strong>. You can switch stages anytime.</p>' +
           '<div class="cta-row">' +
-            '<button type="button" class="btn-secondary" id="ob-anki-go">Open Anki Mode</button>' +
+            '<button type="button" class="btn-secondary" id="ob-anki-go">Open Anki</button>' +
             '<button type="button" class="btn-primary" id="ob-scroll-go">Start Scrolling</button>' +
           '</div>' +
         '</div>';

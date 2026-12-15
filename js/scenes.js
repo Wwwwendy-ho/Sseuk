@@ -3,12 +3,9 @@
   'use strict';
 
   const DYNAMIC_SCENES = [
-    'marine-dyn',
-    'sakura-dyn',
-    'snow-dyn',
-    'firefly-dyn',
-    'rain-dyn',
-    'cosmos-dyn'
+    'snow-dyn', 'marine-dyn', 'sakura-dyn', 'firefly-dyn', 'rain-dyn', 'cosmos-dyn',
+    'autumn-dyn', 'lantern-dyn', 'koi-dyn', 'aurora-dyn', 'clouds-dyn', 'butterfly-dyn',
+    'cafe-dyn', 'dandelion-dyn', 'jelly-dyn', 'ember-dyn', 'hanriver-dyn', 'bamboo-dyn'
   ];
 
   let canvas = null;
@@ -717,18 +714,465 @@
     }
   }
 
+  // ---------------- 12 Additional Living Scenes ----------------
+  function initAutumn() {
+    const leaves = [];
+    const colors = ['#f59e0b', '#fbbf24', '#ea580c', '#dc2626', '#d97706'];
+    for (let i = 0; i < 40; i++) {
+      leaves.push({
+        x: rand(-30, w + 30), y: rand(-30, h + 30),
+        size: rand(8, 15), vx: rand(18, 48), vy: rand(24, 52),
+        rot: rand(0, 6.28), vRot: rand(-2, 2), sway: rand(0, 6.28),
+        ginkgo: i % 2 === 0, color: colors[i % colors.length], alpha: rand(0.5, 0.88)
+      });
+    }
+    state = { leaves };
+  }
+
+  function drawAutumn(dt) {
+    const gust = Math.sin(elapsed * 0.6) * 24 + 22;
+    for (const l of state.leaves) {
+      l.sway += dt * 2;
+      l.x += (l.vx + gust + Math.sin(l.sway) * 16) * dt;
+      l.y += l.vy * dt;
+      l.rot += l.vRot * dt;
+      if (l.y > h + 24 || l.x > w + 35) { l.x = rand(-20, w * 0.8); l.y = -20; }
+      ctx.save();
+      ctx.translate(l.x, l.y);
+      ctx.rotate(l.rot);
+      ctx.globalAlpha = l.alpha;
+      ctx.fillStyle = l.color;
+      ctx.beginPath();
+      if (l.ginkgo) {
+        ctx.moveTo(0, l.size * 0.7);
+        ctx.lineTo(-l.size * 0.8, -l.size * 0.3);
+        ctx.quadraticCurveTo(0, -l.size * 0.9, l.size * 0.8, -l.size * 0.3);
+      } else {
+        ctx.moveTo(0, -l.size);
+        ctx.lineTo(l.size * 0.55, -l.size * 0.2);
+        ctx.lineTo(l.size * 0.85, l.size * 0.2);
+        ctx.lineTo(0, l.size * 0.65);
+        ctx.lineTo(-l.size * 0.85, l.size * 0.2);
+        ctx.lineTo(-l.size * 0.55, -l.size * 0.2);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  function initLantern() {
+    const lanterns = [];
+    for (let i = 0; i < 18; i++) {
+      lanterns.push({
+        x: rand(w * 0.08, w * 0.92), y: rand(0, h),
+        scale: rand(0.55, 1.25), vy: rand(14, 28),
+        sway: rand(0, 6.28), flicker: rand(0, 6.28)
+      });
+    }
+    state = { lanterns };
+  }
+
+  function drawLantern(dt) {
+    for (const l of state.lanterns) {
+      l.y -= l.vy * dt;
+      l.sway += dt * 1.1;
+      l.flicker += dt * 6;
+      l.x += Math.sin(l.sway) * 9 * dt;
+      if (l.y < -60) { l.y = h + 50; l.x = rand(w * 0.08, w * 0.92); }
+      const glow = 0.75 + 0.25 * Math.sin(l.flicker);
+      ctx.save();
+      ctx.translate(l.x, l.y);
+      ctx.scale(l.scale, l.scale);
+      const rg = ctx.createRadialGradient(0, 4, 2, 0, 4, 34);
+      rg.addColorStop(0, 'rgba(253, 224, 71, ' + (0.45 * glow) + ')');
+      rg.addColorStop(0.5, 'rgba(251, 146, 60, ' + (0.22 * glow) + ')');
+      rg.addColorStop(1, 'rgba(251, 146, 60, 0)');
+      ctx.fillStyle = rg;
+      ctx.beginPath(); ctx.arc(0, 4, 34, 0, Math.PI * 2); ctx.fill();
+
+      ctx.fillStyle = 'rgba(249, 115, 22, 0.78)';
+      ctx.strokeStyle = 'rgba(254, 215, 170, 0.55)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.roundRect(-10, -14, 20, 24, 5);
+      ctx.fill(); ctx.stroke();
+      ctx.fillStyle = 'rgba(254, 240, 138, 0.9)';
+      ctx.beginPath(); ctx.arc(0, 6, 3.2, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  function initKoi() {
+    const pads = [];
+    for (let i = 0; i < 6; i++) {
+      pads.push({ x: rand(w * 0.1, w * 0.9), y: rand(h * 0.12, h * 0.88), r: rand(16, 28), rot: rand(0, 6.28) });
+    }
+    const koi = [];
+    const cols = ['#fb923c', '#f8fafc', '#f97316', '#fca5a5'];
+    for (let i = 0; i < 7; i++) {
+      const ang = rand(0, 6.28);
+      const spd = rand(24, 42);
+      koi.push({
+        x: rand(0, w), y: rand(0, h),
+        vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd,
+        size: rand(14, 22), phase: rand(0, 6.28), color: cols[i % cols.length]
+      });
+    }
+    const ripples = [];
+    for (let i = 0; i < 5; i++) ripples.push({ x: rand(0, w), y: rand(0, h), r: rand(4, 36), maxR: rand(35, 58) });
+    state = { pads, koi, ripples };
+  }
+
+  function drawKoi(dt) {
+    for (const r of state.ripples) {
+      r.r += dt * 14;
+      if (r.r > r.maxR) { r.r = 2; r.x = rand(w * 0.1, w * 0.9); r.y = rand(h * 0.1, h * 0.9); }
+      ctx.strokeStyle = 'rgba(167, 243, 208, ' + ((1 - r.r / r.maxR) * 0.25) + ')';
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.arc(r.x, r.y, r.r, 0, Math.PI * 2); ctx.stroke();
+    }
+    for (const k of state.koi) {
+      k.x += k.vx * dt; k.y += k.vy * dt; k.phase += dt * 5.2;
+      if (k.x < -40) k.x = w + 40; if (k.x > w + 40) k.x = -40;
+      if (k.y < -40) k.y = h + 40; if (k.y > h + 40) k.y = -40;
+      const ang = Math.atan2(k.vy, k.vx);
+      const wag = Math.sin(k.phase) * 5;
+      ctx.save();
+      ctx.translate(k.x, k.y);
+      ctx.rotate(ang);
+      ctx.globalAlpha = 0.72;
+      ctx.fillStyle = k.color;
+      ctx.beginPath();
+      ctx.moveTo(k.size, 0);
+      ctx.quadraticCurveTo(k.size * 0.3, -k.size * 0.38, -k.size * 0.9, wag * 0.35);
+      ctx.lineTo(-k.size * 1.45, -k.size * 0.38 + wag);
+      ctx.lineTo(-k.size * 1.45, k.size * 0.38 + wag);
+      ctx.lineTo(-k.size * 0.9, wag * 0.35);
+      ctx.quadraticCurveTo(k.size * 0.3, k.size * 0.38, k.size, 0);
+      ctx.fill();
+      ctx.restore();
+    }
+    for (const p of state.pads) {
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rot);
+      ctx.fillStyle = 'rgba(16, 185, 129, 0.24)';
+      ctx.strokeStyle = 'rgba(110, 231, 183, 0.32)';
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.arc(0, 0, p.r, 0.25, Math.PI * 2 - 0.25);
+      ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  function initAurora() {
+    const stars = [];
+    for (let i = 0; i < 45; i++) stars.push({ x: rand(0, w), y: rand(0, h * 0.7), r: rand(0.7, 1.7), phase: rand(0, 6.28) });
+    state = { stars };
+  }
+
+  function drawAurora(dt) {
+    for (const s of state.stars) {
+      s.phase += dt * 1.8;
+      ctx.fillStyle = 'rgba(226, 232, 240, ' + (0.25 + 0.55 * Math.abs(Math.sin(s.phase))) + ')';
+      ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.fill();
+    }
+    const bands = [
+      { y: h * 0.26, amp: 28, c1: 'rgba(34, 211, 238, 0.22)', c2: 'rgba(16, 185, 129, 0)' },
+      { y: h * 0.36, amp: 36, c1: 'rgba(52, 211, 153, 0.24)', c2: 'rgba(139, 92, 246, 0)' },
+      { y: h * 0.44, amp: 24, c1: 'rgba(168, 85, 247, 0.18)', c2: 'rgba(56, 189, 248, 0)' }
+    ];
+    for (let b = 0; b < bands.length; b++) {
+      const bd = bands[b];
+      const grad = ctx.createLinearGradient(0, bd.y - 70, 0, bd.y + 90);
+      grad.addColorStop(0, bd.c2);
+      grad.addColorStop(0.5, bd.c1);
+      grad.addColorStop(1, bd.c2);
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(0, bd.y + 90);
+      for (let x = 0; x <= w; x += 24) {
+        const y = bd.y + Math.sin(x * 0.012 + elapsed * 0.7 + b * 1.7) * bd.amp;
+        ctx.lineTo(x, y - 55);
+      }
+      ctx.lineTo(w, bd.y + 90);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+
+  function initClouds() {
+    const clouds = [];
+    for (let i = 0; i < 8; i++) {
+      clouds.push({ x: rand(-80, w + 80), y: rand(h * 0.1, h * 0.75), scale: rand(0.7, 1.45), vx: rand(10, 22), alpha: rand(0.45, 0.78) });
+    }
+    state = { clouds };
+  }
+
+  function drawClouds(dt) {
+    for (const c of state.clouds) {
+      c.x += c.vx * dt;
+      if (c.x > w + 120) c.x = -120;
+      ctx.save();
+      ctx.translate(c.x, c.y);
+      ctx.scale(c.scale, c.scale);
+      ctx.fillStyle = 'rgba(255, 255, 255, ' + c.alpha + ')';
+      ctx.beginPath();
+      ctx.arc(-26, 6, 18, 0, Math.PI * 2);
+      ctx.arc(0, -4, 24, 0, Math.PI * 2);
+      ctx.arc(28, 6, 18, 0, Math.PI * 2);
+      ctx.arc(0, 10, 22, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  function initButterfly() {
+    const flies = [];
+    const cols = ['#f472b6', '#fbbf24', '#38bdf8', '#c084fc'];
+    for (let i = 0; i < 12; i++) {
+      flies.push({
+        x: rand(0, w), y: rand(h * 0.15, h * 0.85),
+        vx: rand(-22, 22), vy: rand(-16, 16),
+        flap: rand(0, 6.28), color: cols[i % cols.length], scale: rand(0.7, 1.15)
+      });
+    }
+    state = { flies };
+  }
+
+  function drawButterfly(dt) {
+    for (const f of state.flies) {
+      f.flap += dt * 11;
+      f.vx += rand(-20, 20) * dt; f.vy += rand(-18, 18) * dt;
+      f.vx = Math.max(-36, Math.min(36, f.vx));
+      f.vy = Math.max(-28, Math.min(28, f.vy));
+      f.x += f.vx * dt; f.y += f.vy * dt;
+      if (f.x < -20) f.x = w + 20; if (f.x > w + 20) f.x = -20;
+      if (f.y < h * 0.1) f.vy = Math.abs(f.vy); if (f.y > h * 0.9) f.vy = -Math.abs(f.vy);
+      const wing = Math.abs(Math.sin(f.flap));
+      ctx.save();
+      ctx.translate(f.x, f.y);
+      ctx.rotate(Math.atan2(f.vy, f.vx) + Math.PI / 2);
+      ctx.scale(f.scale, f.scale);
+      ctx.globalAlpha = 0.65;
+      ctx.fillStyle = f.color;
+      ctx.beginPath(); ctx.ellipse(-7 * wing, -3, 7 * wing + 1.5, 5, -0.3, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(7 * wing, -3, 7 * wing + 1.5, 5, 0.3, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(-5 * wing, 5, 5 * wing + 1, 4, 0.3, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(5 * wing, 5, 5 * wing + 1, 4, -0.3, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  function initCafe() {
+    const bokeh = [];
+    for (let i = 0; i < 14; i++) bokeh.push({ x: rand(0, w), y: rand(h * 0.25, h * 0.95), r: rand(16, 44), warm: i % 3 !== 0, phase: rand(0, 6.28) });
+    const drips = [];
+    for (let i = 0; i < 24; i++) drips.push({ x: rand(0, w), y: rand(0, h), r: rand(1.8, 3.8), vy: rand(22, 68), wobble: rand(0, 6.28) });
+    state = { bokeh, drips };
+  }
+
+  function drawCafe(dt) {
+    for (const b of state.bokeh) {
+      b.phase += dt * 0.9;
+      const a = 0.08 + 0.06 * Math.sin(b.phase);
+      ctx.fillStyle = b.warm ? 'rgba(251, 191, 36, ' + a + ')' : 'rgba(251, 113, 133, ' + a + ')';
+      ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill();
+    }
+    for (const d of state.drips) {
+      d.y += d.vy * dt; d.wobble += dt * 3;
+      d.x += Math.sin(d.wobble) * 4 * dt;
+      if (d.y > h + 16) { d.y = -12; d.x = rand(0, w); }
+      ctx.fillStyle = 'rgba(226, 232, 240, 0.26)';
+      ctx.beginPath(); ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+      ctx.beginPath(); ctx.arc(d.x - d.r * 0.3, d.y - d.r * 0.3, d.r * 0.35, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+
+  function initDandelion() {
+    const seeds = [];
+    for (let i = 0; i < 26; i++) {
+      seeds.push({ x: rand(0, w), y: rand(0, h), vx: rand(14, 30), vy: rand(-14, 12), rot: rand(-0.3, 0.3), phase: rand(0, 6.28), scale: rand(0.7, 1.2) });
+    }
+    state = { seeds };
+  }
+
+  function drawDandelion(dt) {
+    for (const s of state.seeds) {
+      s.phase += dt * 1.8;
+      s.x += (s.vx + Math.sin(s.phase) * 8) * dt;
+      s.y += (s.vy + Math.cos(s.phase) * 10) * dt;
+      if (s.x > w + 30) { s.x = -24; s.y = rand(0, h); }
+      if (s.y < -25) s.y = h + 20; if (s.y > h + 25) s.y = -20;
+      ctx.save();
+      ctx.translate(s.x, s.y);
+      ctx.rotate(s.rot + Math.sin(s.phase) * 0.15);
+      ctx.scale(s.scale, s.scale);
+      ctx.strokeStyle = 'rgba(241, 245, 249, 0.55)';
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, 12); ctx.stroke();
+      for (let a = -0.8; a <= 0.8; a += 0.4) {
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.sin(a) * 9, -Math.cos(a) * 8); ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+
+  function initJelly() {
+    const jellies = [];
+    for (let i = 0; i < 7; i++) {
+      jellies.push({
+        x: rand(w * 0.08, w * 0.92), y: rand(0, h),
+        scale: rand(0.65, 1.3), vy: rand(12, 24), phase: rand(0, 6.28),
+        tint: i % 2 === 0 ? '34, 211, 238' : '168, 85, 247'
+      });
+    }
+    const sparks = [];
+    for (let i = 0; i < 30; i++) sparks.push({ x: rand(0, w), y: rand(0, h), r: rand(1, 2.5), phase: rand(0, 6.28) });
+    state = { jellies, sparks };
+  }
+
+  function drawJelly(dt) {
+    for (const sp of state.sparks) {
+      sp.phase += dt * 3;
+      ctx.fillStyle = 'rgba(56, 189, 248, ' + (0.15 + 0.55 * Math.abs(Math.sin(sp.phase))) + ')';
+      ctx.beginPath(); ctx.arc(sp.x, sp.y, sp.r, 0, Math.PI * 2); ctx.fill();
+    }
+    for (const j of state.jellies) {
+      j.phase += dt * 2.2;
+      const pulse = Math.sin(j.phase);
+      j.y -= (j.vy + Math.max(0, pulse) * 14) * dt;
+      if (j.y < -70) { j.y = h + 60; j.x = rand(w * 0.08, w * 0.92); }
+      ctx.save();
+      ctx.translate(j.x, j.y);
+      ctx.scale(j.scale * (1 + pulse * 0.09), j.scale * (1 - pulse * 0.07));
+      const jg = ctx.createRadialGradient(0, -4, 2, 0, -4, 22);
+      jg.addColorStop(0, 'rgba(' + j.tint + ', 0.55)');
+      jg.addColorStop(1, 'rgba(' + j.tint + ', 0.1)');
+      ctx.fillStyle = jg;
+      ctx.strokeStyle = 'rgba(' + j.tint + ', 0.8)';
+      ctx.beginPath(); ctx.arc(0, 0, 16, Math.PI, 0); ctx.quadraticCurveTo(0, 5, -16, 0); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = 'rgba(' + j.tint + ', 0.45)';
+      for (let ti = -1.5; ti <= 1.5; ti += 1) {
+        ctx.beginPath(); ctx.moveTo(ti * 5.5, 2);
+        for (let seg = 1; seg <= 5; seg++) ctx.lineTo(ti * 5.5 + Math.sin(j.phase * 1.4 - seg * 0.5 + ti) * 4, 2 + seg * 6.5);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+
+  function initEmber() {
+    const embers = [];
+    for (let i = 0; i < 42; i++) {
+      embers.push({ x: rand(0, w), y: rand(0, h), r: rand(1.4, 3.6), vy: rand(26, 65), phase: rand(0, 6.28), gold: i % 3 === 0 });
+    }
+    state = { embers };
+  }
+
+  function drawEmber(dt) {
+    for (const e of state.embers) {
+      e.phase += dt * 3;
+      e.y -= e.vy * dt;
+      e.x += Math.sin(e.phase) * 14 * dt;
+      if (e.y < -16) { e.y = h + 16; e.x = rand(0, w); }
+      const glow = 0.4 + 0.6 * Math.abs(Math.sin(e.phase));
+      ctx.fillStyle = e.gold ? 'rgba(250, 204, 21, ' + glow + ')' : 'rgba(249, 115, 22, ' + glow + ')';
+      ctx.beginPath(); ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+
+  function initHanRiver() {
+    const lights = [];
+    for (let i = 0; i < 28; i++) {
+      lights.push({ x: rand(0.05, 0.95), y: rand(0.58, 0.94), w: rand(14, 48), phase: rand(0, 6.28), warm: i % 2 === 0 });
+    }
+    state = { lights };
+  }
+
+  function drawHanRiver(dt) {
+    // Distant Seoul bridge/skyline horizon glow
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.55)';
+    ctx.fillRect(0, h * 0.56, w, h * 0.44);
+    for (const l of state.lights) {
+      l.phase += dt * 2.2;
+      const sx = l.x * w + Math.sin(l.phase) * 6;
+      const sy = l.y * h;
+      const a = 0.25 + 0.35 * Math.abs(Math.sin(l.phase));
+      ctx.fillStyle = l.warm ? 'rgba(251, 191, 36, ' + a + ')' : 'rgba(56, 189, 248, ' + a + ')';
+      ctx.fillRect(sx - l.w * 0.5, sy, l.w, 2.2);
+    }
+  }
+
+  function initBamboo() {
+    const stalks = [];
+    const count = Math.max(5, Math.ceil(w / 82));
+    for (let i = 0; i < count; i++) {
+      stalks.push({ x: (i + 0.5) * (w / count) + rand(-16, 16), w: rand(6, 11), phase: rand(0, 6.28), alpha: rand(0.14, 0.28) });
+    }
+    const leaves = [];
+    for (let i = 0; i < 22; i++) {
+      leaves.push({ x: rand(0, w), y: rand(0, h), vx: rand(12, 26), vy: rand(18, 36), rot: rand(0, 6.28), vRot: rand(-1.5, 1.5) });
+    }
+    state = { stalks, leaves };
+  }
+
+  function drawBamboo(dt) {
+    for (const s of state.stalks) {
+      const sway = Math.sin(elapsed * 0.8 + s.phase) * 10;
+      ctx.strokeStyle = 'rgba(134, 239, 172, ' + s.alpha + ')';
+      ctx.lineWidth = s.w;
+      ctx.beginPath();
+      ctx.moveTo(s.x, h);
+      ctx.quadraticCurveTo(s.x + sway * 0.5, h * 0.5, s.x + sway, 0);
+      ctx.stroke();
+    }
+    for (const l of state.leaves) {
+      l.x += l.vx * dt; l.y += l.vy * dt; l.rot += l.vRot * dt;
+      if (l.y > h + 20 || l.x > w + 20) { l.y = -16; l.x = rand(-20, w); }
+      ctx.save();
+      ctx.translate(l.x, l.y);
+      ctx.rotate(l.rot);
+      ctx.fillStyle = 'rgba(134, 239, 172, 0.48)';
+      ctx.beginPath(); ctx.ellipse(0, 0, 9, 2.6, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  const SCENE_REGISTRY = {
+    'marine-dyn': [initMarine, drawMarine],
+    'sakura-dyn': [initSakura, drawSakura],
+    'snow-dyn': [initSnow, drawSnow],
+    'firefly-dyn': [initFirefly, drawFirefly],
+    'rain-dyn': [initRain, drawRain],
+    'cosmos-dyn': [initCosmos, drawCosmos],
+    'autumn-dyn': [initAutumn, drawAutumn],
+    'lantern-dyn': [initLantern, drawLantern],
+    'koi-dyn': [initKoi, drawKoi],
+    'aurora-dyn': [initAurora, drawAurora],
+    'clouds-dyn': [initClouds, drawClouds],
+    'butterfly-dyn': [initButterfly, drawButterfly],
+    'cafe-dyn': [initCafe, drawCafe],
+    'dandelion-dyn': [initDandelion, drawDandelion],
+    'jelly-dyn': [initJelly, drawJelly],
+    'ember-dyn': [initEmber, drawEmber],
+    'hanriver-dyn': [initHanRiver, drawHanRiver],
+    'bamboo-dyn': [initBamboo, drawBamboo]
+  };
+
   function initSceneData() {
     if (!ensureCanvas()) return;
-    if (activeScene === 'marine-dyn') initMarine();
-    else if (activeScene === 'sakura-dyn') initSakura();
-    else if (activeScene === 'snow-dyn') initSnow();
-    else if (activeScene === 'firefly-dyn') initFirefly();
-    else if (activeScene === 'rain-dyn') initRain();
-    else if (activeScene === 'cosmos-dyn') initCosmos();
+    const entry = SCENE_REGISTRY[activeScene];
+    if (entry) entry[0]();
   }
 
   function tick(ts) {
-    if (!activeScene || !isDynamic(activeScene) || document.hidden || isReducedMotion()) {
+    const entry = SCENE_REGISTRY[activeScene];
+    if (!entry || document.hidden || isReducedMotion()) {
       rafId = 0;
       return;
     }
@@ -739,12 +1183,7 @@
 
     if (ensureCanvas()) {
       ctx.clearRect(0, 0, w, h);
-      if (activeScene === 'marine-dyn') drawMarine(dt);
-      else if (activeScene === 'sakura-dyn') drawSakura(dt);
-      else if (activeScene === 'snow-dyn') drawSnow(dt);
-      else if (activeScene === 'firefly-dyn') drawFirefly(dt);
-      else if (activeScene === 'rain-dyn') drawRain(dt);
-      else if (activeScene === 'cosmos-dyn') drawCosmos(dt);
+      entry[1](dt);
     }
     rafId = global.requestAnimationFrame(tick);
   }
@@ -759,7 +1198,8 @@
 
   function setTheme(themeId) {
     activeScene = themeId;
-    if (!isDynamic(themeId)) {
+    const entry = SCENE_REGISTRY[activeScene];
+    if (!entry) {
       if (rafId) {
         global.cancelAnimationFrame(rafId);
         rafId = 0;
@@ -768,15 +1208,9 @@
       return;
     }
     initSceneData();
-    // Render one immediate frame so screenshots/first paint are never blank
     if (ensureCanvas()) {
       ctx.clearRect(0, 0, w, h);
-      if (activeScene === 'marine-dyn') drawMarine(0.016);
-      else if (activeScene === 'sakura-dyn') drawSakura(0.016);
-      else if (activeScene === 'snow-dyn') drawSnow(0.016);
-      else if (activeScene === 'firefly-dyn') drawFirefly(0.016);
-      else if (activeScene === 'rain-dyn') drawRain(0.016);
-      else if (activeScene === 'cosmos-dyn') drawCosmos(0.016);
+      entry[1](0.016);
     }
     startLoop();
   }

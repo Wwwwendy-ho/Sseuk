@@ -1,4 +1,4 @@
-// Sseuk (쓱) — Main TikTok-Style Scroll & Anki FSRS-6 App
+// Sseuk (쓱) — Iceberg Engine: Smart "For You" Feed, Native Audio, Challenges & Checkpoints
 (function (global) {
   'use strict';
 
@@ -7,24 +7,50 @@
   const OB = global.SseukOnboarding;
 
   const THEMES = [
-    // Living Animated Canvas Scenes (Seoul Snow first as default)
-    { id: 'snow-dyn', name: 'Seoul Snow', color: 'linear-gradient(135deg,#e0f2fe,#3b82f6)', dynamic: true },
-    { id: 'marine-dyn', name: 'Marine Reef', color: 'linear-gradient(135deg,#22d3ee,#0284c7)', dynamic: true },
-    { id: 'sakura-dyn', name: 'Cherry Wind', color: 'linear-gradient(135deg,#f9a8d4,#fb7185)', dynamic: true },
-    { id: 'firefly-dyn', name: 'Firefly Woods', color: 'linear-gradient(135deg,#a3e635,#15803d)', dynamic: true },
-    { id: 'rain-dyn', name: 'Neon Rain', color: 'linear-gradient(135deg,#fe2c55,#25f4ee)', dynamic: true },
-    { id: 'cosmos-dyn', name: 'Shooting Stars', color: 'linear-gradient(135deg,#38bdf8,#6366f1)', dynamic: true },
-    // Textured & Patterned Static Themes
-    { id: 'hanji', name: 'Hanji Paper', color: 'repeating-linear-gradient(25deg,#f3ebdc,#e7dac4 6px)', dynamic: false },
-    { id: 'wood', name: 'Cedar Wood', color: 'repeating-linear-gradient(90deg,#2c1d13,#18110c 5px)', dynamic: false },
-    { id: 'celadon', name: 'Celadon', color: 'linear-gradient(135deg,#1d443d,#102320)', dynamic: false },
-    { id: 'slate', name: 'Lattice Slate', color: 'linear-gradient(135deg,#13223d,#090f1c)', dynamic: false },
-    { id: 'obsidian', name: 'Sumi Linen', color: '#111116', dynamic: false },
-    { id: 'rose', name: 'Washi Rose', color: '#f5e7ec', dynamic: false }
+    // 18 Living Animated Canvas Scenes
+    { id: 'snow-dyn', cat: 'scenes', name: 'Seoul Snow', color: 'linear-gradient(135deg,#e0f2fe,#3b82f6)', dynamic: true },
+    { id: 'marine-dyn', cat: 'scenes', name: 'Marine Reef', color: 'linear-gradient(135deg,#22d3ee,#0284c7)', dynamic: true },
+    { id: 'sakura-dyn', cat: 'scenes', name: 'Cherry Wind', color: 'linear-gradient(135deg,#f9a8d4,#fb7185)', dynamic: true },
+    { id: 'koi-dyn', cat: 'scenes', name: 'Koi Pond', color: 'linear-gradient(135deg,#fb923c,#113834)', dynamic: true },
+    { id: 'lantern-dyn', cat: 'scenes', name: 'Sky Lanterns', color: 'linear-gradient(135deg,#fde047,#ea580c)', dynamic: true },
+    { id: 'autumn-dyn', cat: 'scenes', name: 'Ginkgo Wind', color: 'linear-gradient(135deg,#fbbf24,#dc2626)', dynamic: true },
+    { id: 'aurora-dyn', cat: 'scenes', name: 'Northern Lights', color: 'linear-gradient(135deg,#34d399,#8b5cf6)', dynamic: true },
+    { id: 'firefly-dyn', cat: 'scenes', name: 'Firefly Woods', color: 'linear-gradient(135deg,#a3e635,#15803d)', dynamic: true },
+    { id: 'rain-dyn', cat: 'scenes', name: 'Neon Rain', color: 'linear-gradient(135deg,#fe2c55,#25f4ee)', dynamic: true },
+    { id: 'cosmos-dyn', cat: 'scenes', name: 'Shooting Stars', color: 'linear-gradient(135deg,#38bdf8,#6366f1)', dynamic: true },
+    { id: 'clouds-dyn', cat: 'scenes', name: 'Pastel Clouds', color: 'linear-gradient(135deg,#ffffff,#93c5fd)', dynamic: true },
+    { id: 'butterfly-dyn', cat: 'scenes', name: 'Meadow Wings', color: 'linear-gradient(135deg,#f472b6,#6d28d9)', dynamic: true },
+    { id: 'cafe-dyn', cat: 'scenes', name: 'Rainy Cafe', color: 'linear-gradient(135deg,#fbbf24,#292524)', dynamic: true },
+    { id: 'dandelion-dyn', cat: 'scenes', name: 'Dandelion', color: 'linear-gradient(135deg,#e2e8f0,#1d2d26)', dynamic: true },
+    { id: 'jelly-dyn', cat: 'scenes', name: 'Deep Biolume', color: 'linear-gradient(135deg,#22d3ee,#7e22ce)', dynamic: true },
+    { id: 'ember-dyn', cat: 'scenes', name: 'Campfire', color: 'linear-gradient(135deg,#f97316,#1c0f0a)', dynamic: true },
+    { id: 'hanriver-dyn', cat: 'scenes', name: 'Han River', color: 'linear-gradient(135deg,#fbbf24,#0f172a)', dynamic: true },
+    { id: 'bamboo-dyn', cat: 'scenes', name: 'Misty Bamboo', color: 'linear-gradient(135deg,#86efac,#0b1c17)', dynamic: true },
+
+    // 10 Craft & Paper Textured Themes
+    { id: 'hanji', cat: 'craft', name: 'Hanji Paper', color: 'repeating-linear-gradient(25deg,#f3ebdc,#e7dac4 6px)', dynamic: false },
+    { id: 'wood', cat: 'craft', name: 'Cedar Wood', color: 'repeating-linear-gradient(90deg,#2c1d13,#18110c 5px)', dynamic: false },
+    { id: 'hinoki', cat: 'craft', name: 'Hinoki Wood', color: 'repeating-linear-gradient(90deg,#f5ead7,#dec8a8 5px)', dynamic: false },
+    { id: 'celadon', cat: 'craft', name: 'Celadon', color: 'linear-gradient(135deg,#1d443d,#102320)', dynamic: false },
+    { id: 'slate', cat: 'craft', name: 'Lattice Slate', color: 'linear-gradient(135deg,#13223d,#090f1c)', dynamic: false },
+    { id: 'obsidian', cat: 'craft', name: 'Sumi Linen', color: '#111116', dynamic: false },
+    { id: 'rose', cat: 'craft', name: 'Washi Rose', color: '#f5e7ec', dynamic: false },
+    { id: 'terracotta', cat: 'craft', name: 'Onggi Clay', color: 'linear-gradient(135deg,#44221a,#21110e)', dynamic: false },
+    { id: 'sagepaper', cat: 'craft', name: 'Matcha Paper', color: '#e7ede4', dynamic: false },
+    { id: 'blueprint', cat: 'craft', name: 'Draft Grid', color: 'linear-gradient(135deg,#122a4f,#09162b)', dynamic: false },
+
+    // 8 Atmosphere Palettes
+    { id: 'jeju', cat: 'atmosphere', name: 'Jeju Basalt', color: '#242930', dynamic: false },
+    { id: 'seoul-dusk', cat: 'atmosphere', name: 'Namsan Dusk', color: 'linear-gradient(135deg,#2c1e3d,#120c1a)', dynamic: false },
+    { id: 'busan', cat: 'atmosphere', name: 'Busan Cove', color: 'linear-gradient(135deg,#0f3652,#05131f)', dynamic: false },
+    { id: 'milk-tea', cat: 'atmosphere', name: 'Oat Latte', color: '#ede1d1', dynamic: false },
+    { id: 'lavender', cat: 'atmosphere', name: 'Lilac Mist', color: '#ece7f5', dynamic: false },
+    { id: 'plum', cat: 'atmosphere', name: 'Mulberry', color: 'linear-gradient(135deg,#3c1835,#190b17)', dynamic: false },
+    { id: 'moss', cat: 'atmosphere', name: 'Temple Moss', color: 'linear-gradient(135deg,#1c3324,#0b140e)', dynamic: false },
+    { id: 'ivory-grid', cat: 'atmosphere', name: '5mm Grid', color: '#f7f4ec', dynamic: false }
   ];
 
   const LEGACY_THEME_MAP = {
-    'aurora-dyn': 'marine-dyn',
     'ocean-dyn': 'marine-dyn',
     'seoul-dyn': 'rain-dyn',
     'sunset-dyn': 'sakura-dyn',
@@ -71,6 +97,11 @@
     els.streakToast = document.getElementById('streak-toast');
   }
 
+  function playCardAudio(card, rate) {
+    if (!card || state.muted) return;
+    F.speakKo(C.getSpeakText(card), rate || 1, card.id);
+  }
+
   function applyTheme(themeId) {
     const mapped = LEGACY_THEME_MAP[themeId] || themeId || 'snow-dyn';
     state.theme = mapped;
@@ -87,9 +118,36 @@
       if (soonCards.length > 0) return soonCards;
       drillSoonMode = false;
     }
-    const base = C.getCardsForStage(state.stageId).slice();
+
+    const now = Date.now();
     const soonMap = state.reviewSoon || {};
-    base.sort(function (a, b) {
+    const stageIdx = C.STAGES.findIndex(function (s) { return s.id === state.stageId; });
+    const unlockedStageIds = C.STAGES.slice(0, Math.max(1, stageIdx + 1)).map(function (s) { return s.id; });
+
+    // Smart "For You" blend: Review Soon + FSRS due across unlocked stages + current stage cards
+    const seenIds = {};
+    const blended = [];
+
+    Object.keys(soonMap).forEach(function (id) {
+      const card = C.getCardById(id);
+      if (card && !seenIds[id]) { seenIds[id] = true; blended.push(card); }
+    });
+
+    C.CARDS.forEach(function (card) {
+      if (seenIds[card.id]) return;
+      if (unlockedStageIds.indexOf(card.stage) === -1) return;
+      const rec = state.cards[card.id];
+      if (rec && rec.due && rec.due <= now) {
+        seenIds[card.id] = true;
+        blended.push(card);
+      }
+    });
+
+    C.getCardsForStage(state.stageId).forEach(function (card) {
+      if (!seenIds[card.id]) { seenIds[card.id] = true; blended.push(card); }
+    });
+
+    blended.sort(function (a, b) {
       const sa = soonMap[a.id] ? 1 : 0;
       const sb = soonMap[b.id] ? 1 : 0;
       if (sa !== sb) return sb - sa;
@@ -98,19 +156,55 @@
       const ta = ca.tricky ? 1 : 0;
       const tb = cb.tricky ? 1 : 0;
       if (ta !== tb) return tb - ta;
+      const currA = a.stage === state.stageId ? 0 : 1;
+      const currB = b.stage === state.stageId ? 0 : 1;
+      if (currA !== currB) return currA - currB;
       return (ca.due || 0) - (cb.due || 0);
     });
-    return base;
+
+    return blended;
+  }
+
+  function pickListenChallenge(card, pool) {
+    const distractors = pool.filter(function (x) { return x.id !== card.id && x.ko !== card.ko; }).slice(0, 2);
+    const options = [card].concat(distractors).sort(function (a, b) { return a.ko.localeCompare(b.ko); });
+    return { type: 'listen', card: card, options: options, answered: null };
+  }
+
+  function pickClozeChallenge(card, pool) {
+    if (!card.ex || card.ex.indexOf(card.ko) === -1) return null;
+    const masked = card.ex.replace(card.ko, '____');
+    const distractors = pool.filter(function (x) { return x.id !== card.id && x.ko !== card.ko; }).slice(0, 2);
+    if (distractors.length < 2) return null;
+    const options = [card].concat(distractors).sort(function (a, b) { return a.ko.localeCompare(b.ko); });
+    return { type: 'cloze', card: card, sentence: masked, hint: card.exEn, options: options, answered: null };
   }
 
   function buildFeedItems() {
     const base = getActiveDeckCards();
+    const stageObj = C.getStage(state.stageId);
+    const isBeginnerHangul = stageObj.tier === 'complete_beginner';
     const out = [];
+    let challengeSeq = 0;
+
     base.forEach(function (card, idx) {
       out.push({ type: 'card', card: card, revealed: false });
-      if ((idx + 1) % 5 === 0 && idx < base.length - 1) {
-        const poll = C.MINIMAL_PAIRS[(idx + base.length) % C.MINIMAL_PAIRS.length];
-        out.push({ type: 'poll', poll: poll, answered: null });
+      if ((idx + 1) % 4 === 0 && idx < base.length - 1) {
+        const kind = challengeSeq % 4;
+        challengeSeq += 1;
+
+        if (kind === 0 && isBeginnerHangul && C.BUILDER_DRILLS.length) {
+          const drill = C.BUILDER_DRILLS[(idx + challengeSeq) % C.BUILDER_DRILLS.length];
+          out.push({ type: 'builder', drill: drill, pickedL: '', pickedV: '', solved: false });
+        } else if (kind === 1) {
+          out.push(pickListenChallenge(card, base));
+        } else if (kind === 2) {
+          const cloze = pickClozeChallenge(card, base);
+          out.push(cloze || pickListenChallenge(base[(idx + 1) % base.length], base));
+        } else {
+          const poll = C.MINIMAL_PAIRS[(idx + base.length) % C.MINIMAL_PAIRS.length];
+          out.push({ type: 'poll', poll: poll, answered: null });
+        }
       }
     });
     feedItems = out;
@@ -122,7 +216,7 @@
       return cards[ankiIdx % cards.length];
     }
     const item = feedItems[activeSlideIdx];
-    return item && item.type === 'card' ? item.card : null;
+    return item && item.card ? item.card : null;
   }
 
   function updateChrome() {
@@ -166,8 +260,8 @@
       : (activeSlideIdx + 1) + '/' + feedItems.length;
 
     els.captionHandle.textContent = (drillSoonMode ? '@review.soon' : stage.handle) + ' · ' + pos;
-    els.captionTags.textContent = stage.tag + (state.streak > 0 ? ' · ' + state.streak + ' streak' : '');
-    els.captionAudio.textContent = card ? '♪ ' + card.ko + ' · Tap to hear' : '♪ Quick Check';
+    els.captionTags.textContent = stage.tag + (state.dayStreak > 0 ? ' · ' + state.dayStreak + 'd streak' : '');
+    els.captionAudio.textContent = card ? '♪ ' + card.ko + ' · Tap to hear' : '♪ Active Check';
   }
 
   function showToast(text) {
@@ -177,6 +271,31 @@
     els.streakToast._t = setTimeout(function () {
       els.streakToast.classList.add('hidden');
     }, 1800);
+  }
+
+  function maybeInsertMilestoneSlide() {
+    if (state.mode !== 'scroll') return;
+    if (state.todayCount >= state.dailyGoal && state.milestoneShownDate !== state.todayDate) {
+      state.milestoneShownDate = state.todayDate;
+      const msItem = {
+        type: 'milestone',
+        todayCount: state.todayCount,
+        dayStreak: state.dayStreak || 1
+      };
+      const insertAt = Math.min(feedItems.length, activeSlideIdx + 1);
+      feedItems.splice(insertAt, 0, msItem);
+      const refSlide = els.feed.querySelector('[data-slide-idx="' + activeSlideIdx + '"]');
+      const node = createSlideElement(msItem, insertAt);
+      if (refSlide && refSlide.nextSibling) {
+        els.feed.insertBefore(node, refSlide.nextSibling);
+      } else {
+        els.feed.appendChild(node);
+      }
+      // Re-index data-slide-idx attributes
+      els.feed.querySelectorAll('.feed-slide').forEach(function (el, i) {
+        el.setAttribute('data-slide-idx', String(i));
+      });
+    }
   }
 
   function logReview(card, rating) {
@@ -205,6 +324,7 @@
       }
     }
 
+    maybeInsertMilestoneSlide();
     F.saveState(state);
   }
 
@@ -257,24 +377,14 @@
     updateChrome();
   }
 
-  function renderEyebrowHtml(stageTitle, stageId) {
-    const cp = F.getStageCheckpoint(state, stageId);
-    let pips = '';
-    for (let i = 1; i <= 4; i++) {
-      pips += '<i class="cp-pip ' + (i <= cp.level ? 'filled' : '') + '"></i>';
-    }
-    const label = drillSoonMode ? 'Review Soon' : (stageTitle + ' · CP ' + cp.level + '/4');
-    return (
-      '<button type="button" class="stage-eyebrow cp-trigger" data-cp-stage="' + stageId + '" aria-label="Change scaffolding checkpoint">' +
-        '<span>' + label + '</span>' +
-        '<span class="cp-pips" aria-hidden="true">' + pips + '</span>' +
-      '</button>'
-    );
+  function renderEyebrowHtml(stageTitle) {
+    const label = drillSoonMode ? 'Review Soon' : stageTitle;
+    return '<span class="stage-eyebrow">' + label + '</span>';
   }
 
   function buildFrontHint(card, cpLevel, isAnki) {
-    if (cpLevel === 1) return { rom: card.rom, prompt: isAnki ? 'Tap card or Show Answer' : 'Tap to reveal' };
-    if (cpLevel === 2) return { rom: F.maskRomanization(card.rom), prompt: isAnki ? 'Tap card or Show Answer' : 'Tap to reveal' };
+    if (cpLevel === 1) return { rom: card.rom, prompt: isAnki ? 'Tap card or Show Answer' : 'Tap anywhere to reveal' };
+    if (cpLevel === 2) return { rom: F.maskRomanization(card.rom), prompt: isAnki ? 'Tap card or Show Answer' : 'Tap anywhere to reveal' };
     if (cpLevel === 3) return { rom: '', prompt: isAnki ? 'Read aloud, then Show Answer' : 'Read aloud, then tap' };
     return { rom: '', prompt: isAnki ? 'Solo reading · Show Answer' : 'Tap to check' };
   }
@@ -284,9 +394,21 @@
       ? '<button type="button" class="cp-stepback-btn" data-stepback-stage="' + stageId + '" data-stepback-to="' + (cpLevel - 1) + '">Back to CP ' + (cpLevel - 1) + '</button>'
       : '';
 
+    // Hangul letters only need sound & clean syllable — no translation or description clutter
+    if (card.stage === 'cb-vowels' || card.stage === 'cb-consonants') {
+      return (
+        '<div class="en-gloss">' + card.en + '</div>' +
+        (card.ex ? '<div class="ex-ko">' + card.ex + '</div>' : '') +
+        stepBackBtn
+      );
+    }
+
+    const soundBracket = card.pron ? '[' + card.pron + ']' : '';
+
     if (cpLevel === 1) {
       return (
         '<div class="en-gloss">' + card.en + '</div>' +
+        (soundBracket ? '<div class="ex-en">' + soundBracket + '</div>' : '') +
         (card.ex ? '<div class="ex-ko">' + card.ex + '</div>' : '') +
         (card.exEn ? '<div class="ex-en">' + card.exEn + '</div>' : '') +
         (card.tip ? '<div class="tip-line">' + card.tip + '</div>' : '')
@@ -295,7 +417,7 @@
     if (cpLevel === 2) {
       return (
         '<div class="en-gloss">' + card.en + '</div>' +
-        '<div class="ex-en">' + card.rom + '</div>' +
+        '<div class="ex-en">' + (soundBracket ? soundBracket + ' · ' : '') + card.rom + '</div>' +
         (card.ex ? '<div class="ex-ko">' + card.ex + '</div>' : '') +
         (card.exEn ? '<div class="ex-en">' + card.exEn + '</div>' : '') +
         stepBackBtn
@@ -304,13 +426,12 @@
     if (cpLevel === 3) {
       return (
         '<div class="en-gloss">' + card.en + '</div>' +
-        '<div class="ex-en">' + card.rom + '</div>' +
+        '<div class="ex-en">' + (soundBracket || card.rom) + '</div>' +
         (card.ex ? '<div class="ex-ko">' + card.ex + '</div>' : '') +
         (card.exEn ? '<button type="button" class="cp-peek-btn" data-peek-en="' + card.exEn.replace(/"/g, '&quot;') + '">Show translation</button>' : '') +
         stepBackBtn
       );
     }
-    // CP 4: Solo Reading — concise meaning + Korean-only example
     return (
       '<div class="en-gloss">' + card.en + '</div>' +
       (card.ex ? '<div class="ex-ko">' + card.ex + '</div>' : '') +
@@ -348,90 +469,239 @@
     });
   }
 
-  function renderScrollFeed() {
-    els.feed.innerHTML = '';
+  function createSlideElement(item, idx) {
     const stage = C.getStage(state.stageId);
+    const slide = document.createElement('section');
+    slide.className = 'feed-slide';
+    slide.setAttribute('data-slide-idx', String(idx));
 
-    feedItems.forEach(function (item, idx) {
-      const slide = document.createElement('section');
-      slide.className = 'feed-slide';
-      slide.setAttribute('data-slide-idx', String(idx));
+    if (item.type === 'milestone') {
+      slide.innerHTML =
+        '<div class="milestone-card">' +
+          '<span class="stage-eyebrow">Daily Goal Reached</span>' +
+          '<div class="en-gloss">' + item.todayCount + ' done today · ' + item.dayStreak + '-day streak</div>' +
+          '<p class="modal-sub">Keep scrolling if you are in the zone, or take a break — your FSRS schedule is saved.</p>' +
+          '<div class="cta-row">' +
+            '<button type="button" class="btn-secondary" data-ms-stats>View progress</button>' +
+            '<button type="button" class="btn-primary" data-ms-next>Keep scrolling</button>' +
+          '</div>' +
+        '</div>';
+      slide.querySelector('[data-ms-stats]').addEventListener('click', openStatsSheet);
+      slide.querySelector('[data-ms-next]').addEventListener('click', function () {
+        els.feed.scrollBy({ top: els.feed.clientHeight, behavior: 'smooth' });
+      });
+      return slide;
+    }
 
-      if (item.type === 'poll') {
-        const p = item.poll;
-        slide.innerHTML =
-          '<div class="poll-card">' +
-            '<span class="stage-eyebrow">Quick Check</span>' +
-            '<div class="en-gloss">' + p.prompt + '</div>' +
-            '<div class="poll-options">' +
-              '<button type="button" class="poll-btn" data-choice="a"><span class="poll-ko">' + p.a.ko + '</span><span class="poll-sub">' + p.a.sub + '</span></button>' +
-              '<button type="button" class="poll-btn" data-choice="b"><span class="poll-ko">' + p.b.ko + '</span><span class="poll-sub">' + p.b.sub + '</span></button>' +
-            '</div>' +
-          '</div>';
-
-        slide.querySelectorAll('.poll-btn').forEach(function (btn) {
-          btn.addEventListener('click', function () {
-            if (item.answered) return;
-            const choice = btn.getAttribute('data-choice');
-            item.answered = choice;
-            const isCorrect = choice === p.answer;
-            btn.classList.add(isCorrect ? 'correct' : 'wrong');
-            state.pollStats = state.pollStats || { right: 0, total: 0 };
-            state.pollStats.total += 1;
-            if (isCorrect) {
-              state.pollStats.right += 1;
-              F.playChime('good', state.muted);
-              logReview(null, 'good');
-            } else {
-              F.saveState(state);
-              const other = slide.querySelector('[data-choice="' + p.answer + '"]');
-              if (other) other.classList.add('correct');
-            }
-          });
-        });
-      } else {
-        const card = item.card;
-        const cardStageId = card.stage || state.stageId;
-        const cp = F.getStageCheckpoint(state, cardStageId);
-        const front = buildFrontHint(card, cp.level, false);
-        const isLong = card.ko.length >= 6;
-
-        slide.innerHTML =
-          '<div class="card-stage" data-card-id="' + card.id + '">' +
-            renderEyebrowHtml(stage.title, cardStageId) +
-            '<div class="ko-hero ' + (isLong ? 'long-phrase' : '') + '">' + card.ko + '</div>' +
-            (front.rom ? '<div class="rom-hint">' + front.rom + '</div>' : '') +
-            '<div class="tap-prompt ' + (item.revealed ? 'hidden' : '') + '">' + front.prompt + '</div>' +
-            '<div class="reveal-box ' + (item.revealed ? '' : 'hidden') + '">' +
-              buildRevealHtml(card, cp.level, cardStageId) +
-            '</div>' +
-          '</div>';
-
-        wireScaffoldButtons(slide);
-
-        // Full-screen tap to flip & play audio (double-tap marks Tricky)
-        slide.addEventListener('click', function (ev) {
-          if (ev.target && ev.target.closest('button, a, .poll-card')) return;
-          const now = Date.now();
-          if (now - lastTapTime < 280) {
-            clearTimeout(singleTapTimer);
-            lastTapTime = 0;
-            toggleTricky(card, true, ev.clientX, ev.clientY);
-            return;
+    if (item.type === 'listen') {
+      const optsHtml = item.options.map(function (opt) {
+        return '<button type="button" class="choice-row" data-listen-id="' + opt.id + '">' + opt.ko + '</button>';
+      }).join('');
+      slide.innerHTML =
+        '<div class="poll-card">' +
+          '<span class="stage-eyebrow">Listen &amp; Pick</span>' +
+          '<button type="button" class="listen-play-btn" data-listen-play aria-label="Play audio">' +
+            '<svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>' +
+          '</button>' +
+          '<div class="choice-stack">' + optsHtml + '</div>' +
+        '</div>';
+      slide.querySelector('[data-listen-play]').addEventListener('click', function () {
+        playCardAudio(item.card, 1);
+      });
+      slide.querySelectorAll('[data-listen-id]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          if (item.answered) return;
+          const picked = btn.getAttribute('data-listen-id');
+          item.answered = picked;
+          const ok = picked === item.card.id;
+          btn.classList.add(ok ? 'correct' : 'wrong');
+          if (ok) {
+            F.playChime('good', state.muted);
+            logReview(item.card, 'good');
+          } else {
+            const rightBtn = slide.querySelector('[data-listen-id="' + item.card.id + '"]');
+            if (rightBtn) rightBtn.classList.add('correct');
           }
-          lastTapTime = now;
-          singleTapTimer = setTimeout(function () {
-            item.revealed = !item.revealed;
-            slide.querySelector('.tap-prompt').classList.toggle('hidden', item.revealed);
-            slide.querySelector('.reveal-box').classList.toggle('hidden', !item.revealed);
-            if (!state.muted) F.speakKo(card.ko, 1);
-          }, 220);
         });
-      }
+      });
+      return slide;
+    }
 
-      els.feed.appendChild(slide);
+    if (item.type === 'cloze') {
+      const optsHtml = item.options.map(function (opt) {
+        return '<button type="button" class="choice-row" data-cloze-id="' + opt.id + '">' + opt.ko + '</button>';
+      }).join('');
+      slide.innerHTML =
+        '<div class="poll-card">' +
+          '<span class="stage-eyebrow">Fill the Blank</span>' +
+          '<div class="en-gloss">' + item.sentence + '</div>' +
+          '<div class="ex-en">' + item.hint + '</div>' +
+          '<div class="choice-stack">' + optsHtml + '</div>' +
+        '</div>';
+      slide.querySelectorAll('[data-cloze-id]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          if (item.answered) return;
+          const picked = btn.getAttribute('data-cloze-id');
+          item.answered = picked;
+          const ok = picked === item.card.id;
+          btn.classList.add(ok ? 'correct' : 'wrong');
+          if (ok) {
+            F.playChime('good', state.muted);
+            playCardAudio(item.card, 1);
+            logReview(item.card, 'good');
+          } else {
+            const rightBtn = slide.querySelector('[data-cloze-id="' + item.card.id + '"]');
+            if (rightBtn) rightBtn.classList.add('correct');
+          }
+        });
+      });
+      return slide;
+    }
+
+    if (item.type === 'builder') {
+      const d = item.drill;
+      slide.innerHTML =
+        '<div class="poll-card">' +
+          '<span class="stage-eyebrow">Build Block · ' + d.meaning + '</span>' +
+          '<div class="builder-preview">' +
+            '<span class="builder-slot" data-slot-l>?</span>' +
+            '<span>+</span>' +
+            '<span class="builder-slot" data-slot-v>?</span>' +
+            '<span>→</span>' +
+            '<span class="builder-slot" data-slot-res>' + d.target + '</span>' +
+          '</div>' +
+          '<div class="builder-grid">' +
+            d.consonants.map(function (ch) { return '<button type="button" class="builder-tile" data-bl="' + ch + '">' + ch + '</button>'; }).join('') +
+            d.vowels.map(function (ch) { return '<button type="button" class="builder-tile" data-bv="' + ch + '">' + ch + '</button>'; }).join('') +
+          '</div>' +
+        '</div>';
+
+      const checkBuild = function () {
+        if (item.solved || !item.pickedL || !item.pickedV) return;
+        const built = C.hangulCompose(item.pickedL, item.pickedV, '');
+        const resEl = slide.querySelector('[data-slot-res]');
+        if (built === d.target) {
+          item.solved = true;
+          resEl.classList.add('done');
+          F.playChime('good', state.muted);
+          F.speakKo(d.target, 1);
+          logReview(null, 'good');
+        } else {
+          item.pickedL = '';
+          item.pickedV = '';
+          slide.querySelectorAll('.builder-tile').forEach(function (t) { t.classList.remove('picked'); });
+          slide.querySelector('[data-slot-l]').textContent = '?';
+          slide.querySelector('[data-slot-v]').textContent = '?';
+        }
+      };
+
+      slide.querySelectorAll('[data-bl]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          if (item.solved) return;
+          item.pickedL = btn.getAttribute('data-bl');
+          slide.querySelectorAll('[data-bl]').forEach(function (t) { t.classList.remove('picked'); });
+          btn.classList.add('picked');
+          slide.querySelector('[data-slot-l]').textContent = item.pickedL;
+          checkBuild();
+        });
+      });
+
+      slide.querySelectorAll('[data-bv]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          if (item.solved) return;
+          item.pickedV = btn.getAttribute('data-bv');
+          slide.querySelectorAll('[data-bv]').forEach(function (t) { t.classList.remove('picked'); });
+          btn.classList.add('picked');
+          slide.querySelector('[data-slot-v]').textContent = item.pickedV;
+          checkBuild();
+        });
+      });
+      return slide;
+    }
+
+    if (item.type === 'poll') {
+      const p = item.poll;
+      slide.innerHTML =
+        '<div class="poll-card">' +
+          '<span class="stage-eyebrow">Quick Check</span>' +
+          '<div class="en-gloss">' + p.prompt + '</div>' +
+          '<div class="poll-options">' +
+            '<button type="button" class="poll-btn" data-choice="a"><span class="poll-ko">' + p.a.ko + '</span><span class="poll-sub">' + p.a.sub + '</span></button>' +
+            '<button type="button" class="poll-btn" data-choice="b"><span class="poll-ko">' + p.b.ko + '</span><span class="poll-sub">' + p.b.sub + '</span></button>' +
+          '</div>' +
+        '</div>';
+
+      slide.querySelectorAll('.poll-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          if (item.answered) return;
+          const choice = btn.getAttribute('data-choice');
+          item.answered = choice;
+          const isCorrect = choice === p.answer;
+          btn.classList.add(isCorrect ? 'correct' : 'wrong');
+          state.pollStats = state.pollStats || { right: 0, total: 0 };
+          state.pollStats.total += 1;
+          if (isCorrect) {
+            state.pollStats.right += 1;
+            F.playChime('good', state.muted);
+            logReview(null, 'good');
+          } else {
+            F.saveState(state);
+            const other = slide.querySelector('[data-choice="' + p.answer + '"]');
+            if (other) other.classList.add('correct');
+          }
+        });
+      });
+      return slide;
+    }
+
+    // Standard Hangul / Vocab Card Slide
+    const card = item.card;
+    const cardStageId = card.stage || state.stageId;
+    const cp = F.getStageCheckpoint(state, cardStageId);
+    const front = buildFrontHint(card, cp.level, false);
+    const isLong = card.ko.length >= 6;
+    const cardStageObj = C.getStage(cardStageId);
+
+    slide.innerHTML =
+      '<div class="card-stage" data-card-id="' + card.id + '">' +
+        renderEyebrowHtml(cardStageObj ? cardStageObj.title : stage.title, cardStageId) +
+        '<div class="ko-hero ' + (isLong ? 'long-phrase' : '') + '">' + card.ko + '</div>' +
+        (front.rom ? '<div class="rom-hint">' + front.rom + '</div>' : '') +
+        '<div class="tap-prompt ' + (item.revealed ? 'hidden' : '') + '">' + front.prompt + '</div>' +
+        '<div class="reveal-box ' + (item.revealed ? '' : 'hidden') + '">' +
+          buildRevealHtml(card, cp.level, cardStageId) +
+        '</div>' +
+      '</div>';
+
+    wireScaffoldButtons(slide);
+
+    // Full-screen tap to flip & play native Korean audio (double-tap marks Tricky)
+    slide.addEventListener('click', function (ev) {
+      if (ev.target && ev.target.closest('button, a, .poll-card, .milestone-card')) return;
+      const now = Date.now();
+      if (now - lastTapTime < 280) {
+        clearTimeout(singleTapTimer);
+        lastTapTime = 0;
+        toggleTricky(card, true, ev.clientX, ev.clientY);
+        return;
+      }
+      lastTapTime = now;
+      singleTapTimer = setTimeout(function () {
+        item.revealed = !item.revealed;
+        slide.querySelector('.tap-prompt').classList.toggle('hidden', item.revealed);
+        slide.querySelector('.reveal-box').classList.toggle('hidden', !item.revealed);
+        playCardAudio(card, 1);
+      }, 220);
     });
 
+    return slide;
+  }
+
+  function renderScrollFeed() {
+    els.feed.innerHTML = '';
+    feedItems.forEach(function (item, idx) {
+      els.feed.appendChild(createSlideElement(item, idx));
+    });
     activeSlideIdx = 0;
     els.feed.scrollTop = 0;
     updateChrome();
@@ -452,9 +722,7 @@
       '<div class="card-stage" id="anki-card-tap">' +
         renderEyebrowHtml(stage.title, cardStageId) +
         '<div class="ko-hero ' + (isLong ? 'long-phrase' : '') + '">' + card.ko + '</div>' +
-        ((ankiRevealed || front.rom)
-          ? '<div class="rom-hint">' + (ankiRevealed ? (cp.level >= 3 ? '' : '') : front.rom) + '</div>'
-          : '') +
+        ((!ankiRevealed && front.rom) ? '<div class="rom-hint">' + front.rom + '</div>' : '') +
         (!ankiRevealed ? '<div class="tap-prompt">' + front.prompt + '</div>' : '') +
         (ankiRevealed
           ? '<div class="reveal-box">' + buildRevealHtml(card, cp.level, cardStageId) + '</div>'
@@ -476,10 +744,10 @@
     const revealFn = function () {
       if (!ankiRevealed) {
         ankiRevealed = true;
-        if (!state.muted) F.speakKo(card.ko, 1);
+        playCardAudio(card, 1);
         renderAnkiCard();
-      } else if (!state.muted) {
-        F.speakKo(card.ko, 1);
+      } else {
+        playCardAudio(card, 1);
       }
     };
 
@@ -539,7 +807,7 @@
         : '';
 
       const speakHtml = cm.speakText
-        ? '<button type="button" class="comment-speak-btn" data-speak-ko="' + cm.speakText + '">' +
+        ? '<button type="button" class="comment-speak-btn" data-speak-ko="' + cm.speakText + '" data-speak-id="' + (cm.cardId || card.id) + '">' +
             '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>' +
             '<span>Listen</span>' +
           '</button>'
@@ -567,27 +835,40 @@
     );
 
     els.sheetRoot.querySelector('#sheet-close').addEventListener('click', closeSheet);
+
+    els.sheetRoot.querySelectorAll('[data-pick-cp]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        const lvl = Number(btn.getAttribute('data-pick-cp'));
+        F.setStageCheckpoint(state, state.stageId, lvl);
+        F.saveState(state);
+        refreshCurrentMode();
+        openStatsSheet();
+      });
+    });
     els.sheetRoot.querySelectorAll('[data-speak-ko]').forEach(function (btn) {
       btn.addEventListener('click', function () {
-        F.speakKo(btn.getAttribute('data-speak-ko'), 0.92);
+        F.speakKo(btn.getAttribute('data-speak-ko'), 0.96, btn.getAttribute('data-speak-id'));
       });
     });
   }
 
-  function openThemeSheet() {
-    const dynHtml = THEMES.filter(function (t) { return t.dynamic; }).map(function (t) {
-      return (
-        '<button type="button" class="theme-swatch ' + (state.theme === t.id ? 'active' : '') + '" data-pick-theme="' + t.id + '">' +
-          '<span class="theme-live-dot" aria-hidden="true"></span>' +
-          '<span class="swatch-dot" style="background:' + t.color + '"></span>' +
-          '<span>' + t.name + '</span>' +
-        '</button>'
-      );
+  function openThemeSheet(activeCat) {
+    const curObj = THEMES.find(function (t) { return t.id === state.theme; }) || THEMES[0];
+    const cat = activeCat || curObj.cat || 'scenes';
+    const cats = [
+      { id: 'scenes', label: 'Scenes (18)' },
+      { id: 'craft', label: 'Craft (10)' },
+      { id: 'atmosphere', label: 'Mood (8)' }
+    ];
+
+    const tabsHtml = cats.map(function (cItem) {
+      return '<button type="button" class="theme-tab ' + (cat === cItem.id ? 'active' : '') + '" data-theme-cat="' + cItem.id + '">' + cItem.label + '</button>';
     }).join('');
 
-    const staticHtml = THEMES.filter(function (t) { return !t.dynamic; }).map(function (t) {
+    const gridHtml = THEMES.filter(function (t) { return t.cat === cat; }).map(function (t) {
       return (
         '<button type="button" class="theme-swatch ' + (state.theme === t.id ? 'active' : '') + '" data-pick-theme="' + t.id + '">' +
+          (t.dynamic ? '<span class="theme-live-dot" aria-hidden="true"></span>' : '') +
           '<span class="swatch-dot" style="background:' + t.color + '"></span>' +
           '<span>' + t.name + '</span>' +
         '</button>'
@@ -596,20 +877,33 @@
 
     openSheet(
       '<div class="modal-head">' +
-        '<h3 class="modal-title">Backgrounds</h3>' +
+        '<h3 class="modal-title">Backgrounds · ' + THEMES.length + '</h3>' +
         '<button type="button" class="btn-secondary" style="padding:5px 11px;font-size:12px" id="sheet-close">Done</button>' +
       '</div>' +
-      '<div class="theme-section-label">Animated Scenes</div>' +
-      '<div class="theme-grid">' + dynHtml + '</div>' +
-      '<div class="theme-section-label">Solid</div>' +
-      '<div class="theme-grid">' + staticHtml + '</div>'
+      '<div class="theme-tabs">' + tabsHtml + '</div>' +
+      '<div class="theme-grid">' + gridHtml + '</div>'
     );
 
     els.sheetRoot.querySelector('#sheet-close').addEventListener('click', closeSheet);
+
+    els.sheetRoot.querySelectorAll('[data-pick-cp]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        const lvl = Number(btn.getAttribute('data-pick-cp'));
+        F.setStageCheckpoint(state, state.stageId, lvl);
+        F.saveState(state);
+        refreshCurrentMode();
+        openStatsSheet();
+      });
+    });
+    els.sheetRoot.querySelectorAll('[data-theme-cat]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        openThemeSheet(btn.getAttribute('data-theme-cat'));
+      });
+    });
     els.sheetRoot.querySelectorAll('[data-pick-theme]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         applyTheme(btn.getAttribute('data-pick-theme'));
-        openThemeSheet();
+        openThemeSheet(cat);
       });
     });
   }
@@ -646,6 +940,16 @@
     );
 
     els.sheetRoot.querySelector('#sheet-close').addEventListener('click', closeSheet);
+
+    els.sheetRoot.querySelectorAll('[data-pick-cp]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        const lvl = Number(btn.getAttribute('data-pick-cp'));
+        F.setStageCheckpoint(state, state.stageId, lvl);
+        F.saveState(state);
+        refreshCurrentMode();
+        openStatsSheet();
+      });
+    });
     els.sheetRoot.querySelectorAll('[data-pick-cp]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         const lvl = Number(btn.getAttribute('data-pick-cp'));
@@ -682,6 +986,16 @@
     );
 
     els.sheetRoot.querySelector('#sheet-close').addEventListener('click', closeSheet);
+
+    els.sheetRoot.querySelectorAll('[data-pick-cp]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        const lvl = Number(btn.getAttribute('data-pick-cp'));
+        F.setStageCheckpoint(state, state.stageId, lvl);
+        F.saveState(state);
+        refreshCurrentMode();
+        openStatsSheet();
+      });
+    });
     els.sheetRoot.querySelector('#retake-quiz-btn').addEventListener('click', function () {
       closeSheet();
       launchOnboarding();
@@ -755,6 +1069,22 @@
       );
     }).join('');
 
+    const curStage = C.getStage(state.stageId);
+    const curCp = F.getStageCheckpoint(state, state.stageId);
+    const curCpInfo = F.CHECKPOINTS[curCp.level - 1];
+    const reqSteps = curCpInfo.cardsToAdvance || 6;
+    const cpPct = Math.min(100, Math.round((((curCp.level - 1) + (curCp.level < 4 ? curCp.stepCount / reqSteps : 0)) / 3) * 100));
+    const cpDotsHtml = F.CHECKPOINTS.map(function (cpItem) {
+      const cls = cpItem.level < curCp.level ? 'done' : (cpItem.level === curCp.level ? 'active' : '');
+      const shortNames = ['Guided', 'Hints', 'Hangul', 'Solo'];
+      return (
+        '<button type="button" class="cp-dot-btn ' + cls + '" data-pick-cp="' + cpItem.level + '" aria-label="Set checkpoint ' + cpItem.level + ' ' + cpItem.name + '">' +
+          '<span class="cp-dot"></span>' +
+          '<span class="cp-dot-lbl">' + shortNames[cpItem.level - 1] + '</span>' +
+        '</button>'
+      );
+    }).join('');
+
     openSheet(
       '<div class="modal-head">' +
         '<h3 class="modal-title">Progress</h3>' +
@@ -763,8 +1093,16 @@
       '<div class="insight-banner">' + st.insight + '</div>' +
       '<div class="stats-grid">' +
         '<div class="stat-box"><strong>' + st.todayCount + '/' + st.dailyGoal + '</strong><span>Today</span><div class="goal-track"><div class="goal-fill" style="width:' + st.goalPct + '%"></div></div></div>' +
-        '<div class="stat-box"><strong>' + st.streak + '</strong><span>Streak (Best ' + st.bestStreak + ')</span></div>' +
+        '<div class="stat-box"><strong>' + st.dayStreak + 'd</strong><span>Day Streak (Best ' + st.bestDayStreak + 'd)</span></div>' +
         '<div class="stat-box"><strong>' + (st.retentionPct !== null ? st.retentionPct + '%' : st.totalReviewed) + '</strong><span>' + (st.retentionPct !== null ? 'Recall Rate' : 'Total Seen') + '</span></div>' +
+      '</div>' +
+      '<div class="stats-section">' +
+        '<div class="stats-card-title"><span>' + curStage.title + ' · CP ' + curCp.level + '/4</span><span>' + curCpInfo.name + '</span></div>' +
+        '<div class="cp-bar-wrap">' +
+          '<div class="cp-bar-track"><div class="cp-bar-fill" style="width:' + cpPct + '%"></div></div>' +
+          '<div class="cp-dots">' + cpDotsHtml + '</div>' +
+        '</div>' +
+        '<p class="modal-sub">' + curCpInfo.desc + ' · Tap any dot to switch</p>' +
       '</div>' +
       '<div class="stats-section">' +
         '<div class="stats-card-title"><span>Last 7 Days</span><span>' + st.totalReviewed + ' total</span></div>' +
@@ -786,7 +1124,7 @@
         '</div>' +
       '</div>' +
       '<div class="stats-section">' +
-        '<div class="stats-card-title"><span>Review Soon & Tricky</span></div>' +
+        '<div class="stats-card-title"><span>Review Soon &amp; Tricky</span></div>' +
         attentionHtml +
       '</div>' +
       '<div class="stats-section">' +
@@ -794,10 +1132,31 @@
         '<div class="stage-prog-list">' + stageRowsHtml + '</div>' +
       '</div>' +
       (recentHtml ? '<div class="stats-section"><div class="stats-card-title"><span>Recent</span></div><div class="recent-log">' + recentHtml + '</div></div>' : '') +
+      '<div class="stats-section backup-box">' +
+        '<div class="stats-card-title"><span>Backup</span></div>' +
+        '<div class="cta-row">' +
+          '<button type="button" class="btn-secondary" id="export-backup-btn">Copy backup code</button>' +
+          '<button type="button" class="btn-secondary" id="import-backup-btn">Restore backup</button>' +
+        '</div>' +
+        '<div id="backup-restore-wrap" class="hidden" style="display:flex;gap:6px">' +
+          '<input type="text" id="backup-code-input" class="backup-input" placeholder="Paste SSEUK1:... code" />' +
+          '<button type="button" class="btn-primary" style="padding:8px 12px;font-size:12px;white-space:nowrap" id="apply-backup-btn">Apply</button>' +
+        '</div>' +
+      '</div>' +
       '<button type="button" class="btn-secondary" id="reset-stats-btn">Reset Progress</button>'
     );
 
     els.sheetRoot.querySelector('#sheet-close').addEventListener('click', closeSheet);
+
+    els.sheetRoot.querySelectorAll('[data-pick-cp]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        const lvl = Number(btn.getAttribute('data-pick-cp'));
+        F.setStageCheckpoint(state, state.stageId, lvl);
+        F.saveState(state);
+        refreshCurrentMode();
+        openStatsSheet();
+      });
+    });
 
     const drillBtn = els.sheetRoot.querySelector('#drill-soon-btn');
     if (drillBtn) {
@@ -809,6 +1168,36 @@
         refreshCurrentMode();
       });
     }
+
+    els.sheetRoot.querySelector('#export-backup-btn').addEventListener('click', function () {
+      const code = F.exportBackup(state);
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(code).catch(function () {});
+      }
+      const wrap = els.sheetRoot.querySelector('#backup-restore-wrap');
+      const input = els.sheetRoot.querySelector('#backup-code-input');
+      wrap.classList.remove('hidden');
+      input.value = code;
+      showToast('Backup code ready');
+    });
+
+    els.sheetRoot.querySelector('#import-backup-btn').addEventListener('click', function () {
+      els.sheetRoot.querySelector('#backup-restore-wrap').classList.remove('hidden');
+      els.sheetRoot.querySelector('#backup-code-input').focus();
+    });
+
+    els.sheetRoot.querySelector('#apply-backup-btn').addEventListener('click', function () {
+      try {
+        const code = els.sheetRoot.querySelector('#backup-code-input').value;
+        state = F.importBackup(code);
+        applyTheme(state.theme);
+        closeSheet();
+        refreshCurrentMode();
+        showToast('Backup restored');
+      } catch (_) {
+        showToast('Invalid backup code');
+      }
+    });
 
     let confirmReset = false;
     const resetBtn = els.sheetRoot.querySelector('#reset-stats-btn');
@@ -884,11 +1273,12 @@
     });
 
     els.captionAudio.addEventListener('click', function () {
-      const card = currentCard();
-      if (card) F.speakKo(card.ko, 0.95);
+      playCardAudio(currentCard(), 0.96);
     });
 
-    els.railTheme.addEventListener('click', openThemeSheet);
+    els.railTheme.addEventListener('click', function () {
+      openThemeSheet();
+    });
 
     els.sheetRoot.addEventListener('click', function (ev) {
       if (ev.target === els.sheetRoot) closeSheet();
@@ -909,6 +1299,10 @@
           }
         }
         activeSlideIdx = nextIdx;
+        const activeItem = feedItems[activeSlideIdx];
+        if (activeItem && activeItem.type === 'listen') {
+          playCardAudio(activeItem.card, 1);
+        }
         updateChrome();
       }, 90);
     }, { passive: true });

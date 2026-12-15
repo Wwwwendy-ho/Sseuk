@@ -219,6 +219,10 @@
       autoSpeak: false,
       streak: 0,
       bestStreak: 0,
+      dayStreak: 0,
+      bestDayStreak: 0,
+      lastActiveDate: '',
+      milestoneShownDate: '',
       totalReviewed: 0,
       todayCount: 0,
       todayDate: todayKey(),
@@ -269,10 +273,26 @@
 
   function recordReviewEvent(state, card, rating) {
     const today = todayKey();
+    const yesterday = todayKey(Date.now() - DAY_MS);
     if (state.todayDate !== today) {
       state.todayDate = today;
       state.todayCount = 0;
     }
+    if (state.lastActiveDate !== today) {
+      if (state.lastActiveDate === yesterday) {
+        state.dayStreak = (state.dayStreak || 0) + 1;
+      } else {
+        state.dayStreak = 1;
+      }
+      state.lastActiveDate = today;
+      if (state.dayStreak > (state.bestDayStreak || 0)) {
+        state.bestDayStreak = state.dayStreak;
+      }
+    } else if (!state.dayStreak) {
+      state.dayStreak = 1;
+      state.bestDayStreak = Math.max(state.bestDayStreak || 0, 1);
+    }
+
     state.todayCount += 1;
     state.totalReviewed += 1;
     state.streak += 1;
@@ -395,6 +415,8 @@
       goalPct: goalPct,
       streak: state.streak || 0,
       bestStreak: state.bestStreak || 0,
+      dayStreak: state.dayStreak || 0,
+      bestDayStreak: state.bestDayStreak || 0,
       totalReviewed: state.totalReviewed || 0,
       retentionPct: retentionPct,
       pollPct: pollPct,
@@ -426,8 +448,32 @@
     return fresh;
   }
 
-  // Korean Speech Synthesis helper
-  function speakKo(text, rate) {
+  function exportBackup(state) {
+    const json = JSON.stringify(state);
+    const bytes = new TextEncoder().encode(json);
+    let bin = '';
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return 'SSEUK1:' + btoa(bin);
+  }
+
+  function importBackup(code) {
+    const trimmed = String(code || '').trim();
+    const payload = trimmed.indexOf('SSEUK1:') === 0 ? trimmed.slice(7) : trimmed;
+    const bin = atob(payload);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    const parsed = JSON.parse(new TextDecoder().decode(bytes));
+    if (!parsed || typeof parsed !== 'object' || typeof parsed.cards !== 'object') {
+      throw new Error('Invalid backup code');
+    }
+    const merged = Object.assign(defaultState(), parsed);
+    saveState(merged);
+    return merged;
+  }
+
+  // Native neural MP3 playback (ko-KR-SunHiNeural) with seamless speechSynthesis fallback
+  let audioPlayer = null;
+  function speakWithSynth(text, rate) {
     try {
       if (!global.speechSynthesis || !text) return false;
       global.speechSynthesis.cancel();
@@ -443,6 +489,35 @@
       return true;
     } catch (_) {
       return false;
+    }
+  }
+
+  function speakKo(text, rate, cardId) {
+    try {
+      let cid = cardId;
+      if (!cid && global.SseukCurriculum && global.SseukCurriculum.findCardByKo) {
+        const match = global.SseukCurriculum.findCardByKo(text);
+        if (match) cid = match.id;
+      }
+      if (cid && typeof Audio !== 'undefined') {
+        if (!audioPlayer) audioPlayer = new Audio();
+        audioPlayer.pause();
+        audioPlayer.src = './audio/' + encodeURIComponent(cid) + '.mp3';
+        audioPlayer.playbackRate = rate || 1;
+        audioPlayer.onerror = function () {
+          speakWithSynth(text, rate);
+        };
+        const p = audioPlayer.play();
+        if (p && typeof p.catch === 'function') {
+          p.catch(function () {
+            speakWithSynth(text, rate);
+          });
+        }
+        return true;
+      }
+      return speakWithSynth(text, rate);
+    } catch (_) {
+      return speakWithSynth(text, rate);
     }
   }
 
@@ -488,6 +563,8 @@
     resetProgress: resetProgress,
     recordReviewEvent: recordReviewEvent,
     computeStats: computeStats,
+    exportBackup: exportBackup,
+    importBackup: importBackup,
     getStageCheckpoint: getStageCheckpoint,
     setStageCheckpoint: setStageCheckpoint,
     advanceCheckpointProgress: advanceCheckpointProgress,

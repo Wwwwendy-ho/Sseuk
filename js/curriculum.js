@@ -78,40 +78,120 @@
     { id: 'adv-idioms', tier: 'advanced', short: 'Idioms', title: 'Idioms & Real Signs', handle: '@korean.idioms', tag: '#idioms #b2' }
   ];
 
-  function c(id, stage, ko, rom, en, ex, exEn, tip) {
-    return { id: id, stage: stage, ko: ko, rom: rom, en: en, ex: ex || '', exEn: exEn || '', tip: tip || '' };
+  function hangulCompose(L, V, T) {
+    const lIdx = HANGUL_L.indexOf(L);
+    const vIdx = HANGUL_V.indexOf(V);
+    const tIdx = T ? HANGUL_T.indexOf(T) : 0;
+    if (lIdx < 0 || vIdx < 0 || tIdx < 0) return (L || '') + (V || '') + (T || '');
+    return String.fromCharCode(0xAC00 + lIdx * 588 + vIdx * 28 + tIdx);
+  }
+
+  const BUILDER_DRILLS = [
+    { L: 'ㄱ', V: 'ㅏ', target: '가', meaning: 'ga (as in 가다 = to go)', consonants: ['ㄱ', 'ㄴ', 'ㅁ'], vowels: ['ㅏ', 'ㅗ', 'ㅜ'] },
+    { L: 'ㄴ', V: 'ㅏ', target: '나', meaning: 'na (I / me)', consonants: ['ㄱ', 'ㄴ', 'ㅅ'], vowels: ['ㅏ', 'ㅓ', 'ㅣ'] },
+    { L: 'ㅁ', V: 'ㅗ', target: '모', meaning: 'mo (as in 모자 = hat)', consonants: ['ㅁ', 'ㅂ', 'ㅈ'], vowels: ['ㅏ', 'ㅗ', 'ㅡ'] },
+    { L: 'ㅂ', V: 'ㅏ', target: '바', meaning: 'ba (as in 바나나)', consonants: ['ㄴ', 'ㅂ', 'ㅎ'], vowels: ['ㅏ', 'ㅓ', 'ㅜ'] },
+    { L: 'ㅅ', V: 'ㅏ', target: '사', meaning: 'sa (as in 사다 = to buy)', consonants: ['ㅅ', 'ㅈ', 'ㄷ'], vowels: ['ㅏ', 'ㅗ', 'ㅣ'] },
+    { L: 'ㅎ', V: 'ㅏ', target: '하', meaning: 'ha (as in 하늘 = sky)', consonants: ['ㄱ', 'ㅁ', 'ㅎ'], vowels: ['ㅏ', 'ㅓ', 'ㅗ'] },
+    { L: 'ㅇ', V: 'ㅜ', target: '우', meaning: 'u (as in 우유 = milk)', consonants: ['ㅇ', 'ㄴ', 'ㄷ'], vowels: ['ㅗ', 'ㅜ', 'ㅡ'] },
+    { L: 'ㅋ', V: 'ㅓ', target: '커', meaning: 'keo (as in 커피 = coffee)', consonants: ['ㄱ', 'ㅋ', 'ㅍ'], vowels: ['ㅏ', 'ㅓ', 'ㅗ'] }
+  ];
+
+  // Hangul spoken pronunciation brackets [발음] when spelling != actual sound
+  const PRON_MAP = {
+    's-thx': '감사함니다',
+    's-sry': '죄송함니다',
+    's-ok': '괜차나요',
+    's-good': '조아요',
+    's-yum': '마시써요',
+    's-idk': '잘 몰라요',
+    's-howmuch': '얼마예요',
+    'd-pay': '계산할께요',
+    'd-spicy': '매워요',
+    'd-cool': '시워내요',
+    'd-warm': '따뜨태요',
+    'd-store': '펴늬점',
+    'm-hear': '듣따 / 드러요',
+    'm-read': '익따 / 일거요',
+    'm-worry': '걱쩡하다',
+    'm-like': '조아하다',
+    'm-want': '피료하다',
+    'a-honest': '솔찌키',
+    'a-eotteoke': '어떠케',
+    'a-perf': '딱 조타',
+    'i-hours': '영업씨간',
+    'i-noentry': '추립끔지',
+    'i-bother': '귀찬타',
+    'i-care': '신경 쓰다',
+    'd-receipt': '영수증',
+    'd-wifi': '무료 와이파이',
+    'i-nosmoke': '그면',
+    'i-wait': '대기'
+  };
+
+  // Clean natural Korean text for TTS when ko is a bare jamo or grammar template
+  const SPEAK_MAP = {
+    'v-a': '아', 'v-eo': '어', 'v-o': '오', 'v-u': '우', 'v-eu': '으', 'v-i': '이',
+    'v-ae': '애', 'v-e': '에', 'v-ya': '야', 'v-yeo': '여', 'v-yo': '요', 'v-yu': '유',
+    'c-g': '기역, 가', 'c-n': '니은, 나', 'c-d': '디귿, 다', 'c-r': '리을, 라',
+    'c-m': '미음, 마', 'c-b': '비읍, 바', 'c-s': '시옷, 사', 'c-ng': '이응, 아',
+    'c-j': '지읒, 자', 'c-ch': '치읓, 차', 'c-k': '키읔, 카', 'c-t': '티읕, 타',
+    'c-p': '피읖, 파', 'c-h': '히읗, 하',
+    'bt-kk': '콩, 공', 'bt-tt': '달, 딸', 'bt-pp': '방, 빵', 'bt-ss': '사다, 싸다', 'bt-jj': '자다, 짜다',
+    'p-try': '한번 먹어 보세요', 'p-can': '한국어 읽을 수 있어요', 'p-must': '지금 가야 해요',
+    'p-may': '사진 찍어도 돼요', 'p-mustnot': '여기서 뛰면 안 돼요', 'p-want': '한국에 가고 싶어요',
+    'p-will': '제가 먼저 갈게요', 'p-because': '비 오니까 우산 챙겨요', 'p-but': '맛있는데 좀 비싸요',
+    'p-before': '자기 전에 물 마셔요', 'p-after': '밥 먹은 후에 커피 마셔요', 'p-seem': '내일 비 올 것 같아요',
+    'p-ing': '지금 공부하고 있어요', 'p-in-order': '밥 먹으러 가요', 'p-dont': '잊어버리지 마세요',
+    'p-only': '물만 마셨어요',
+    'a-kkk': '크크크', 'a-cry': '유유'
+  };
+
+  function c(id, stage, ko, rom, en, ex, exEn, tip, pron, speak) {
+    return {
+      id: id,
+      stage: stage,
+      ko: ko,
+      rom: rom,
+      en: en,
+      ex: ex || '',
+      exEn: exEn || '',
+      tip: tip || '',
+      pron: pron || PRON_MAP[id] || '',
+      speak: speak || SPEAK_MAP[id] || ''
+    };
   }
 
   const CARDS = [
     // 1. Complete Beginner — Basic Vowels (12)
-    c('v-a', 'cb-vowels', 'ㅏ', 'a', 'Bright "ah" (as in father)', '아 (a)', 'Vertical line, tick points right →', 'Open mouth wide. Think "ah!"'),
-    c('v-eo', 'cb-vowels', 'ㅓ', 'eo', 'Rounded "uh/aw" (as in song)', '어 (eo)', 'Vertical line, tick points left ←', 'Relaxed jaw, sound comes from the back.'),
-    c('v-o', 'cb-vowels', 'ㅗ', 'o', 'Pure "oh" (rounded lips)', '오 (o)', 'Horizontal line, tick points up ↑', 'Keep lips round like a small circle.'),
-    c('v-u', 'cb-vowels', 'ㅜ', 'u', 'Deep "oo" (as in moon)', '우 (u)', 'Horizontal line, tick points down ↓', 'Push lips forward for a crisp "oo".'),
-    c('v-eu', 'cb-vowels', 'ㅡ', 'eu', 'Flat "eu" (lips stretched flat)', '으 (eu)', 'Single flat horizontal bar', 'Smile slightly and say "uh" without rounding lips.'),
-    c('v-i', 'cb-vowels', 'ㅣ', 'i', 'Crisp "ee" (as in see)', '이 (i)', 'Single tall vertical bar', 'Looks like an "i" — sounds like "ee".'),
-    c('v-ae', 'cb-vowels', 'ㅐ', 'ae', '"eh" (as in care/bed)', '애 (ae)', 'ㅏ + ㅣ combined', 'In modern Seoul Korean, sounds nearly identical to ㅔ.'),
-    c('v-e', 'cb-vowels', 'ㅔ', 'e', '"eh" (as in bet)', '에 (e)', 'ㅓ + ㅣ combined', 'Short, clean "eh" sound.'),
-    c('v-ya', 'cb-vowels', 'ㅑ', 'ya', '"yah" (y + ㅏ)', '야 (ya)', 'Two ticks pointing right →→', 'Extra tick always adds a "y" glide!'),
-    c('v-yeo', 'cb-vowels', 'ㅕ', 'yeo', '"yuh" (y + ㅓ)', '여 (yeo)', 'Two ticks pointing left ←←', 'Y-glide into relaxed "eo".'),
-    c('v-yo', 'cb-vowels', 'ㅛ', 'yo', '"yoh" (y + ㅗ)', '요 (yo)', 'Two ticks pointing up ↑↑', 'Used constantly at the end of polite sentences: ~요!'),
-    c('v-yu', 'cb-vowels', 'ㅠ', 'yu', '"yoo" (y + ㅜ)', '유 (yu)', 'Two ticks pointing down ↓↓', 'Looks like crying eyes ㅠㅠ in Korean texts!'),
+    c('v-a', 'cb-vowels', 'ㅏ', 'a', 'a · "ah"', '아'),
+    c('v-eo', 'cb-vowels', 'ㅓ', 'eo', 'eo · "uh"', '어'),
+    c('v-o', 'cb-vowels', 'ㅗ', 'o', 'o · "oh"', '오'),
+    c('v-u', 'cb-vowels', 'ㅜ', 'u', 'u · "oo"', '우'),
+    c('v-eu', 'cb-vowels', 'ㅡ', 'eu', 'eu · "eu"', '으'),
+    c('v-i', 'cb-vowels', 'ㅣ', 'i', 'i · "ee"', '이'),
+    c('v-ae', 'cb-vowels', 'ㅐ', 'ae', 'ae · "eh"', '애'),
+    c('v-e', 'cb-vowels', 'ㅔ', 'e', 'e · "eh"', '에'),
+    c('v-ya', 'cb-vowels', 'ㅑ', 'ya', 'ya · "yah"', '야'),
+    c('v-yeo', 'cb-vowels', 'ㅕ', 'yeo', 'yeo · "yuh"', '여'),
+    c('v-yo', 'cb-vowels', 'ㅛ', 'yo', 'yo · "yoh"', '요'),
+    c('v-yu', 'cb-vowels', 'ㅠ', 'yu', 'yu · "yoo"', '유'),
 
     // 2. Complete Beginner — Basic Consonants (14)
-    c('c-g', 'cb-consonants', 'ㄱ', 'g / k', 'Soft g/k (giyeok)', '가 (ga)', 'Tongue back touches soft palate', 'Softer than English k; between g and k.'),
-    c('c-n', 'cb-consonants', 'ㄴ', 'n', 'Clean "n" (nieun)', '나 (na)', 'Looks like a nose / tongue tip up', 'Exact same "n" as English.'),
-    c('c-d', 'cb-consonants', 'ㄷ', 'd / t', 'Soft d/t (digeut)', '다 (da)', 'Looks like a door frame', 'Between English d and t at the start of a word.'),
-    c('c-r', 'cb-consonants', 'ㄹ', 'r / l', 'Flipped r / light l (rieul)', '라 (ra)', 'Looks like a winding road', 'Single quick tongue tap like Spanish "r"; "l" at syllable end.'),
-    c('c-m', 'cb-consonants', 'ㅁ', 'm', '"m" (mieum)', '마 (ma)', 'Looks like a closed mouth □', 'Easy visual mnemonic: square mouth = m.'),
-    c('c-b', 'cb-consonants', 'ㅂ', 'b / p', 'Soft b/p (bieup)', '바 (ba)', 'Looks like a bucket', 'Light b/p with very little air puff.'),
-    c('c-s', 'cb-consonants', 'ㅅ', 's / sh', 'Light "s" (siot)', '사 (sa)', 'Looks like a mountain slope', 'Becomes "sh" before ㅣ (시 = shi).'),
-    c('c-ng', 'cb-consonants', 'ㅇ', 'silent / ng', 'Silent at start, "-ng" at end', '아 (a) / 방 (bang)', 'Zero-value placeholder circle ○', 'Never skip ㅇ! Every vowel needs it to start a block.'),
-    c('c-j', 'cb-consonants', 'ㅈ', 'j', 'Soft "j" (jieut)', '자 (ja)', 'Flat top + s-legs', 'Crisp, light "j" without heavy vibration.'),
-    c('c-ch', 'cb-consonants', 'ㅊ', 'ch', 'Aspirated "ch" (chieut)', '차 (cha = tea)', 'ㅈ + extra air hat on top', 'Strong puff of air!'),
-    c('c-k', 'cb-consonants', 'ㅋ', 'k', 'Aspirated "k" (kieuk)', '카 (ka)', 'ㄱ + extra stroke for air', 'Strong puff of air like English "key".'),
-    c('c-t', 'cb-consonants', 'ㅌ', 't', 'Aspirated "t" (tieut)', '타 (ta)', 'ㄷ + extra bar for air', 'Strong puff of air like English "tea".'),
-    c('c-p', 'cb-consonants', 'ㅍ', 'p', 'Aspirated "p" (pieup)', '파 (pa = green onion)', 'Strong puff of air', 'Think "pie" with a big breath.'),
-    c('c-h', 'cb-consonants', 'ㅎ', 'h', '"h" (hieut)', '하 (ha)', 'Person wearing a hat', 'Just like English "h" in "haha" (하하).'),
+    c('c-g', 'cb-consonants', 'ㄱ', 'g / k', 'g / k', '가'),
+    c('c-n', 'cb-consonants', 'ㄴ', 'n', 'n', '나'),
+    c('c-d', 'cb-consonants', 'ㄷ', 'd / t', 'd / t', '다'),
+    c('c-r', 'cb-consonants', 'ㄹ', 'r / l', 'r / l', '라'),
+    c('c-m', 'cb-consonants', 'ㅁ', 'm', 'm', '마'),
+    c('c-b', 'cb-consonants', 'ㅂ', 'b / p', 'b / p', '바'),
+    c('c-s', 'cb-consonants', 'ㅅ', 's / sh', 's / sh', '사'),
+    c('c-ng', 'cb-consonants', 'ㅇ', 'silent / ng', 'silent / -ng', '아 · 방'),
+    c('c-j', 'cb-consonants', 'ㅈ', 'j', 'j', '자'),
+    c('c-ch', 'cb-consonants', 'ㅊ', 'ch', 'ch', '차'),
+    c('c-k', 'cb-consonants', 'ㅋ', 'k', 'k', '카'),
+    c('c-t', 'cb-consonants', 'ㅌ', 't', 't', '타'),
+    c('c-p', 'cb-consonants', 'ㅍ', 'p', 'p', '파'),
+    c('c-h', 'cb-consonants', 'ㅎ', 'h', 'h', '하'),
 
     // 3. Complete Beginner — First Syllable Blocks & Loanwords (16)
     c('b-ga', 'cb-blocks', '가다', 'ga-da', 'to go', '집에 가다', 'to go home', 'ㄱ(g)+ㅏ(a) = 가. Read left-to-right!'),
@@ -261,7 +341,49 @@
     c('i-care', 'adv-idioms', '신경 쓰다', 'sin-gyeong sseu-da', 'to care / mind / pay attention', '너무 신경 쓰지 마', 'Don’t sweat it / Don’t mind it', 'Literally "use nerves".'),
     c('i-bother', 'adv-idioms', '귀찮다', 'gwi-chan-ta', 'can’t be bothered / annoying', '요리하기 귀찮아서 시켜 먹었어요', 'Too lazy to cook so I ordered delivery', 'Every Korean’s daily mood word.'),
     c('i-unfair', 'adv-idioms', '억울하다', 'eo-gul-ha-da', 'to feel wronged / unfair', '내가 한 거 아닌데 억울해요', 'I didn’t do it — it’s so unfair!', 'Classic K-drama emotion with no exact 1-word English twin.'),
-    c('i-proud', 'adv-idioms', '뿌듯하다', 'ppu-deut-ha-da', 'to feel proud / fulfilled', '다 끝내니까 뿌듯하네요', 'Feels so fulfilling now that it’s done', 'Warm, quiet self-pride after effort.')
+    c('i-proud', 'adv-idioms', '뿌듯하다', 'ppu-deut-ha-da', 'to feel proud / fulfilled', '다 끝내니까 뿌듯하네요', 'Feels so fulfilling now that it’s done', 'Warm, quiet self-pride after effort.'),
+
+    // Expanded Everyday Cafe, Transit, K-Drama, Texting Slang & Street Signs (40)
+    c('d-line', 'beg-daily', '몇 호선이에요?', 'myeot ho-seon-i-e-yo', 'Which subway line is it?', '2호선 타면 돼요', 'Just take Line 2', 'Seoul subway lines are numbered 1–9 + named lines.', '며토서니에요'),
+    c('d-transfer', 'beg-daily', '환승', 'hwan-seung', 'Transfer (subway/bus)', '강남역에서 환승해요', 'Transfer at Gangnam Station', 'Free transfer within 30 mins with T-money!'),
+    c('d-seat', 'beg-daily', '자리 있어요?', 'ja-ri i-sseo-yo', 'Is this seat taken? / Any seats?', '창가 자리 있어요?', 'Is there a window seat?', '자리 = seat / spot.', '자리 이써요'),
+    c('d-size', 'beg-daily', '사이즈 업', 'sa-i-jeu eop', 'Size up (drink)', '라지로 사이즈 업 해 주세요', 'Please size up to a large', 'Common cafe Konglish phrase.'),
+    c('d-shot', 'beg-daily', '샷 추가', 'syat chu-ga', 'Extra espresso shot', '샷 추가 가능해요?', 'Can I add an extra shot?', '추가 = add / extra.'),
+    c('d-oat', 'beg-daily', '오트 밀크', 'o-teu mil-keu', 'Oat milk', '오트 밀크로 바꿀 수 있어요?', 'Can I swap to oat milk?', '바꾸다 = swap / change.'),
+    c('d-bag', 'beg-daily', '봉투 필요하세요?', 'bong-tu pi-ryo-ha-se-yo', 'Do you need a bag?', '괜찮아요, 가방에 넣을게요', 'No thanks, I’ll put it in my bag', 'Cashiers ask this at every convenience store.', '봉투 피료하세요'),
+    c('d-heat', 'beg-daily', '데워 드릴까요?', 'de-wo deu-ril-kka-yo', 'Should I heat it up?', '네, 데워 주세요!', 'Yes, please heat it up!', 'Heard constantly with convenience store bento & kimbap.'),
+    c('d-wait', 'beg-daily', '얼마나 기다려야 해요?', 'eol-ma-na gi-da-ryeo-ya hae-yo', 'How long is the wait?', '20분 정도 기다려야 해요', 'About a 20-minute wait', '정도 = approximately.'),
+    c('d-order', 'beg-daily', '주문할게요', 'ju-mun-hal-ge-yo', 'I’d like to order', '저기요, 주문할게요!', 'Excuse me, ready to order!', 'Polite way to start ordering.', '주문할께요'),
+    c('s-water', 'beg-survival', '물 좀 주세요', 'mul jom ju-se-yo', 'Some water, please', '여기 물 좀 더 주세요', 'More water over here, please', '물 is self-serve (셀프) at many casual spots.'),
+    c('s-help', 'beg-survival', '도와주세요', 'do-wa-ju-se-yo', 'Please help me', '잠깐만 도와주세요!', 'Please help me for a second!', 'From 돕다 (ㅂ irregular).'),
+    c('s-slow', 'beg-survival', '천천히 말해 주세요', 'cheon-cheon-hi mal-hae ju-se-yo', 'Please speak slowly', '조금만 천천히 말해 주세요', 'Please speak just a bit slower', 'Your best safety phrase in real convos.'),
+    c('s-again', 'beg-survival', '다시 한번만요', 'da-si han-beon-man-yo', 'One more time, please', '죄송해요, 다시 한번만요', 'Sorry, one more time please', 'Natural & polite when you missed a word.'),
+    c('m-late', 'med-verbs', '늦다', 'neut-da', 'to be late', '미안, 5분만 늦을 것 같아', 'Sorry, looks like I’ll be 5 mins late', '늦었어요 = I’m late!', '늗따'),
+    c('m-leave', 'med-verbs', '출발하다', 'chul-bal-ha-da', 'to depart / head out', '지금 막 출발했어요', 'I just left right now', '막 = just now.'),
+    c('m-arrive', 'med-verbs', '도착하다', 'do-cha-ka-da', 'to arrive', '거의 다 도착했어요', 'Almost there / almost arrived', '거의 다 = almost all the way.', '도차카다'),
+    c('m-choose', 'med-verbs', '고르다', 'go-reu-da', 'to choose / pick', '마음에 드는 거 골라요', 'Pick whichever one you like', '르 irregular: 고르다 → 골라요.'),
+    c('m-rest', 'med-verbs', '쉬다', 'swi-da', 'to rest / take a break', '주말에 집에서 푹 쉬었어요', 'Rested deeply at home on the weekend', '푹 쉬세요 = get some good rest!'),
+    c('m-laugh', 'med-verbs', '웃다', 'ut-da', 'to laugh / smile', '너무 웃겨서 계속 웃었어요', 'It was so funny I kept laughing', '웃기다 = to be funny.', '욷따'),
+    c('a-kkk', 'adv-natural', 'ㅋㅋㅋ', 'keu-keu-keu', 'haha / lol (texting)', '아 진짜 웃겨 ㅋㅋㅋ', 'Ah seriously funny lol', 'More ㅋ = laughing harder. ㅎ is softer ("hehe").'),
+    c('a-cry', 'adv-natural', 'ㅠㅠ', 'yu-yu', 'crying / sad / touched (texting)', '오늘 월요일이야 ㅠㅠ', 'Today is Monday T_T', 'Looks like streaming tears; also used when moved!'),
+    c('a-heol', 'adv-natural', '헐!', 'heol', 'OMG / No way / Whoa', '헐, 진짜로?!', 'Whoa, for real?!', 'All-purpose teen/20s gasp of surprise.'),
+    c('a-legend', 'adv-natural', '레전드', 're-jeon-deu', 'Legendary / Iconic', '오늘 무대 완전 레전드다', 'Today’s stage is totally iconic', 'Used for anything epic, funny, or wild.'),
+    c('a-injeong', 'adv-natural', '인정', 'in-jeong', 'Facts / Totally agree', '그건 완전 인정이지', 'Yeah, totally agree with that', 'Literally "acknowledge".'),
+    c('a-jmt', 'adv-natural', '존맛 (JMT)', 'jon-mat', 'Insanely delicious (slang)', '여기 떡볶이 완전 존맛이야', 'The tteokbokki here is insanely good', 'Casual with friends; polite version: 진짜 맛있어요.'),
+    c('a-bias', 'adv-natural', '최애', 'choe-ae', 'Favorite / Bias', '내 최애 카페가 여기야', 'My all-time favorite cafe is here', '최고 (best) + 애정 (affection).'),
+    c('a-fun', 'adv-natural', '꿀잼 / 노잼', 'kkul-jaem / no-jaem', 'Super fun / Boring', '이 드라마 완전 꿀잼이야', 'This drama is super entertaining', '꿀 (honey) = sweet/great; 노 (no) = zero fun.'),
+    c('a-jinjja', 'adv-natural', '말도 안 돼!', 'mal-do an dwae', 'No way! / Unbelievable!', '말도 안 돼, 벌써 끝났어?', 'No way, it’s already over?', 'Classic K-drama shock reaction.'),
+    c('a-fighting', 'adv-natural', '화이팅!', 'hwa-i-ting', 'You got this! / Good luck!', '오늘 시험 화이팅!', 'Good luck on today’s test!', 'Universal Korean cheer of encouragement.'),
+    c('a-nice', 'adv-natural', '완전 럭키비키', 'reok-ki-bi-ki', 'Super lucky / positive spin', '버스 놓쳤는데 바로 다음 차 왔어, 럭키비키!', 'Missed the bus but the next one came right away!', 'Popular Gen-Z positive mindset meme.'),
+    c('a-chill', 'adv-natural', '분위기 좋다', 'bun-wi-gi jo-ta', 'Great vibe / atmosphere', '이 골목 분위기 진짜 좋다', 'This alley has such a great vibe', '분위기 = mood/vibe.', '분위기 조타'),
+    c('d-wifi', 'adv-idioms', '무료 와이파이', 'mu-ryo wa-i-pa-i', 'Free Wi-Fi (sign)', '무료 와이파이 비밀번호가 뭐예요?', 'What’s the free Wi-Fi password?', '무료 = free of charge.'),
+    c('i-self', 'adv-idioms', '셀프 (물/반찬)', 'sel-peu', 'Self-service (water/sides)', '물과 반찬은 셀프입니다', 'Water and side dishes are self-serve', 'Look for the water dispenser & small cups!'),
+    c('i-nosmoke', 'adv-idioms', '금연', 'geum-yeon', 'No smoking (sign)', '건물 전체 금연 구역', 'Entire building is non-smoking', '금 (prohibit) + 연 (smoke).', '그면'),
+    c('i-full', 'adv-idioms', '만석', 'man-seok', 'Full / No seats available', '현재 만석이라 대기해야 해요', 'Full right now so there’s a wait', '석 = seat (좌석).', '만썩'),
+    c('i-sale', 'adv-idioms', '할인 / 세일', 'ha-rin / se-il', 'Discount / Sale', '학생 할인 있어요?', 'Is there a student discount?', '하린 (discount).', '하린'),
+    c('i-wait', 'adv-idioms', '대기 / 웨이팅', 'dae-gi / we-i-ting', 'Waiting list / Queue', '대기 번호표 뽑으세요', 'Please take a waiting number', 'Most trendy Seoul cafes use tablet waitlists.'),
+    c('i-open', 'adv-idioms', '영업 중 / 준비 중', 'yeong-eop jung', 'Open / Preparing (Break)', '지금은 브레이크 타임, 준비 중이에요', 'It’s break time right now, preparing', 'Seen on restaurant door flip-signs.', '영업쭝'),
+    c('i-soldout', 'adv-idioms', '품절', 'pum-jeol', 'Sold out', '인기 메뉴는 벌써 품절이에요', 'The popular menu item is already sold out', '품 (item) + 절 (cut off).')
   ];
 
   const MINIMAL_PAIRS = [
@@ -377,6 +499,19 @@
     return CARDS.find(function (item) { return item.id === cardId; }) || null;
   }
 
+  function getSpeakText(card) {
+    if (!card) return '';
+    return card.speak || card.ko || '';
+  }
+
+  function findCardByKo(text) {
+    const clean = String(text || '').trim();
+    if (!clean) return null;
+    return CARDS.find(function (item) {
+      return item.ko === clean || item.speak === clean;
+    }) || null;
+  }
+
   function explainCard(card) {
     if (!card) return [];
     const stage = getStage(card.stage);
@@ -429,10 +564,11 @@
       },
       {
         stamp: '음',
-        tag: card.rom,
+        tag: (card.pron ? '[' + card.pron + '] · ' : '') + card.rom,
         title: 'Pronunciation',
-        body: soundRules.join(' '),
-        speakText: card.ko
+        body: (card.pron ? 'Spoken naturally as [' + card.pron + ']. ' : '') + soundRules.join(' '),
+        speakText: getSpeakText(card),
+        cardId: card.id
       },
       {
         stamp: '글',
@@ -460,13 +596,17 @@
     STAGES: STAGES,
     CARDS: CARDS,
     MINIMAL_PAIRS: MINIMAL_PAIRS,
+    BUILDER_DRILLS: BUILDER_DRILLS,
     PLACEMENT_QUESTIONS: PLACEMENT_QUESTIONS,
+    hangulCompose: hangulCompose,
     decomposeHangul: decomposeHangul,
     scorePlacement: scorePlacement,
     getStage: getStage,
     getTier: getTier,
     getCardsForStage: getCardsForStage,
     getCardById: getCardById,
+    getSpeakText: getSpeakText,
+    findCardByKo: findCardByKo,
     explainCard: explainCard
   };
 })(window);
