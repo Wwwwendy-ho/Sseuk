@@ -234,6 +234,7 @@
       cards: {}, // cardId -> FSRS record + tricky
       reviewSoon: {}, // cardId -> timestamp queued
       checkpoints: {}, // stageId -> { level, stepCount, maxReached }
+      confusions: {}, // pairKey -> { misses, hits }
       saved: {}  // legacy alias migrated to reviewSoon
     };
   }
@@ -254,6 +255,7 @@
       merged.saved = merged.saved || {};
       merged.reviewSoon = merged.reviewSoon || {};
       merged.checkpoints = merged.checkpoints || {};
+      merged.confusions = merged.confusions || {};
       // Backward-compatible migration from legacy `saved`
       if (Object.keys(merged.reviewSoon).length === 0 && Object.keys(merged.saved).length > 0) {
         Object.keys(merged.saved).forEach(function (id) {
@@ -521,9 +523,16 @@
     }
   }
 
-  // Subtle Web Audio feedback chimes (no external audio assets needed)
+  // Subtle Web Audio feedback chimes + ascending pentatonic combo ladder (no external assets)
   let audioCtx = null;
-  function playChime(kind, muted) {
+  const PENTATONIC = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66, 1318.51];
+
+  function playChime(kind, muted, comboStep) {
+    try {
+      if (navigator.vibrate) {
+        navigator.vibrate(kind === 'unlock' ? [10, 20, 14] : (kind === 'tick' ? 5 : 8));
+      }
+    } catch (_) {}
     if (muted) return;
     try {
       const Ctx = global.AudioContext || global.webkitAudioContext;
@@ -531,7 +540,41 @@
       if (!audioCtx) audioCtx = new Ctx();
       if (audioCtx.state === 'suspended') audioCtx.resume();
       const now = audioCtx.currentTime;
+
+      if (kind === 'tick') {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(220, now);
+        osc.frequency.exponentialRampToValueAtTime(110, now + 0.025);
+        gain.gain.setValueAtTime(0.024, now);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.028);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.03);
+        return;
+      }
+
+      if (kind === 'combo' || (kind === 'good' && comboStep)) {
+        const idx = Math.max(0, (comboStep || 1) - 1) % PENTATONIC.length;
+        const freq = PENTATONIC[idx];
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.exponentialRampToValueAtTime(0.055, now + 0.014);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.19);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.21);
+        return;
+      }
+
       const notes = kind === 'streak' ? [523.25, 659.25, 783.99, 1046.5]
+        : kind === 'unlock' ? [523.25, 783.99, 1174.66]
         : kind === 'heart' ? [587.33, 880]
         : kind === 'good' ? [523.25, 659.25]
         : [440];

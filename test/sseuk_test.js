@@ -213,6 +213,64 @@ function startServer() {
     }));
     assert(hangulRamp.sa && hangulRamp.seo && hangulRamp.guk, 'Hangul zero feed should build up to Syllable Bits (사, 서, 국)');
 
+    // Verify FYP Engine: Theme-reactive pulse, Wild Read card, Hesitation Radar & JIT infinite queue
+    await page.evaluate(() => window.SseukScenes && window.SseukScenes.pulse('unlock', 1));
+    // Trigger silent struggle on slide 0 (v-a): reveal + 2 replays + scroll to slide 1
+    await page.click('.feed-slide[data-slide-idx="0"] .ko-hero');
+    await page.waitForTimeout(250);
+    await page.click('#caption-audio');
+    await page.click('#caption-audio');
+    const beforeHesitateSlides = await page.locator('.feed-slide').count();
+    await page.evaluate(() => {
+      const feed = document.getElementById('feed-viewport');
+      feed.scrollTo({ top: feed.clientHeight, behavior: 'instant' });
+      feed.dispatchEvent(new Event('scroll'));
+    });
+    await page.waitForTimeout(180);
+    const afterHesitateSlides = await page.locator('.feed-slide').count();
+    assert(afterHesitateSlides > beforeHesitateSlides, `Hesitation should inject micro-echo + confusion duel (${beforeHesitateSlides} -> ${afterHesitateSlides})`);
+
+    // Scroll to Wild Read card, reveal & verify zero overlap + capture screenshot
+    const wildCount = await page.locator('.wild-card').count();
+    assert(wildCount >= 1, 'Expected at least 1 Wild Read card in FYP feed');
+    await page.evaluate(() => {
+      const feed = document.getElementById('feed-viewport');
+      const slide = document.querySelector('.wild-card').closest('.feed-slide');
+      feed.scrollTo({ top: slide.offsetTop, behavior: 'instant' });
+      feed.dispatchEvent(new Event('scroll'));
+    });
+    await page.waitForTimeout(200);
+    await page.click('.wild-card');
+    const wildRevealed = await page.evaluate(() => {
+      const rev = document.querySelector('.wild-card .wild-reveal');
+      const wc = document.querySelector('.wild-card').getBoundingClientRect();
+      const rail = document.querySelector('.right-rail').getBoundingClientRect();
+      const cap = document.querySelector('.bottom-caption').getBoundingClientRect();
+      const overlaps = (a, b) => !(a.right <= b.left + 1 || a.left >= b.right - 1 || a.bottom <= b.top + 1 || a.top >= b.bottom - 1);
+      return {
+        shown: rev && !rev.classList.contains('hidden'),
+        railOverlap: overlaps(wc, rail),
+        capOverlap: overlaps(wc, cap)
+      };
+    });
+    assert.strictEqual(wildRevealed.shown, true, 'Wild Read card should reveal on tap');
+    assert.strictEqual(wildRevealed.railOverlap, false, 'Wild Read card must not overlap right-rail');
+    assert.strictEqual(wildRevealed.capOverlap, false, 'Wild Read card must not overlap bottom-caption');
+    await page.screenshot({ path: path.join(SHOTS_DIR, '43-v14-wild-read.png') });
+
+    // Scroll near end of feed to verify JIT infinite queue extension
+    const countBeforeEnd = await page.locator('.feed-slide').count();
+    await page.evaluate(() => {
+      const feed = document.getElementById('feed-viewport');
+      const slides = feed.querySelectorAll('.feed-slide');
+      const target = slides[Math.max(0, slides.length - 2)];
+      feed.scrollTo({ top: target.offsetTop, behavior: 'instant' });
+      feed.dispatchEvent(new Event('scroll'));
+    });
+    await page.waitForTimeout(200);
+    const countAfterEnd = await page.locator('.feed-slide').count();
+    assert(countAfterEnd > countBeforeEnd, `JIT infinite queue should extend feed (${countBeforeEnd} -> ${countAfterEnd})`);
+
     // Switch to cb-syllables, reveal sy-guk, confirm clean sound + assembly formula, capture screenshot
     await page.click('#stage-pill');
     await page.click('[data-pick-stage="cb-syllables"]');

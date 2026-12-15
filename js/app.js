@@ -72,6 +72,13 @@
   let singleTapTimer = null;
   let tapHintShown = false;
   let tapHintTimer = null;
+  let slideEnteredAt = Date.now();
+  let slideReplays = 0;
+  let recentCardIds = [];
+  let usedWildIds = {};
+  let waveCursor = 0;
+  let comboCount = 0;
+  const CHALLENGE_GAPS = [3, 5, 4, 6];
 
   function scheduleTapHintFade(el) {
     if (!el) return;
@@ -112,6 +119,7 @@
   }
 
   function playCardAudio(card, rate) {
+    slideReplays += 1;
     if (!card || state.muted) return;
     F.speakKo(C.getSpeakText(card), rate || 1, card.id);
   }
@@ -194,6 +202,66 @@
     return { type: 'cloze', card: card, sentence: masked, hint: card.exEn, options: options, answered: null };
   }
 
+  function insertUpcomingSlide(offsetFromActive, item) {
+    if (!els.feed || !item) return;
+    const targetIdx = Math.min(feedItems.length, activeSlideIdx + Math.max(1, offsetFromActive));
+    feedItems.splice(targetIdx, 0, item);
+    const node = createSlideElement(item, targetIdx);
+    const refNode = els.feed.children[targetIdx] || null;
+    els.feed.insertBefore(node, refNode);
+    for (let i = targetIdx; i < els.feed.children.length; i++) {
+      els.feed.children[i].setAttribute('data-slide-idx', String(i));
+    }
+  }
+
+  function appendMoreFypSlides(count) {
+    const base = getActiveDeckCards();
+    if (!base.length) return;
+    const familiar = base.filter(function (c) {
+      const r = state.cards[c.id];
+      return r && (r.reps || 0) >= 1 && !r.tricky;
+    });
+    const stretch = base.filter(function (c) {
+      const r = state.cards[c.id];
+      return !r || (r.reps || 0) === 0 || r.tricky;
+    });
+
+    const added = [];
+    for (let i = 0; i < (count || 6); i++) {
+      const isStretchBeat = (waveCursor % 4 === 2);
+      const pool = (isStretchBeat && stretch.length) ? stretch : (familiar.length ? familiar : base);
+      const card = pool[(waveCursor + i) % pool.length];
+      waveCursor += 1;
+      added.push({ type: 'card', card: card, revealed: false });
+
+      if (waveCursor % CHALLENGE_GAPS[waveCursor % CHALLENGE_GAPS.length] === 0) {
+        // Prioritize unresolved Confusion-Pair Radar items first
+        const confMap = state.confusions || {};
+        const hotKey = Object.keys(confMap).find(function (k) {
+          return (confMap[k].misses || 0) > (confMap[k].hits || 0);
+        });
+        const hotPair = hotKey && C.CONFUSION_PAIRS.find(function (p) { return p.key === hotKey; });
+        if (hotPair) {
+          added.push({ type: 'poll', poll: hotPair, confusionKey: hotPair.key, answered: null });
+        } else {
+          const wild = C.getWildSignForCards(recentCardIds, usedWildIds, state.stageId);
+          if (wild) {
+            usedWildIds[wild.id] = true;
+            added.push({ type: 'wild', sign: wild, revealed: false });
+          } else {
+            added.push(pickListenChallenge(card, base));
+          }
+        }
+      }
+    }
+
+    const startIdx = feedItems.length;
+    added.forEach(function (it, offset) {
+      feedItems.push(it);
+      els.feed.appendChild(createSlideElement(it, startIdx + offset));
+    });
+  }
+
   function buildFeedItems() {
     let base = getActiveDeckCards().slice();
     if (!drillSoonMode && (state.stageId === 'cb-vowels' || state.stageId === 'cb-consonants')) {
@@ -216,12 +284,31 @@
     const threePartDrills = C.BUILDER_DRILLS.filter(function (d) { return Boolean(d.T); });
     const out = [];
     let challengeSeq = 0;
+    let gapCursor = 0;
+    let sinceChallenge = 0;
+    let seededWild = false;
+    usedWildIds = {};
+    recentCardIds = [];
 
     base.forEach(function (card, idx) {
       out.push({ type: 'card', card: card, revealed: false });
-      if ((idx + 1) % 4 === 0 && idx < base.length - 1) {
-        const kind = challengeSeq % 4;
+      sinceChallenge += 1;
+      const targetGap = CHALLENGE_GAPS[gapCursor % CHALLENGE_GAPS.length];
+      if (sinceChallenge >= targetGap && idx < base.length - 1) {
+        sinceChallenge = 0;
+        gapCursor += 1;
+        const kind = challengeSeq % 5;
         challengeSeq += 1;
+
+        if (!seededWild && idx >= 2) {
+          const wild = C.getWildSignForCards([card.id], usedWildIds, state.stageId);
+          if (wild) {
+            seededWild = true;
+            usedWildIds[wild.id] = true;
+            out.push({ type: 'wild', sign: wild, revealed: false });
+            return;
+          }
+        }
 
         if (kind === 0 && isBeginnerHangul && C.BUILDER_DRILLS.length) {
           const useThree = (card.stage === 'cb-batchim' || (card.stage === 'cb-syllables' && idx > 30)) && threePartDrills.length;
@@ -233,6 +320,15 @@
         } else if (kind === 2) {
           const cloze = pickClozeChallenge(card, base);
           out.push(cloze || pickListenChallenge(base[(idx + 1) % base.length], base));
+        } else if (kind === 3) {
+          const wild = C.getWildSignForCards([card.id], usedWildIds, state.stageId);
+          if (wild) {
+            usedWildIds[wild.id] = true;
+            out.push({ type: 'wild', sign: wild, revealed: false });
+          } else {
+            const poll = C.MINIMAL_PAIRS[(idx + base.length) % C.MINIMAL_PAIRS.length];
+            out.push({ type: 'poll', poll: poll, answered: null });
+          }
         } else {
           const poll = C.MINIMAL_PAIRS[(idx + base.length) % C.MINIMAL_PAIRS.length];
           out.push({ type: 'poll', poll: poll, answered: null });
@@ -673,14 +769,49 @@
           state.pollStats.total += 1;
           if (isCorrect) {
             state.pollStats.right += 1;
-            F.playChime('good', state.muted);
+            comboCount += 1;
+            if (item.confusionKey && state.confusions && state.confusions[item.confusionKey]) {
+              state.confusions[item.confusionKey].hits = (state.confusions[item.confusionKey].hits || 0) + 1;
+            }
+            F.playChime(item.confusionKey ? 'unlock' : 'combo', state.muted, comboCount);
+            if (global.SseukScenes) global.SseukScenes.pulse(item.confusionKey ? 'unlock' : 'good', 0.85);
             logReview(null, 'good');
           } else {
+            comboCount = 0;
             F.saveState(state);
             const other = slide.querySelector('[data-choice="' + p.answer + '"]');
             if (other) other.classList.add('correct');
           }
         });
+      });
+      return slide;
+    }
+
+    if (item.type === 'wild') {
+      const w = item.sign;
+      slide.innerHTML =
+        '<div class="card-stage">' +
+          '<span class="stage-eyebrow">Wild Read · ' + w.sub + '</span>' +
+          '<div class="wild-card wild-' + (w.style || 'cafe') + '">' +
+            '<div class="wild-ko">' + w.ko + '</div>' +
+            '<div class="wild-reveal ' + (item.revealed ? '' : 'hidden') + '">' +
+              '<div class="wild-en">' + w.en + '</div>' +
+              '<div class="wild-rom">' + w.rom + '</div>' +
+            '</div>' +
+          '</div>' +
+        '</div>';
+
+      slide.addEventListener('click', function (ev) {
+        if (ev.target && ev.target.closest('button, a')) return;
+        item.revealed = !item.revealed;
+        const rev = slide.querySelector('.wild-reveal');
+        if (rev) rev.classList.toggle('hidden', !item.revealed);
+        if (item.revealed) {
+          comboCount += 1;
+          F.playChime('unlock', state.muted);
+          if (global.SseukScenes) global.SseukScenes.pulse('unlock', 1.0);
+        }
+        if (!state.muted) F.speakKo(w.ko, 1, w.speakId);
       });
       return slide;
     }
@@ -808,7 +939,10 @@
           delete state.reviewSoon[card.id];
         }
         logReview(card, rating);
-        F.playChime(rating === 'again' ? 'tap' : 'good', state.muted);
+        F.playChime(rating === 'again' ? 'tap' : 'combo', state.muted, state.streak || 1);
+        if ((rating === 'good' || rating === 'easy') && global.SseukScenes) {
+          global.SseukScenes.pulse('good', rating === 'easy' ? 0.9 : 0.6);
+        }
         ankiIdx = (ankiIdx + 1) % getActiveDeckCards().length;
         ankiRevealed = false;
         renderAnkiCard();
@@ -1393,14 +1527,57 @@
         const h = els.feed.clientHeight || 1;
         const nextIdx = Math.max(0, Math.min(feedItems.length - 1, Math.round(els.feed.scrollTop / h)));
         if (nextIdx > activeSlideIdx) {
+          const dwellMs = Date.now() - slideEnteredAt;
+          F.playChime('tick', state.muted);
           const prevItem = feedItems[activeSlideIdx];
           if (prevItem && prevItem.type === 'card') {
-            const prevRec = state.cards[prevItem.card.id] || {};
-            state.cards[prevItem.card.id] = Object.assign({}, prevRec, F.gradeCardFSRS6(prevRec, 'good', Date.now()));
-            logReview(prevItem.card, 'good');
+            const cId = prevItem.card.id;
+            recentCardIds.push(cId);
+            if (recentCardIds.length > 10) recentCardIds.shift();
+
+            const prevRec = state.cards[cId] || {};
+            const struggled = dwellMs > 3800 || (prevItem.revealed && slideReplays >= 2);
+            const confident = dwellMs < 2400 && !prevItem.revealed && slideReplays === 0;
+
+            if (struggled) {
+              comboCount = 0;
+              state.cards[cId] = Object.assign({}, prevRec, F.gradeCardFSRS6(prevRec, 'hard', Date.now()));
+              logReview(prevItem.card, 'hard');
+              // Schedule micro-echo 3 slides ahead
+              const deckPool = getActiveDeckCards();
+              insertUpcomingSlide(3, pickListenChallenge(prevItem.card, deckPool));
+              // Confusion-Pair Radar
+              const confPair = C.getConfusionForCard(cId);
+              if (confPair) {
+                state.confusions = state.confusions || {};
+                const curConf = state.confusions[confPair.key] || { misses: 0, hits: 0 };
+                curConf.misses += 1;
+                state.confusions[confPair.key] = curConf;
+                insertUpcomingSlide(4, { type: 'poll', poll: confPair, confusionKey: confPair.key, answered: null });
+              }
+            } else {
+              const autoRating = (confident && (prevRec.reps || 0) >= 2 && !prevRec.tricky) ? 'easy' : 'good';
+              comboCount += 1;
+              state.cards[cId] = Object.assign({}, prevRec, F.gradeCardFSRS6(prevRec, autoRating, Date.now()));
+              logReview(prevItem.card, autoRating);
+              F.playChime('combo', state.muted, comboCount);
+              if (global.SseukScenes) global.SseukScenes.pulse('good', confident ? 0.65 : 0.35);
+
+              // Short-Term Memory Callback -> Wild Read unlock
+              const wild = C.getWildSignForCards(recentCardIds, usedWildIds, state.stageId);
+              if (wild && (comboCount % 4 === 0 || recentCardIds.length >= 3)) {
+                usedWildIds[wild.id] = true;
+                insertUpcomingSlide(2, { type: 'wild', sign: wild, revealed: false });
+              }
+            }
           }
         }
         activeSlideIdx = nextIdx;
+        slideEnteredAt = Date.now();
+        slideReplays = 0;
+        if (activeSlideIdx >= feedItems.length - 5) {
+          appendMoreFypSlides(6);
+        }
         const activeItem = feedItems[activeSlideIdx];
         if (activeItem && activeItem.type === 'listen') {
           playCardAudio(activeItem.card, 1);

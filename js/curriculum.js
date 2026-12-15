@@ -621,6 +621,77 @@
     return comments;
   }
 
+  const WILD_SIGNS = [
+    { id: 'w-coffee', style: 'cafe', ko: '커피', rom: 'keo-pi', en: 'Coffee', sub: 'Cafe Neon Sign', triggers: ['b-ko', 'sy-ga', 'c-k'], speakId: 'b-ko' },
+    { id: 'w-bus', style: 'street', ko: '버스', rom: 'beo-seu', en: 'Bus', sub: 'Bus Stop Sign', triggers: ['b-beo', 'c-b', 'sy-ba'], speakId: 'b-beo' },
+    { id: 'w-pizza', style: 'cafe', ko: '피자', rom: 'pi-ja', en: 'Pizza', sub: 'Menu Board', triggers: ['b-pi', 'c-p'], speakId: 'b-pi' },
+    { id: 'w-taxi', style: 'street', ko: '택시', rom: 'taek-si', en: 'Taxi', sub: 'Taxi Stand', triggers: ['b-taek', 'c-t'], speakId: 'b-taek' },
+    { id: 'w-milk', style: 'cafe', ko: '바나나 우유', rom: 'ba-na-na u-yu', en: 'Banana Milk', sub: 'Mart Fridge', triggers: ['b-uo', 'b-ba'], speakId: 'b-ba' },
+    { id: 'w-korea', style: 'street', ko: '한국', rom: 'han-guk', en: 'Korea', sub: '한 + 국 · Airport Gate', triggers: ['sy-han', 'sy-guk'], speakId: '' },
+    { id: 'w-home', style: 'chat', ko: '집에 가다', rom: 'ji-be ga-da', en: 'Going home', sub: 'Text Message', triggers: ['b-ga', 'sy-ga'], speakId: 'b-ga' },
+    { id: 'w-hi', style: 'chat', ko: '안녕하세요!', rom: 'an-nyeong-ha-se-yo', en: 'Hello!', sub: 'Chat Bubble', triggers: ['s-hi', 's-thx'], speakId: 's-hi' },
+    { id: 'w-yum', style: 'chat', ko: '여기 커피 진짜 맛있어요!', rom: 'yeo-gi keo-pi jin-jja ma-si-sseo-yo', en: 'The coffee here is so good!', sub: 'Friend Text', triggers: ['s-yum', 's-good'], speakId: 's-yum' },
+    { id: 'w-ok', style: 'chat', ko: '괜찮아요!', rom: 'gwaen-cha-na-yo', en: 'It’s totally fine!', sub: 'Chat Reply', triggers: ['s-ok', 's-sry'], speakId: 's-ok' },
+    { id: 'w-exit3', style: 'subway', ko: '3번 출구', rom: 'sam-beon chul-gu', en: 'Exit 3', sub: 'Subway Platform', triggers: ['d-exit', 'd-sub'], speakId: 'd-exit' },
+    { id: 'w-subway', style: 'subway', ko: '지하철', rom: 'ji-ha-cheol', en: 'Subway / Metro', sub: 'Station Entrance', triggers: ['d-sub', 'd-card'], speakId: 'd-sub' },
+    { id: 'w-ice', style: 'cafe', ko: '아이스 아메리카노', rom: 'a-i-seu a-me-ri-ka-no', en: 'Iced Americano', sub: 'Cafe Counter', triggers: ['d-ice', 'b-ko'], speakId: 'd-ice' },
+    { id: 'w-store', style: 'street', ko: '편의점 24시', rom: 'pyeon-ui-jeom', en: '24h Convenience Store', sub: 'Corner Sign', triggers: ['d-store', 'd-now'], speakId: 'd-store' },
+    { id: 'w-open', style: 'door', ko: '영업중', rom: 'yeong-eop-jung', en: 'OPEN Now', sub: 'Shop Door Plaque', triggers: ['i-open', 'i-hours'], speakId: 'i-open' },
+    { id: 'w-pull', style: 'door', ko: '당기세요', rom: 'dang-gi-se-yo', en: 'PULL', sub: 'Glass Door Sign', triggers: ['i-pull', 'i-push'], speakId: 'i-pull' },
+    { id: 'w-soldout', style: 'cafe', ko: '품절', rom: 'pum-jeol', en: 'SOLD OUT', sub: 'Bakery Tag', triggers: ['i-soldout', 'i-sale'], speakId: 'i-soldout' },
+    { id: 'w-daebak', style: 'chat', ko: '대박!! 진짜요?!', rom: 'dae-bak jin-jja-yo', en: 'No way!! Really?!', sub: 'Group Chat', triggers: ['a-daebak', 'a-jinjja'], speakId: 'a-daebak' },
+    { id: 'w-fighting', style: 'chat', ko: '오늘도 화이팅!', rom: 'o-neul-do hwa-i-ting', en: 'You got this today!', sub: 'Morning Text', triggers: ['a-fighting', 'd-today'], speakId: 'a-fighting' }
+  ];
+
+  const CONFUSION_PAIRS = [
+    { key: 'v-a-eo', ids: ['v-a', 'v-eo'], prompt: 'Which vowel says "ah" (tick right)?', a: { ko: 'ㅏ', sub: 'a · "ah"' }, b: { ko: 'ㅓ', sub: 'eo · "uh"' }, answer: 'a' },
+    { key: 'v-o-u', ids: ['v-o', 'v-u'], prompt: 'Which vowel says "oh" (points UP)?', a: { ko: 'ㅜ', sub: 'u · "oo"' }, b: { ko: 'ㅗ', sub: 'o · "oh"' }, answer: 'b' },
+    { key: 'v-ae-e', ids: ['v-ae', 'v-e'], prompt: 'Which is ㅐ (ae · H-shape)?', a: { ko: 'ㅐ', sub: 'ae' }, b: { ko: 'ㅔ', sub: 'e' }, answer: 'a' },
+    { key: 'c-g-k', ids: ['c-g', 'c-k'], prompt: 'Which is aspirated "k" (with extra bar)?', a: { ko: 'ㄱ', sub: 'g / k' }, b: { ko: 'ㅋ', sub: 'k (puff)' }, answer: 'b' },
+    { key: 'c-d-t', ids: ['c-d', 'c-t'], prompt: 'Which is aspirated "t"?', a: { ko: 'ㄷ', sub: 'd / t' }, b: { ko: 'ㅌ', sub: 't (puff)' }, answer: 'b' },
+    { key: 'c-b-p', ids: ['c-b', 'c-p'], prompt: 'Which is "b / p" (cup shape)?', a: { ko: 'ㅂ', sub: 'b / p' }, b: { ko: 'ㅍ', sub: 'p (puff)' }, answer: 'a' },
+    { key: 'c-j-ch', ids: ['c-j', 'c-ch'], prompt: 'Which is "ch" (with top hat)?', a: { ko: 'ㅈ', sub: 'j' }, b: { ko: 'ㅊ', sub: 'ch' }, answer: 'b' },
+    { key: 'sy-sa-seo', ids: ['sy-sa', 'sy-seo'], prompt: 'Which syllable says "seo"?', a: { ko: '사', sub: 'sa' }, b: { ko: '서', sub: 'seo' }, answer: 'b' },
+    { key: 'sy-so-su', ids: ['sy-so', 'sy-su'], prompt: 'Which syllable says "su"?', a: { ko: '소', sub: 'so' }, b: { ko: '수', sub: 'su' }, answer: 'b' },
+    { key: 'sy-guk-han', ids: ['sy-guk', 'sy-han'], prompt: 'Which syllable says "guk"?', a: { ko: '국', sub: 'guk' }, b: { ko: '한', sub: 'han' }, answer: 'a' },
+    { key: 'bt-bang-ppang', ids: ['bt-pp', 'bt-bang'], prompt: 'Which means "bread"?', a: { ko: '방', sub: 'bang' }, b: { ko: '빵', sub: 'ppang' }, answer: 'b' },
+    { key: 'bt-dal-ttal', ids: ['bt-tt', 'sy-dal'], prompt: 'Which means "daughter"?', a: { ko: '달', sub: 'dal (moon)' }, b: { ko: '딸', sub: 'ttal' }, answer: 'b' },
+    { key: 'bt-sada-ssada', ids: ['bt-ss', 'm-buy'], prompt: 'Which means "to buy"?', a: { ko: '사다', sub: 'sada' }, b: { ko: '싸다', sub: 'ssada (cheap)' }, answer: 'a' },
+    { key: 'bt-bap-bam', ids: ['bt-bap', 'bt-bam'], prompt: 'Which is "cooked rice / meal"?', a: { ko: '밥', sub: 'bap' }, b: { ko: '밤', sub: 'bam (night)' }, answer: 'a' },
+    { key: 'i-pull-push', ids: ['i-pull', 'i-push'], prompt: 'Which means "PULL"?', a: { ko: '미세요', sub: 'push' }, b: { ko: '당기세요', sub: 'pull' }, answer: 'b' },
+    { key: 'p-must-want', ids: ['p-must', 'p-want'], prompt: 'Which means "I have to go"?', a: { ko: '가야 해요', sub: 'must go' }, b: { ko: '가고 싶어요', sub: 'want to go' }, answer: 'a' },
+    { key: 's-thx-ok', ids: ['s-thx', 's-ok'], prompt: 'Which means "It’s okay"?', a: { ko: '감사합니다', sub: 'thank you' }, b: { ko: '괜찮아요', sub: 'it’s okay' }, answer: 'b' }
+  ];
+
+  function getConfusionForCard(cardId) {
+    if (!cardId) return null;
+    return CONFUSION_PAIRS.find(function (cp) {
+      return cp.ids.indexOf(cardId) !== -1;
+    }) || null;
+  }
+
+  function getWildSignForCards(recentIds, usedSignIds, stageId) {
+    const recent = recentIds || [];
+    const used = usedSignIds || {};
+    for (let i = 0; i < WILD_SIGNS.length; i++) {
+      const w = WILD_SIGNS[i];
+      if (used[w.id]) continue;
+      if (w.triggers.some(function (tid) { return recent.indexOf(tid) !== -1; })) {
+        return w;
+      }
+    }
+    // Fallback matched to current stage if no recent trigger hit yet
+    const stageCards = getCardsForStage(stageId).map(function (c) { return c.id; });
+    for (let i = 0; i < WILD_SIGNS.length; i++) {
+      const w = WILD_SIGNS[i];
+      if (used[w.id]) continue;
+      if (w.triggers.some(function (tid) { return stageCards.indexOf(tid) !== -1; })) {
+        return w;
+      }
+    }
+    return null;
+  }
+
   global.SseukCurriculum = {
     TIERS: TIERS,
     STAGES: STAGES,
@@ -628,6 +699,8 @@
     MINIMAL_PAIRS: MINIMAL_PAIRS,
     BUILDER_DRILLS: BUILDER_DRILLS,
     PLACEMENT_QUESTIONS: PLACEMENT_QUESTIONS,
+    WILD_SIGNS: WILD_SIGNS,
+    CONFUSION_PAIRS: CONFUSION_PAIRS,
     hangulCompose: hangulCompose,
     decomposeHangul: decomposeHangul,
     scorePlacement: scorePlacement,
@@ -637,6 +710,8 @@
     getCardById: getCardById,
     getSpeakText: getSpeakText,
     findCardByKo: findCardByKo,
+    getConfusionForCard: getConfusionForCard,
+    getWildSignForCards: getWildSignForCards,
     explainCard: explainCard
   };
 })(window);

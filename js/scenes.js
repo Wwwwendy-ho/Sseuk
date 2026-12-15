@@ -18,6 +18,7 @@
   let lastTs = 0;
   let smoothDt = 0;
   let elapsed = 0;
+  let pulseEnergy = 0;
   let state = {};
   let resizeTimer = 0;
 
@@ -2150,12 +2151,14 @@
     const rawDt = Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000));
     lastTs = ts;
     smoothDt = smoothDt ? Math.min(0.033, smoothDt * 0.82 + rawDt * 0.18) : rawDt;
-    elapsed += smoothDt;
+    pulseEnergy = Math.max(0, pulseEnergy - smoothDt * 1.15);
+    const frameDt = smoothDt * (1 + pulseEnergy * 0.45);
+    elapsed += frameDt;
 
     if (ctx) {
       ctx.globalAlpha = 1;
       ctx.clearRect(0, 0, w, h);
-      entry[1](smoothDt);
+      entry[1](frameDt);
       ctx.globalAlpha = 1;
     }
     rafId = global.requestAnimationFrame(tick);
@@ -2208,10 +2211,37 @@
     }
   });
 
+  function pulse(kind, intensity) {
+    pulseEnergy = Math.min(1, pulseEnergy + (intensity || 0.75));
+    if (!activeScene || !state) return;
+
+    if (activeScene === 'lantern-dyn' && state.lanterns && state.lanterns.length) {
+      let best = state.lanterns[0];
+      for (let i = 1; i < state.lanterns.length; i++) {
+        if (state.lanterns[i].y < best.y) best = state.lanterns[i];
+      }
+      best.x = w * rand(0.32, 0.68);
+      best.y = h + 20;
+    } else if (activeScene === 'cosmos-dyn' && state.meteors && state.meteors.length) {
+      for (let i = 0; i < state.meteors.length; i++) {
+        if (state.meteors[i].life < 0) {
+          state.meteors[i].life = 0.01;
+          break;
+        }
+      }
+    } else if (activeScene === 'koi-dyn' && state.ripples && state.ripples.length) {
+      const rp = state.ripples[0];
+      rp.x = w * rand(0.3, 0.7);
+      rp.y = h * rand(0.35, 0.65);
+      rp.r = 4;
+    }
+  }
+
   global.SseukScenes = {
     DYNAMIC_SCENES: DYNAMIC_SCENES,
     isDynamic: isDynamic,
     setTheme: setTheme,
+    pulse: pulse,
     getActiveScene: function () { return activeScene; }
   };
 })(window);

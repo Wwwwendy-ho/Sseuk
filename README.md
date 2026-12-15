@@ -5,11 +5,8 @@ TikTok-style Korean doomscrolling & FSRS-6 Anki PWA — from **Hangul letters & 
 - **Live App**: https://wwwwendy-ho.github.io/Sseuk/
 
 ## Core Experience
-- **Scroll Mode**: Zero-friction vertical snap-scroll feed powered by a smart **"For You"** FSRS-6 blend (due reviews + `Review Soon` queue + new cards) with 4 interleaved 1-thumb active challenges:
-  1. **Listen & Pick** (audio-only recognition)
-  2. **Fill in the Blank** (contextual sentence cloze)
-  3. **Minimal Pairs** (minimal-pair discrimination)
-  4. **2-Tap Block Builder** (`ㄱ + ㅏ → 가` for beginners)
+- **Adaptive FYP Scroll Engine**: Just-in-time infinite queue with an 80/20 confidence wave, variable-interval challenges, implicit dwell/hesitation detection, Confusion-Pair Radar duels, and **Real-World "Wild Read"** Korean sign & chat cards.
+- **Theme-Reactive Backgrounds & Combo Audio**: Ascending pentatonic Web Audio chimes, subtle swipe/flip tactile ticks, and living Canvas 2D scenes that pulse with your streak.
 - **Anki Mode**: 21-weight FSRS-6 spaced repetition with a calm frosted `Show Answer` button and color-coded rating buttons (`Again` dark crimson, `Hard` orange-red, `Good` emerald green, `Easy` gold & sparkly) with live interval previews.
 - **3-Choice Onboarding & Placement**: Instant start (*"Can you read Korean letters?"* → **Start from zero (Hangul)**, **I know the basics**, or **Find my level (30s quiz)**).
 
