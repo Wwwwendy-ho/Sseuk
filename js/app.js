@@ -8,12 +8,12 @@
 
   const THEMES = [
     // 18 Living Animated Canvas Scenes
-    { id: 'snow-dyn', cat: 'scenes', name: 'Seoul Snow', color: 'linear-gradient(135deg,#e0f2fe,#3b82f6)', dynamic: true },
+    { id: 'snow-dyn', cat: 'scenes', name: 'Winter Snow', color: 'linear-gradient(135deg,#e0f2fe,#3b82f6)', dynamic: true },
     { id: 'marine-dyn', cat: 'scenes', name: 'Marine Reef', color: 'linear-gradient(135deg,#22d3ee,#0284c7)', dynamic: true },
     { id: 'sakura-dyn', cat: 'scenes', name: 'Cherry Wind', color: 'linear-gradient(135deg,#f9a8d4,#fb7185)', dynamic: true },
     { id: 'koi-dyn', cat: 'scenes', name: 'Koi Pond', color: 'linear-gradient(135deg,#fb923c,#113834)', dynamic: true },
     { id: 'lantern-dyn', cat: 'scenes', name: 'Sky Lanterns', color: 'linear-gradient(135deg,#fde047,#ea580c)', dynamic: true },
-    { id: 'autumn-dyn', cat: 'scenes', name: 'Ginkgo Wind', color: 'linear-gradient(135deg,#fbbf24,#dc2626)', dynamic: true },
+    { id: 'autumn-dyn', cat: 'scenes', name: 'Autumn Leaves', color: 'linear-gradient(135deg,#fbbf24,#dc2626)', dynamic: true },
     { id: 'aurora-dyn', cat: 'scenes', name: 'Northern Lights', color: 'linear-gradient(135deg,#34d399,#8b5cf6)', dynamic: true },
     { id: 'firefly-dyn', cat: 'scenes', name: 'Firefly Woods', color: 'linear-gradient(135deg,#a3e635,#15803d)', dynamic: true },
     { id: 'rain-dyn', cat: 'scenes', name: 'Neon Rain', color: 'linear-gradient(135deg,#fe2c55,#25f4ee)', dynamic: true },
@@ -24,29 +24,29 @@
     { id: 'dandelion-dyn', cat: 'scenes', name: 'Dandelion', color: 'linear-gradient(135deg,#e2e8f0,#1d2d26)', dynamic: true },
     { id: 'jelly-dyn', cat: 'scenes', name: 'Deep Biolume', color: 'linear-gradient(135deg,#22d3ee,#7e22ce)', dynamic: true },
     { id: 'ember-dyn', cat: 'scenes', name: 'Campfire', color: 'linear-gradient(135deg,#f97316,#1c0f0a)', dynamic: true },
-    { id: 'hanriver-dyn', cat: 'scenes', name: 'Han River', color: 'linear-gradient(135deg,#fbbf24,#0f172a)', dynamic: true },
+    { id: 'hanriver-dyn', cat: 'scenes', name: 'Night River', color: 'linear-gradient(135deg,#fbbf24,#0f172a)', dynamic: true },
     { id: 'bamboo-dyn', cat: 'scenes', name: 'Misty Bamboo', color: 'linear-gradient(135deg,#86efac,#0b1c17)', dynamic: true },
 
     // 10 Craft & Paper Textured Themes
-    { id: 'hanji', cat: 'craft', name: 'Hanji Paper', color: 'repeating-linear-gradient(25deg,#f3ebdc,#e7dac4 6px)', dynamic: false },
+    { id: 'hanji', cat: 'craft', name: 'Warm Paper', color: 'repeating-linear-gradient(25deg,#f3ebdc,#e7dac4 6px)', dynamic: false },
     { id: 'wood', cat: 'craft', name: 'Cedar Wood', color: 'repeating-linear-gradient(90deg,#2c1d13,#18110c 5px)', dynamic: false },
-    { id: 'hinoki', cat: 'craft', name: 'Hinoki Wood', color: 'repeating-linear-gradient(90deg,#f5ead7,#dec8a8 5px)', dynamic: false },
-    { id: 'celadon', cat: 'craft', name: 'Celadon', color: 'linear-gradient(135deg,#1d443d,#102320)', dynamic: false },
+    { id: 'hinoki', cat: 'craft', name: 'Pale Pine', color: 'repeating-linear-gradient(90deg,#f5ead7,#dec8a8 5px)', dynamic: false },
+    { id: 'celadon', cat: 'craft', name: 'Jade Tile', color: 'linear-gradient(135deg,#1d443d,#102320)', dynamic: false },
     { id: 'slate', cat: 'craft', name: 'Lattice Slate', color: 'linear-gradient(135deg,#13223d,#090f1c)', dynamic: false },
-    { id: 'obsidian', cat: 'craft', name: 'Sumi Linen', color: '#111116', dynamic: false },
-    { id: 'rose', cat: 'craft', name: 'Washi Rose', color: '#f5e7ec', dynamic: false },
-    { id: 'terracotta', cat: 'craft', name: 'Onggi Clay', color: 'linear-gradient(135deg,#44221a,#21110e)', dynamic: false },
-    { id: 'sagepaper', cat: 'craft', name: 'Matcha Paper', color: '#e7ede4', dynamic: false },
+    { id: 'obsidian', cat: 'craft', name: 'Charcoal Linen', color: '#111116', dynamic: false },
+    { id: 'rose', cat: 'craft', name: 'Blush Paper', color: '#f5e7ec', dynamic: false },
+    { id: 'terracotta', cat: 'craft', name: 'Terracotta', color: 'linear-gradient(135deg,#44221a,#21110e)', dynamic: false },
+    { id: 'sagepaper', cat: 'craft', name: 'Sage Paper', color: '#e7ede4', dynamic: false },
     { id: 'blueprint', cat: 'craft', name: 'Draft Grid', color: 'linear-gradient(135deg,#122a4f,#09162b)', dynamic: false },
 
     // 8 Atmosphere Palettes
-    { id: 'jeju', cat: 'atmosphere', name: 'Jeju Basalt', color: '#242930', dynamic: false },
-    { id: 'seoul-dusk', cat: 'atmosphere', name: 'Namsan Dusk', color: 'linear-gradient(135deg,#2c1e3d,#120c1a)', dynamic: false },
-    { id: 'busan', cat: 'atmosphere', name: 'Busan Cove', color: 'linear-gradient(135deg,#0f3652,#05131f)', dynamic: false },
+    { id: 'jeju', cat: 'atmosphere', name: 'Basalt', color: '#242930', dynamic: false },
+    { id: 'seoul-dusk', cat: 'atmosphere', name: 'Twilight', color: 'linear-gradient(135deg,#2c1e3d,#120c1a)', dynamic: false },
+    { id: 'busan', cat: 'atmosphere', name: 'Deep Cove', color: 'linear-gradient(135deg,#0f3652,#05131f)', dynamic: false },
     { id: 'milk-tea', cat: 'atmosphere', name: 'Oat Latte', color: '#ede1d1', dynamic: false },
     { id: 'lavender', cat: 'atmosphere', name: 'Lilac Mist', color: '#ece7f5', dynamic: false },
     { id: 'plum', cat: 'atmosphere', name: 'Mulberry', color: 'linear-gradient(135deg,#3c1835,#190b17)', dynamic: false },
-    { id: 'moss', cat: 'atmosphere', name: 'Temple Moss', color: 'linear-gradient(135deg,#1c3324,#0b140e)', dynamic: false },
+    { id: 'moss', cat: 'atmosphere', name: 'Forest Moss', color: 'linear-gradient(135deg,#1c3324,#0b140e)', dynamic: false },
     { id: 'ivory-grid', cat: 'atmosphere', name: '5mm Grid', color: '#f7f4ec', dynamic: false }
   ];
 
@@ -310,7 +310,7 @@
       consecutiveMisses += 1;
       const cp = F.getStageCheckpoint(state, targetStage);
       if (consecutiveMisses >= 2 && cp.level > 1) {
-        showToast('Tough streak? Tap CP to step back');
+        showToast('Tough streak? Open Progress to step back a Checkpoint');
       }
     } else if (rating === 'good' || rating === 'easy') {
       consecutiveMisses = 0;
@@ -391,7 +391,7 @@
 
   function buildRevealHtml(card, cpLevel, stageId) {
     const stepBackBtn = cpLevel > 1
-      ? '<button type="button" class="cp-stepback-btn" data-stepback-stage="' + stageId + '" data-stepback-to="' + (cpLevel - 1) + '">Back to CP ' + (cpLevel - 1) + '</button>'
+      ? '<button type="button" class="cp-stepback-btn" data-stepback-stage="' + stageId + '" data-stepback-to="' + (cpLevel - 1) + '">Back to Checkpoint ' + (cpLevel - 1) + '</button>'
       : '';
 
     // Hangul letters only need sound & clean syllable — no translation or description clutter
@@ -453,7 +453,7 @@
         const toLvl = Number(btn.getAttribute('data-stepback-to'));
         F.setStageCheckpoint(state, sid, toLvl);
         F.saveState(state);
-        showToast('Stepped back to CP ' + toLvl);
+        showToast('Stepped back to Checkpoint ' + toLvl);
         refreshCurrentMode();
       });
     });
@@ -914,7 +914,7 @@
     const cp = F.getStageCheckpoint(state, sid);
     const curInfo = F.CHECKPOINTS[cp.level - 1];
     const progressText = cp.level < 4
-      ? (cp.stepCount + '/' + curInfo.cardsToAdvance + ' toward CP ' + (cp.level + 1) + ' · Step back anytime')
+      ? (cp.stepCount + '/' + curInfo.cardsToAdvance + ' toward Checkpoint ' + (cp.level + 1) + ' · Step back anytime')
       : 'Solo reading active · Step back anytime';
 
     const rowsHtml = F.CHECKPOINTS.map(function (item) {
@@ -922,7 +922,7 @@
       return (
         '<button type="button" class="cp-row ' + (isCur ? 'active' : '') + '" data-pick-cp="' + item.level + '">' +
           '<div class="cp-row-head">' +
-            '<span>CP ' + item.level + ' · ' + item.name + '</span>' +
+            '<span>Checkpoint ' + item.level + ' · ' + item.name + '</span>' +
             (isCur ? '<span class="cp-row-badge">Current</span>' : '') +
           '</div>' +
           '<div class="cp-row-desc">' + item.desc + '</div>' +
@@ -969,7 +969,7 @@
       const cp = F.getStageCheckpoint(state, s.id);
       return (
         '<button type="button" class="stage-item ' + (!drillSoonMode && s.id === state.stageId ? 'active' : '') + '" data-pick-stage="' + s.id + '">' +
-          '<span class="tier-badge">' + tier.badge + ' · ' + count + ' cards · CP ' + cp.level + '/4</span>' +
+          '<span class="tier-badge">' + tier.badge + ' · ' + count + ' cards · Checkpoint ' + cp.level + '/4</span>' +
           '<strong>' + s.title + '</strong>' +
           '<span>' + s.handle + '</span>' +
         '</button>'
@@ -1053,7 +1053,7 @@
       const cp = F.getStageCheckpoint(state, sp.id);
       return (
         '<div class="stage-prog-row">' +
-          '<span>' + sp.title + ' · CP ' + cp.level + '/4</span>' +
+          '<span>' + sp.title + ' · Checkpoint ' + cp.level + '/4</span>' +
           '<span style="color:var(--muted)">' + sp.seen + '/' + sp.total + '</span>' +
           '<div class="stage-prog-track"><div class="stage-prog-fill" style="width:' + sp.pct + '%"></div></div>' +
         '</div>'
@@ -1097,7 +1097,7 @@
         '<div class="stat-box"><strong>' + (st.retentionPct !== null ? st.retentionPct + '%' : st.totalReviewed) + '</strong><span>' + (st.retentionPct !== null ? 'Recall Rate' : 'Total Seen') + '</span></div>' +
       '</div>' +
       '<div class="stats-section">' +
-        '<div class="stats-card-title"><span>' + curStage.title + ' · CP ' + curCp.level + '/4</span><span>' + curCpInfo.name + '</span></div>' +
+        '<div class="stats-card-title"><span>' + curStage.title + ' · Checkpoint ' + curCp.level + '/4</span><span>' + curCpInfo.name + '</span></div>' +
         '<div class="cp-bar-wrap">' +
           '<div class="cp-bar-track"><div class="cp-bar-fill" style="width:' + cpPct + '%"></div></div>' +
           '<div class="cp-dots">' + cpDotsHtml + '</div>' +

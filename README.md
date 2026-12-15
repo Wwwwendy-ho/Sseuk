@@ -1,14 +1,37 @@
 # Sseuk (쓱)
 
-TikTok-style Korean doomscrolling & FSRS-6 Anki PWA — from **Hangul letters & syllable blocks** to **daily conversation, A2–B1 patterns, slang, and idioms**.
+TikTok-style Korean doomscrolling & FSRS-6 Anki PWA — from **Hangul letters & syllable blocks** to **daily conversation, A2–B1 patterns, texting slang, and street idioms**.
 
-## Features
-- **TikTok-familiar UI**: `Scroll | Anki` top switcher, centered Hangul stage, bare right-edge action rail (`♥ Tricky`, `Jamo` breakdown, `Save`, `0.75×` slow audio, spinning Theme Disc), and bottom-left `@stage` captions.
-- **Hangul-First Progressive Curriculum**: 4 tiers (`Complete Beginner` → `Beginner` → `Medium` → `Advanced`) across 10 stages (~160+ curated cards).
-- **Optional 30s Placement Quiz**: Pick a difficulty tier or take a 6-question placement quiz to jump straight to your exact starting stage.
-- **Anki FSRS-6 Mode**: 21-weight FSRS-6 spaced repetition with live interval previews on `Again`, `Hard`, `Good`, and `Easy`.
-- **Customizable Themes**: Obsidian, Midnight, Sunlit Reef, Sunset, Matcha, and Warm Cream.
-- **Installable PWA**: Works offline and installs cleanly on iOS Safari & Android Chrome.
+- **Live App**: https://wwwwendy-ho.github.io/Sseuk/
 
-## Live App
-- **GitHub Pages**: https://wwwwendy-ho.github.io/Sseuk/
+## Core Experience
+- **Scroll Mode**: Zero-friction vertical snap-scroll feed powered by a smart **"For You"** FSRS-6 blend (due reviews + `Review Soon` queue + new cards) with 4 interleaved 1-thumb active challenges:
+  1. **Listen & Pick** (audio-only recognition)
+  2. **Fill in the Blank** (contextual sentence cloze)
+  3. **Minimal Pairs** (minimal-pair discrimination)
+  4. **2-Tap Block Builder** (`ㄱ + ㅏ → 가` for beginners)
+- **Anki Mode**: 21-weight FSRS-6 spaced repetition with a calm frosted `Show Answer` button and color-coded rating buttons (`Again` dark crimson, `Hard` orange-red, `Good` emerald green, `Easy` gold & sparkly) with live interval previews.
+- **3-Choice Onboarding & Placement**: Instant start (*"Can you read Korean letters?"* → **Start from zero (Hangul)**, **I know the basics**, or **Find my level (30s quiz)**).
+
+## Curriculum & Native Audio
+- **200 Curated Cards across 10 Stages**: Basic Vowels → Basic Consonants → First Syllable Blocks → Batchim & Double Consonants → Survival Essentials → Daily Life → Core Verbs → A2–B1 Patterns → Texting & K-Drama Slang → Street Signs & Idioms.
+- **Native Korean Audio**: 200 pre-generated neural Korean MP3 clips (`ko-KR-SunHiNeural` in `audio/`) with automatic `speechSynthesis` fallback.
+- **Spoken Pronunciation & Reading Checkpoints**: Spoken-Korean pronunciation brackets (e.g. `[감사함니다]`) and a 4-dot **Checkpoints** progress bar (`Guided` → `Hints` → `Hangul` → `Solo`) inside **Progress** so learners transition smoothly to reading pure Korean.
+
+## 36 Customizable Themes
+- **18 Living Animated Scenes**: 60fps Canvas 2D scenes including `Winter Snow`, `Marine Reef`, `Cherry Wind`, `Koi Pond`, `Sky Lanterns`, `Autumn Leaves`, `Northern Lights`, `Firefly Woods`, `Neon Rain`, `Shooting Stars`, `Pastel Clouds`, `Meadow Wings`, `Rainy Cafe`, `Dandelion`, `Deep Biolume`, `Campfire`, `Night River`, and `Misty Bamboo`.
+- **10 Craft & Paper Textures**: `Warm Paper`, `Cedar Wood`, `Pale Pine`, `Jade Tile`, `Lattice Slate`, `Charcoal Linen`, `Blush Paper`, `Terracotta`, `Sage Paper`, and `Draft Grid`.
+- **8 Mood Palettes**: `Basalt`, `Twilight`, `Deep Cove`, `Oat Latte`, `Lilac Mist`, `Mulberry`, `Forest Moss`, and `5mm Grid`.
+
+## Progress, Streaks & Backup
+- **Progress Sheet**: Real calendar-day streaks, 7-day activity chart, deck mastery breakdown, 4-dot Checkpoint progression, and **1-tap Export / Import** (`SSEUK1:...`) backup codes so iPhone Home Screen users never lose their FSRS history.
+- **Multi-Device PWA**: Installable on iOS Safari & Android Chrome with offline Service Worker caching and responsive sizing across iPhone SE, iPhone XS, iPhone Pro Max, landscape phones, tablets, and desktop.
+
+## Development & Testing
+```bash
+# Run Playwright multi-viewport, alignment, audio & theme tests
+node test/sseuk_test.js
+
+# Regenerate neural Korean MP3 clips (requires uv + edge-tts)
+uv run --with edge-tts python3 tools/gen_audio.py
+```

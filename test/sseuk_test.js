@@ -51,13 +51,15 @@ function startServer() {
 
   try {
     const viewports = [
-      { name: 'iphone-portrait', width: 375, height: 812 },
+      { name: 'iphone-se', width: 375, height: 667 },
+      { name: 'iphone-xs', width: 375, height: 812 },
+      { name: 'iphone-promax', width: 430, height: 932 },
       { name: 'iphone-landscape', width: 812, height: 375 },
       { name: 'tablet', width: 768, height: 1024 },
       { name: 'desktop', width: 1440, height: 900 }
     ];
 
-    // 1. 3-choice onboarding zero overflow + strict alignment across all 4 viewports
+    // 1. 3-choice onboarding zero overflow + strict alignment + Anki sizing across all 6 viewports
     for (const vp of viewports) {
       const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height } });
       const page = await ctx.newPage();
@@ -75,7 +77,7 @@ function startServer() {
       assert.strictEqual(ob.choices, 3, `${vp.name}: expected 3 onboarding choices`);
       assert(ob.sh <= ob.ch + 2, `${vp.name}: onboarding overflow (${ob.sh} > ${ob.ch})`);
 
-      if (vp.name === 'iphone-portrait') {
+      if (vp.name === 'iphone-xs') {
         await page.screenshot({ path: path.join(SHOTS_DIR, '24-v8-onboarding.png') });
       }
 
@@ -102,6 +104,7 @@ function startServer() {
         const iconCs = getComputedStyle(document.querySelector('.icon-pill'));
         const vw = window.innerWidth;
         return {
+          horizOverflow: document.documentElement.scrollWidth > vw,
           tabsCxDiff: Math.abs(tabs.cx - vw / 2),
           stageCxDiff: Math.abs(stage.cx - vw / 2),
           eyebrowCxDiff: Math.abs(eyebrow.cx - vw / 2),
@@ -117,6 +120,7 @@ function startServer() {
           capRailOverlap: overlaps(cap, rail)
         };
       });
+      assert.strictEqual(scrollGeom.horizOverflow, false, `${vp.name}: horizontal scroll overflow`);
       assert.strictEqual(scrollGeom.cpTriggerCount, 0, `${vp.name}: cp-trigger should be removed from card stage`);
       assert.strictEqual(scrollGeom.pillBorder, '0px', `${vp.name}: stage-pill should have 0px border`);
       assert.strictEqual(scrollGeom.pillBg, 'rgba(0, 0, 0, 0)', `${vp.name}: stage-pill should have transparent bg`);
@@ -145,17 +149,27 @@ function startServer() {
         const dock = r('.anki-dock');
         const rail = r('.right-rail');
         const cap = r('.bottom-caption');
+        const minBtnWidth = Math.min.apply(null, Array.from(document.querySelectorAll('.anki-btn')).map((b) => b.getBoundingClientRect().width));
         return {
           dockCxDiff: Math.abs(dock.cx - window.innerWidth / 2),
+          minBtnWidth,
           stageRailOverlap: overlaps(stage, rail),
           dockRailOverlap: overlaps(dock, rail),
           dockCapOverlap: overlaps(dock, cap)
         };
       });
       assert(ankiGeom.dockCxDiff <= 2, `${vp.name}: anki-dock not centered`);
+      assert(ankiGeom.minBtnWidth >= 56, `${vp.name}: anki button width too small (${ankiGeom.minBtnWidth})`);
       assert.strictEqual(ankiGeom.stageRailOverlap, false, `${vp.name}: anki stage overlaps right-rail`);
       assert.strictEqual(ankiGeom.dockRailOverlap, false, `${vp.name}: anki-dock overlaps right-rail`);
       assert.strictEqual(ankiGeom.dockCapOverlap, false, `${vp.name}: anki-dock overlaps bottom-caption`);
+
+      if (vp.name === 'iphone-se') {
+        await page.screenshot({ path: path.join(SHOTS_DIR, '35-v9-iphone-se-anki.png') });
+      }
+      if (vp.name === 'desktop') {
+        await page.screenshot({ path: path.join(SHOTS_DIR, '36-v9-desktop-anki.png') });
+      }
 
       await ctx.close();
     }
@@ -181,31 +195,44 @@ function startServer() {
     await page.click('#ob-basics-btn');
     await page.waitForSelector('#modal-root.hidden', { state: 'attached' });
 
-    // Check 36 themes across 3 category tabs + Koi Pond & Sky Lanterns animation
+    // Check 36 themes across 3 category tabs + general theme names + scene animation
+    const forbiddenRe = /Seoul|Han |Hanji|Jeju|Namsan|Busan|Onggi|Hinoki|Sumi|Washi/;
+    const allThemeNames = [];
     await page.click('#rail-theme');
     const scenesCount = await page.locator('#sheet-root [data-pick-theme]').count();
     assert.strictEqual(scenesCount, 18, `Expected 18 animated scenes, got ${scenesCount}`);
+    allThemeNames.push(...(await page.locator('#sheet-root [data-pick-theme]').allTextContents()));
     await page.screenshot({ path: path.join(SHOTS_DIR, '27-v8-themes-36.png') });
 
     await page.click('[data-theme-cat="craft"]');
     assert.strictEqual(await page.locator('#sheet-root [data-pick-theme]').count(), 10, 'Expected 10 craft themes');
+    allThemeNames.push(...(await page.locator('#sheet-root [data-pick-theme]').allTextContents()));
     await page.click('[data-theme-cat="atmosphere"]');
     assert.strictEqual(await page.locator('#sheet-root [data-pick-theme]').count(), 8, 'Expected 8 mood themes');
+    allThemeNames.push(...(await page.locator('#sheet-root [data-pick-theme]').allTextContents()));
+    for (const nm of allThemeNames) {
+      assert(!forbiddenRe.test(nm), `Theme name should be general, got: ${nm}`);
+    }
 
     await page.click('[data-theme-cat="scenes"]');
-    await page.click('[data-pick-theme="koi-dyn"]');
-    await page.click('#sheet-close');
-    const frameA = await page.evaluate(() => document.getElementById('scene-canvas').toDataURL());
-    await page.waitForTimeout(380);
-    const frameB = await page.evaluate(() => document.getElementById('scene-canvas').toDataURL());
-    assert.notStrictEqual(frameA, frameB, 'Koi Pond should animate');
-    await page.screenshot({ path: path.join(SHOTS_DIR, '25-v8-koi-pond.png') });
-
-    await page.click('#rail-theme');
-    await page.click('[data-pick-theme="lantern-dyn"]');
-    await page.click('#sheet-close');
-    await page.waitForTimeout(380);
-    await page.screenshot({ path: path.join(SHOTS_DIR, '26-v8-lanterns.png') });
+    const sceneShots = [
+      { id: 'koi-dyn', shot: null },
+      { id: 'lantern-dyn', shot: '30-v9-sky-lanterns.png' },
+      { id: 'bamboo-dyn', shot: '32-v9-misty-bamboo.png' },
+      { id: 'cafe-dyn', shot: '33-v9-rainy-cafe.png' },
+      { id: 'hanriver-dyn', shot: '34-v9-night-river.png' }
+    ];
+    for (let si = 0; si < sceneShots.length; si++) {
+      const sc = sceneShots[si];
+      if (si > 0) await page.click('#rail-theme');
+      await page.click(`[data-pick-theme="${sc.id}"]`);
+      await page.click('#sheet-close');
+      const frameA = await page.evaluate(() => document.getElementById('scene-canvas').toDataURL());
+      await page.waitForTimeout(380);
+      const frameB = await page.evaluate(() => document.getElementById('scene-canvas').toDataURL());
+      assert.notStrictEqual(frameA, frameB, `${sc.id} should animate`);
+      if (sc.shot) await page.screenshot({ path: path.join(SHOTS_DIR, sc.shot) });
+    }
 
     // Check spoken pronunciation bracket [감사함니다] in Notes for 감사합니다 (s-thx)
     await page.evaluate(() => {
@@ -229,16 +256,38 @@ function startServer() {
     });
     assert(challengeSlides.listen >= 1 && challengeSlides.choices >= 3, 'Expected interleaved listen/cloze challenges');
 
-    // Trigger daily goal (20) -> verify milestone card + dayStreak >= 1 + Backup round-trip
+    // Trigger daily goal (20) -> verify Again vs Hard color separation + Progress Checkpoint spelling + Backup round-trip
     await page.click('#tab-anki');
     for (let i = 0; i < 20; i++) {
       await page.click('#anki-show-btn');
       if (i === 0) {
-        await page.screenshot({ path: path.join(SHOTS_DIR, '29-v8-anki-buttons.png') });
+        const colorDist = await page.evaluate(() => {
+          const parseRgb = (str) => (str.match(/\d+/g) || [0, 0, 0]).slice(0, 3).map(Number);
+          const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+          const agBtn = document.querySelector('.anki-btn[data-rating="again"]');
+          const hdBtn = document.querySelector('.anki-btn[data-rating="hard"]');
+          const agTxt = parseRgb(getComputedStyle(agBtn.querySelector('strong')).color);
+          const hdTxt = parseRgb(getComputedStyle(hdBtn.querySelector('strong')).color);
+          const agBg = parseRgb(getComputedStyle(agBtn).backgroundColor);
+          const hdBg = parseRgb(getComputedStyle(hdBtn).backgroundColor);
+          return { txtDist: dist(agTxt, hdTxt), bgDist: dist(agBg, hdBg) };
+        });
+        assert(colorDist.txtDist > 70, `Again vs Hard text color distance too small (${colorDist.txtDist})`);
+        assert(colorDist.bgDist > 70, `Again vs Hard bg color distance too small (${colorDist.bgDist})`);
+        await page.screenshot({ path: path.join(SHOTS_DIR, '31-v9-anki-colors.png') });
       }
       await page.click('.anki-btn[data-rating="good"]');
     }
+    await page.click('#stage-pill');
+    const stagesText = await page.textContent('#sheet-root');
+    assert(!/\bCP\b/.test(stagesText), 'Stages sheet should not abbreviate Checkpoint as CP');
+    assert(stagesText.includes('Checkpoint'), 'Stages sheet should spell out Checkpoint');
+    await page.click('#sheet-close');
+
     await page.click('#stats-btn');
+    const statsText = await page.textContent('#sheet-root');
+    assert(!/\bCP\b/.test(statsText), 'Progress sheet should not abbreviate Checkpoint as CP');
+    assert(statsText.includes('Checkpoint'), 'Progress sheet should spell out Checkpoint');
     assert.strictEqual(await page.locator('#sheet-root .cp-bar-track').count(), 1, 'Progress sheet should show checkpoint bar');
     assert.strictEqual(await page.locator('#sheet-root [data-pick-cp]').count(), 4, 'Progress sheet should show 4 checkpoint dots');
     await page.click('#sheet-root [data-pick-cp="3"]');
