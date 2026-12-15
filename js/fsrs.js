@@ -148,6 +148,66 @@
     return dt.toISOString().slice(0, 10);
   }
 
+  const CHECKPOINTS = [
+    { level: 1, name: 'Guided', desc: 'Hangul + full pronunciation + full tips', cardsToAdvance: 6 },
+    { level: 2, name: 'Light Hints', desc: 'Hangul + masked sound hint (g···); full gloss on tap', cardsToAdvance: 6 },
+    { level: 3, name: 'Pure Hangul', desc: 'Korean only on front; tap to reveal meaning & sound', cardsToAdvance: 6 },
+    { level: 4, name: 'Solo Reading', desc: 'Raw Korean immersion; concise meaning check only', cardsToAdvance: 0 }
+  ];
+
+  function getStageCheckpoint(state, stageId) {
+    state.checkpoints = state.checkpoints || {};
+    const rec = state.checkpoints[stageId];
+    if (!rec) {
+      return { level: 1, stepCount: 0, maxReached: 1 };
+    }
+    return {
+      level: clamp(rec.level || 1, 1, 4),
+      stepCount: rec.stepCount || 0,
+      maxReached: clamp(rec.maxReached || rec.level || 1, 1, 4)
+    };
+  }
+
+  function setStageCheckpoint(state, stageId, level) {
+    state.checkpoints = state.checkpoints || {};
+    const prev = getStageCheckpoint(state, stageId);
+    const nextLvl = clamp(Number(level) || 1, 1, 4);
+    state.checkpoints[stageId] = {
+      level: nextLvl,
+      stepCount: 0,
+      maxReached: Math.max(prev.maxReached, nextLvl)
+    };
+    return state.checkpoints[stageId];
+  }
+
+  function advanceCheckpointProgress(state, stageId) {
+    state.checkpoints = state.checkpoints || {};
+    const cur = getStageCheckpoint(state, stageId);
+    if (cur.level >= 4) {
+      state.checkpoints[stageId] = cur;
+      return { advanced: false, level: 4 };
+    }
+    cur.stepCount += 1;
+    const req = CHECKPOINTS[cur.level - 1].cardsToAdvance || 6;
+    if (cur.stepCount >= req) {
+      cur.level += 1;
+      cur.stepCount = 0;
+      cur.maxReached = Math.max(cur.maxReached, cur.level);
+      state.checkpoints[stageId] = cur;
+      return { advanced: true, level: cur.level };
+    }
+    state.checkpoints[stageId] = cur;
+    return { advanced: false, level: cur.level };
+  }
+
+  function maskRomanization(rom) {
+    const clean = String(rom || '').trim();
+    if (!clean) return '';
+    if (clean.length <= 2) return clean.charAt(0) + '···';
+    const prefixLen = clean.length >= 8 ? 2 : 1;
+    return clean.slice(0, prefixLen) + '···';
+  }
+
   function defaultState() {
     return {
       onboarded: false,
@@ -169,6 +229,7 @@
       recentLog: [],
       cards: {}, // cardId -> FSRS record + tricky
       reviewSoon: {}, // cardId -> timestamp queued
+      checkpoints: {}, // stageId -> { level, stepCount, maxReached }
       saved: {}  // legacy alias migrated to reviewSoon
     };
   }
@@ -188,6 +249,7 @@
       merged.cards = merged.cards || {};
       merged.saved = merged.saved || {};
       merged.reviewSoon = merged.reviewSoon || {};
+      merged.checkpoints = merged.checkpoints || {};
       // Backward-compatible migration from legacy `saved`
       if (Object.keys(merged.reviewSoon).length === 0 && Object.keys(merged.saved).length > 0) {
         Object.keys(merged.saved).forEach(function (id) {
@@ -416,6 +478,7 @@
 
   global.SseukFSRS = {
     FSRS_W: FSRS_W,
+    CHECKPOINTS: CHECKPOINTS,
     fsrsReview: fsrsReview,
     gradeCardFSRS6: gradeCardFSRS6,
     previewIntervals: previewIntervals,
@@ -425,6 +488,10 @@
     resetProgress: resetProgress,
     recordReviewEvent: recordReviewEvent,
     computeStats: computeStats,
+    getStageCheckpoint: getStageCheckpoint,
+    setStageCheckpoint: setStageCheckpoint,
+    advanceCheckpointProgress: advanceCheckpointProgress,
+    maskRomanization: maskRomanization,
     speakKo: speakKo,
     playChime: playChime
   };

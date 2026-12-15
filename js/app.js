@@ -37,6 +37,7 @@
   let ankiIdx = 0;
   let ankiRevealed = false;
   let drillSoonMode = false;
+  let consecutiveMisses = 0;
   let lastTapTime = 0;
   let singleTapTimer = null;
 
@@ -180,6 +181,26 @@
       F.playChime('streak', state.muted);
       showToast(state.streak + ' streak');
     }
+
+    const targetStage = (card && card.stage) || state.stageId;
+    if (rating === 'again') {
+      consecutiveMisses += 1;
+      const cp = F.getStageCheckpoint(state, targetStage);
+      if (consecutiveMisses >= 2 && cp.level > 1) {
+        showToast('Tough streak? Tap CP to step back');
+      }
+    } else if (rating === 'good' || rating === 'easy') {
+      consecutiveMisses = 0;
+      if (card) {
+        const res = F.advanceCheckpointProgress(state, targetStage);
+        if (res.advanced) {
+          const cpInfo = F.CHECKPOINTS[res.level - 1];
+          F.playChime('streak', state.muted);
+          showToast('Checkpoint ' + res.level + ' · ' + cpInfo.name);
+        }
+      }
+    }
+
     F.saveState(state);
   }
 
@@ -232,6 +253,97 @@
     updateChrome();
   }
 
+  function renderEyebrowHtml(stageTitle, stageId) {
+    const cp = F.getStageCheckpoint(state, stageId);
+    let pips = '';
+    for (let i = 1; i <= 4; i++) {
+      pips += '<i class="cp-pip ' + (i <= cp.level ? 'filled' : '') + '"></i>';
+    }
+    const label = drillSoonMode ? 'Review Soon' : (stageTitle + ' · CP ' + cp.level + '/4');
+    return (
+      '<button type="button" class="stage-eyebrow cp-trigger" data-cp-stage="' + stageId + '" aria-label="Change scaffolding checkpoint">' +
+        '<span>' + label + '</span>' +
+        '<span class="cp-pips" aria-hidden="true">' + pips + '</span>' +
+      '</button>'
+    );
+  }
+
+  function buildFrontHint(card, cpLevel, isAnki) {
+    if (cpLevel === 1) return { rom: card.rom, prompt: isAnki ? 'Tap card or Show Answer' : 'Tap to reveal' };
+    if (cpLevel === 2) return { rom: F.maskRomanization(card.rom), prompt: isAnki ? 'Tap card or Show Answer' : 'Tap to reveal' };
+    if (cpLevel === 3) return { rom: '', prompt: isAnki ? 'Read aloud, then Show Answer' : 'Read aloud, then tap' };
+    return { rom: '', prompt: isAnki ? 'Solo reading · Show Answer' : 'Tap to check' };
+  }
+
+  function buildRevealHtml(card, cpLevel, stageId) {
+    const stepBackBtn = cpLevel > 1
+      ? '<button type="button" class="cp-stepback-btn" data-stepback-stage="' + stageId + '" data-stepback-to="' + (cpLevel - 1) + '">Back to CP ' + (cpLevel - 1) + '</button>'
+      : '';
+
+    if (cpLevel === 1) {
+      return (
+        '<div class="en-gloss">' + card.en + '</div>' +
+        (card.ex ? '<div class="ex-ko">' + card.ex + '</div>' : '') +
+        (card.exEn ? '<div class="ex-en">' + card.exEn + '</div>' : '') +
+        (card.tip ? '<div class="tip-line">' + card.tip + '</div>' : '')
+      );
+    }
+    if (cpLevel === 2) {
+      return (
+        '<div class="en-gloss">' + card.en + '</div>' +
+        '<div class="ex-en">' + card.rom + '</div>' +
+        (card.ex ? '<div class="ex-ko">' + card.ex + '</div>' : '') +
+        (card.exEn ? '<div class="ex-en">' + card.exEn + '</div>' : '') +
+        stepBackBtn
+      );
+    }
+    if (cpLevel === 3) {
+      return (
+        '<div class="en-gloss">' + card.en + '</div>' +
+        '<div class="ex-en">' + card.rom + '</div>' +
+        (card.ex ? '<div class="ex-ko">' + card.ex + '</div>' : '') +
+        (card.exEn ? '<button type="button" class="cp-peek-btn" data-peek-en="' + card.exEn.replace(/"/g, '&quot;') + '">Show translation</button>' : '') +
+        stepBackBtn
+      );
+    }
+    // CP 4: Solo Reading — concise meaning + Korean-only example
+    return (
+      '<div class="en-gloss">' + card.en + '</div>' +
+      (card.ex ? '<div class="ex-ko">' + card.ex + '</div>' : '') +
+      stepBackBtn
+    );
+  }
+
+  function wireScaffoldButtons(rootEl) {
+    rootEl.querySelectorAll('.cp-trigger').forEach(function (btn) {
+      btn.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        openCheckpointSheet(btn.getAttribute('data-cp-stage'));
+      });
+    });
+    rootEl.querySelectorAll('.cp-stepback-btn').forEach(function (btn) {
+      btn.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        const sid = btn.getAttribute('data-stepback-stage');
+        const toLvl = Number(btn.getAttribute('data-stepback-to'));
+        F.setStageCheckpoint(state, sid, toLvl);
+        F.saveState(state);
+        showToast('Stepped back to CP ' + toLvl);
+        refreshCurrentMode();
+      });
+    });
+    rootEl.querySelectorAll('.cp-peek-btn').forEach(function (btn) {
+      btn.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        const text = btn.getAttribute('data-peek-en');
+        const div = document.createElement('div');
+        div.className = 'ex-en';
+        div.textContent = text;
+        btn.replaceWith(div);
+      });
+    });
+  }
+
   function renderScrollFeed() {
     els.feed.innerHTML = '';
     const stage = C.getStage(state.stageId);
@@ -275,20 +387,23 @@
         });
       } else {
         const card = item.card;
+        const cardStageId = card.stage || state.stageId;
+        const cp = F.getStageCheckpoint(state, cardStageId);
+        const front = buildFrontHint(card, cp.level, false);
         const isLong = card.ko.length >= 6;
+
         slide.innerHTML =
           '<div class="card-stage" data-card-id="' + card.id + '">' +
-            '<span class="stage-eyebrow">' + (drillSoonMode ? 'Review Soon' : stage.title) + '</span>' +
+            renderEyebrowHtml(stage.title, cardStageId) +
             '<div class="ko-hero ' + (isLong ? 'long-phrase' : '') + '">' + card.ko + '</div>' +
-            '<div class="rom-hint">' + card.rom + '</div>' +
-            '<div class="tap-prompt ' + (item.revealed ? 'hidden' : '') + '">Tap to reveal</div>' +
+            (front.rom ? '<div class="rom-hint">' + front.rom + '</div>' : '') +
+            '<div class="tap-prompt ' + (item.revealed ? 'hidden' : '') + '">' + front.prompt + '</div>' +
             '<div class="reveal-box ' + (item.revealed ? '' : 'hidden') + '">' +
-              '<div class="en-gloss">' + card.en + '</div>' +
-              (card.ex ? '<div class="ex-ko">' + card.ex + '</div>' : '') +
-              (card.exEn ? '<div class="ex-en">' + card.exEn + '</div>' : '') +
-              (card.tip ? '<div class="tip-line">' + card.tip + '</div>' : '') +
+              buildRevealHtml(card, cp.level, cardStageId) +
             '</div>' +
           '</div>';
+
+        wireScaffoldButtons(slide);
 
         const cardEl = slide.querySelector('.card-stage');
         cardEl.addEventListener('click', function (ev) {
@@ -322,21 +437,22 @@
     const card = cards[ankiIdx % cards.length];
     const rec = state.cards[card.id] || {};
     const ivls = F.previewIntervals(rec, Date.now());
-    const stage = C.getStage(card.stage || state.stageId);
+    const cardStageId = card.stage || state.stageId;
+    const stage = C.getStage(cardStageId);
+    const cp = F.getStageCheckpoint(state, cardStageId);
+    const front = buildFrontHint(card, cp.level, true);
     const isLong = card.ko.length >= 6;
 
     els.ankiWrap.innerHTML =
       '<div class="card-stage" id="anki-card-tap">' +
-        '<span class="stage-eyebrow">' + (drillSoonMode ? 'Review Soon' : stage.title) + '</span>' +
+        renderEyebrowHtml(stage.title, cardStageId) +
         '<div class="ko-hero ' + (isLong ? 'long-phrase' : '') + '">' + card.ko + '</div>' +
-        '<div class="rom-hint">' + (ankiRevealed ? card.rom : 'Tap card or Show Answer') + '</div>' +
+        ((ankiRevealed || front.rom)
+          ? '<div class="rom-hint">' + (ankiRevealed ? (cp.level >= 3 ? '' : '') : front.rom) + '</div>'
+          : '') +
+        (!ankiRevealed ? '<div class="tap-prompt">' + front.prompt + '</div>' : '') +
         (ankiRevealed
-          ? '<div class="reveal-box">' +
-              '<div class="en-gloss">' + card.en + '</div>' +
-              (card.ex ? '<div class="ex-ko">' + card.ex + '</div>' : '') +
-              (card.exEn ? '<div class="ex-en">' + card.exEn + '</div>' : '') +
-              (card.tip ? '<div class="tip-line">' + card.tip + '</div>' : '') +
-            '</div>'
+          ? '<div class="reveal-box">' + buildRevealHtml(card, cp.level, cardStageId) + '</div>'
           : '') +
       '</div>' +
       '<div class="anki-dock">' +
@@ -349,6 +465,8 @@
               '<button type="button" class="anki-btn" data-rating="easy"><strong>Easy</strong><span>' + ivls.easy + '</span></button>' +
             '</div>') +
       '</div>';
+
+    wireScaffoldButtons(els.ankiWrap);
 
     const revealFn = function () {
       if (ankiRevealed) return;
@@ -485,13 +603,58 @@
     });
   }
 
+  function openCheckpointSheet(stageId) {
+    const sid = stageId || state.stageId;
+    const stage = C.getStage(sid);
+    const cp = F.getStageCheckpoint(state, sid);
+    const curInfo = F.CHECKPOINTS[cp.level - 1];
+    const progressText = cp.level < 4
+      ? (cp.stepCount + '/' + curInfo.cardsToAdvance + ' toward CP ' + (cp.level + 1) + ' · Step back anytime')
+      : 'Solo reading active · Step back anytime';
+
+    const rowsHtml = F.CHECKPOINTS.map(function (item) {
+      const isCur = item.level === cp.level;
+      return (
+        '<button type="button" class="cp-row ' + (isCur ? 'active' : '') + '" data-pick-cp="' + item.level + '">' +
+          '<div class="cp-row-head">' +
+            '<span>CP ' + item.level + ' · ' + item.name + '</span>' +
+            (isCur ? '<span class="cp-row-badge">Current</span>' : '') +
+          '</div>' +
+          '<div class="cp-row-desc">' + item.desc + '</div>' +
+        '</button>'
+      );
+    }).join('');
+
+    openSheet(
+      '<div class="modal-head">' +
+        '<h3 class="modal-title">' + stage.title + ' · Checkpoints</h3>' +
+        '<button type="button" class="btn-secondary" style="padding:5px 11px;font-size:12px" id="sheet-close">Done</button>' +
+      '</div>' +
+      '<p class="modal-sub">' + progressText + '</p>' +
+      '<div class="cp-rows">' + rowsHtml + '</div>'
+    );
+
+    els.sheetRoot.querySelector('#sheet-close').addEventListener('click', closeSheet);
+    els.sheetRoot.querySelectorAll('[data-pick-cp]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        const lvl = Number(btn.getAttribute('data-pick-cp'));
+        F.setStageCheckpoint(state, sid, lvl);
+        F.saveState(state);
+        closeSheet();
+        showToast('Checkpoint ' + lvl + ' · ' + F.CHECKPOINTS[lvl - 1].name);
+        refreshCurrentMode();
+      });
+    });
+  }
+
   function openStageSheet() {
     const items = C.STAGES.map(function (s) {
       const tier = C.getTier(s.tier);
       const count = C.getCardsForStage(s.id).length;
+      const cp = F.getStageCheckpoint(state, s.id);
       return (
         '<button type="button" class="stage-item ' + (!drillSoonMode && s.id === state.stageId ? 'active' : '') + '" data-pick-stage="' + s.id + '">' +
-          '<span class="tier-badge">' + tier.badge + ' · ' + count + ' cards</span>' +
+          '<span class="tier-badge">' + tier.badge + ' · ' + count + ' cards · CP ' + cp.level + '/4</span>' +
           '<strong>' + s.title + '</strong>' +
           '<span>' + s.handle + '</span>' +
         '</button>'
@@ -562,9 +725,10 @@
       : '<p class="modal-sub">No cards flagged yet. Tap Soon or double-tap ♥ on tricky words.</p>';
 
     const stageRowsHtml = st.stageProgress.slice(0, 6).map(function (sp) {
+      const cp = F.getStageCheckpoint(state, sp.id);
       return (
         '<div class="stage-prog-row">' +
-          '<span>' + sp.title + '</span>' +
+          '<span>' + sp.title + ' · CP ' + cp.level + '/4</span>' +
           '<span style="color:var(--muted)">' + sp.seen + '/' + sp.total + '</span>' +
           '<div class="stage-prog-track"><div class="stage-prog-fill" style="width:' + sp.pct + '%"></div></div>' +
         '</div>'
