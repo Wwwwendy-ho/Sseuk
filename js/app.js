@@ -422,16 +422,11 @@
   }
 
   function buildRevealHtml(card, cpLevel, stageId) {
-    const stepBackBtn = cpLevel > 1
-      ? '<button type="button" class="cp-stepback-btn" data-stepback-stage="' + stageId + '" data-stepback-to="' + (cpLevel - 1) + '">Back to Checkpoint ' + (cpLevel - 1) + '</button>'
-      : '';
-
     // Hangul letters & syllable bits only need sound & assembly — no translation or description clutter
     if (card.stage === 'cb-vowels' || card.stage === 'cb-consonants' || card.stage === 'cb-syllables') {
       return (
         '<div class="en-gloss">' + card.en + '</div>' +
-        (card.ex ? '<div class="ex-ko">' + card.ex + '</div>' : '') +
-        stepBackBtn
+        (card.ex ? '<div class="ex-ko">' + card.ex + '</div>' : '')
       );
     }
 
@@ -451,8 +446,7 @@
         '<div class="en-gloss">' + card.en + '</div>' +
         '<div class="ex-en">' + (soundBracket ? soundBracket + ' · ' : '') + card.rom + '</div>' +
         (card.ex ? '<div class="ex-ko">' + card.ex + '</div>' : '') +
-        (card.exEn ? '<div class="ex-en">' + card.exEn + '</div>' : '') +
-        stepBackBtn
+        (card.exEn ? '<div class="ex-en">' + card.exEn + '</div>' : '')
       );
     }
     if (cpLevel === 3) {
@@ -460,14 +454,12 @@
         '<div class="en-gloss">' + card.en + '</div>' +
         '<div class="ex-en">' + (soundBracket || card.rom) + '</div>' +
         (card.ex ? '<div class="ex-ko">' + card.ex + '</div>' : '') +
-        (card.exEn ? '<button type="button" class="cp-peek-btn" data-peek-en="' + card.exEn.replace(/"/g, '&quot;') + '">Show translation</button>' : '') +
-        stepBackBtn
+        (card.exEn ? '<button type="button" class="cp-peek-btn" data-peek-en="' + card.exEn.replace(/"/g, '&quot;') + '">Show translation</button>' : '')
       );
     }
     return (
       '<div class="en-gloss">' + card.en + '</div>' +
-      (card.ex ? '<div class="ex-ko">' + card.ex + '</div>' : '') +
-      stepBackBtn
+      (card.ex ? '<div class="ex-ko">' + card.ex + '</div>' : '')
     );
   }
 
@@ -476,17 +468,6 @@
       btn.addEventListener('click', function (ev) {
         ev.stopPropagation();
         openCheckpointSheet(btn.getAttribute('data-cp-stage'));
-      });
-    });
-    rootEl.querySelectorAll('.cp-stepback-btn').forEach(function (btn) {
-      btn.addEventListener('click', function (ev) {
-        ev.stopPropagation();
-        const sid = btn.getAttribute('data-stepback-stage');
-        const toLvl = Number(btn.getAttribute('data-stepback-to'));
-        F.setStageCheckpoint(state, sid, toLvl);
-        F.saveState(state);
-        showToast('Stepped back to Checkpoint ' + toLvl);
-        refreshCurrentMode();
       });
     });
     rootEl.querySelectorAll('.cp-peek-btn').forEach(function (btn) {
@@ -850,11 +831,15 @@
   function openBreakdownSheet() {
     const card = currentCard();
     if (!card) return;
-    const comments = C.explainCard(card);
+    const parts = C.decomposeHangul(card.ko);
+    const hasBlocks = parts.some(function (p) { return p.isBlock; });
+    const pronSub = card.pron ? '[' + card.pron + ']' : (card.rom || '');
+    const subLine = [card.en, pronSub].filter(Boolean).join(' · ');
 
-    const commentsHtml = comments.map(function (cm) {
-      const jamoHtml = cm.parts && cm.parts.length
-        ? '<div class="jamo-list">' + cm.parts.map(function (p) {
+    const lettersHtml = hasBlocks
+      ? '<div class="notes-section">' +
+          '<div class="notes-label">Letters</div>' +
+          '<div class="jamo-list">' + parts.map(function (p) {
             const desc = p.isBlock ? (p.L + ' + ' + p.V + (p.T ? ' + ' + p.T : '')) : 'Letter';
             return (
               '<div class="jamo-chip">' +
@@ -863,48 +848,52 @@
                 (p.rom ? '<span style="font-size:10.5px;color:var(--muted)">' + p.rom + '</span>' : '') +
               '</div>'
             );
-          }).join('') + '</div>'
-        : '';
-
-      const speakHtml = cm.speakText
-        ? '<button type="button" class="comment-speak-btn" data-speak-ko="' + cm.speakText + '" data-speak-id="' + (cm.cardId || card.id) + '">' +
-            '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>' +
-            '<span>Listen</span>' +
-          '</button>'
-        : '';
-
-      return (
-        '<div class="comment-item">' +
-          '<div class="comment-head">' +
-            '<span class="comment-title-wrap"><span class="comment-stamp">' + cm.stamp + '</span><span class="comment-handle">' + cm.title + '</span></span>' +
-            '<span class="comment-tag">' + cm.tag + '</span>' +
-          '</div>' +
-          '<div class="comment-body">' + cm.body + '</div>' +
-          speakHtml +
-          jamoHtml +
+          }).join('') + '</div>' +
         '</div>'
-      );
-    }).join('');
+      : '';
+
+    const isMinimalHangul = card.stage === 'cb-vowels' || card.stage === 'cb-consonants' || card.stage === 'cb-syllables';
+    const exampleHtml = (card.ex && !isMinimalHangul)
+      ? '<div class="notes-section">' +
+          '<div class="notes-label">Example</div>' +
+          '<div class="ex-ko">' + card.ex + '</div>' +
+          (card.exEn ? '<div class="ex-en">' + card.exEn + '</div>' : '') +
+        '</div>'
+      : '';
+
+    let tipText = card.tip || '';
+    if (!tipText && !isMinimalHangul) {
+      const comments = C.explainCard(card);
+      const pronItem = comments.find(function (cm) { return cm.title === 'Pronunciation'; });
+      if (pronItem && pronItem.body) {
+        const cleaned = pronItem.body.replace(/^Spoken naturally as \[[^\]]+\]\.\s*/, '');
+        tipText = cleaned.split('. ')[0] + (cleaned.includes('.') ? '.' : '');
+      }
+    }
+    const tipHtml = tipText
+      ? '<div class="notes-section"><div class="notes-label">Tip</div><div class="comment-body">' + tipText + '</div></div>'
+      : '';
 
     openSheet(
       '<div class="modal-head">' +
-        '<h3 class="modal-title">' + card.ko + ' · Notes</h3>' +
+        '<h3 class="modal-title">Notes</h3>' +
         '<button type="button" class="btn-secondary" style="padding:5px 11px;font-size:12px" id="sheet-close">Done</button>' +
       '</div>' +
-      '<div class="comment-list">' + commentsHtml + '</div>'
+      '<div class="notes-hero">' +
+        '<div>' +
+          '<div class="notes-ko">' + card.ko + '</div>' +
+          '<div class="notes-sub">' + subLine + '</div>' +
+        '</div>' +
+        '<button type="button" class="notes-play-btn" data-speak-ko="' + C.getSpeakText(card) + '" data-speak-id="' + card.id + '" aria-label="Listen">' +
+          '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>' +
+        '</button>' +
+      '</div>' +
+      lettersHtml +
+      exampleHtml +
+      tipHtml
     );
 
     els.sheetRoot.querySelector('#sheet-close').addEventListener('click', closeSheet);
-
-    els.sheetRoot.querySelectorAll('[data-pick-cp]').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        const lvl = Number(btn.getAttribute('data-pick-cp'));
-        F.setStageCheckpoint(state, state.stageId, lvl);
-        F.saveState(state);
-        refreshCurrentMode();
-        openStatsSheet();
-      });
-    });
     els.sheetRoot.querySelectorAll('[data-speak-ko]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         F.speakKo(btn.getAttribute('data-speak-ko'), 0.96, btn.getAttribute('data-speak-id'));
@@ -914,7 +903,7 @@
 
   function openThemeSheet(activeCat) {
     const curObj = THEMES.find(function (t) { return t.id === state.theme; }) || THEMES[0];
-    const cat = activeCat || curObj.cat || 'scenes';
+    const cat = (typeof activeCat === 'string' && activeCat) ? activeCat : (curObj.cat || 'scenes');
     const cats = [
       { id: 'scenes', label: 'Scenes (18)' },
       { id: 'craft', label: 'Craft (10)' },
@@ -946,15 +935,6 @@
 
     els.sheetRoot.querySelector('#sheet-close').addEventListener('click', closeSheet);
 
-    els.sheetRoot.querySelectorAll('[data-pick-cp]').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        const lvl = Number(btn.getAttribute('data-pick-cp'));
-        F.setStageCheckpoint(state, state.stageId, lvl);
-        F.saveState(state);
-        refreshCurrentMode();
-        openStatsSheet();
-      });
-    });
     els.sheetRoot.querySelectorAll('[data-theme-cat]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         openThemeSheet(btn.getAttribute('data-theme-cat'));
@@ -1022,16 +1002,33 @@
     });
   }
 
-  function openStageSheet() {
-    const items = C.STAGES.map(function (s) {
-      const tier = C.getTier(s.tier);
+  function openStageSheet(activeTierId) {
+    const curStageObj = C.getStage(state.stageId);
+    const tierId = (typeof activeTierId === 'string' && activeTierId)
+      ? activeTierId
+      : ((curStageObj && curStageObj.tier) || 'complete_beginner');
+    const tierTabs = [
+      { id: 'complete_beginner', label: 'Hangul' },
+      { id: 'beginner', label: 'Basics' },
+      { id: 'medium', label: 'Medium' },
+      { id: 'advanced', label: 'Advanced' }
+    ];
+
+    const tabsHtml = tierTabs.map(function (t) {
+      return '<button type="button" class="theme-tab ' + (tierId === t.id ? 'active' : '') + '" data-stage-tier="' + t.id + '">' + t.label + '</button>';
+    }).join('');
+
+    const rowsHtml = C.STAGES.filter(function (s) { return s.tier === tierId; }).map(function (s) {
       const count = C.getCardsForStage(s.id).length;
       const cp = F.getStageCheckpoint(state, s.id);
+      const isCur = !drillSoonMode && s.id === state.stageId;
       return (
-        '<button type="button" class="stage-item ' + (!drillSoonMode && s.id === state.stageId ? 'active' : '') + '" data-pick-stage="' + s.id + '">' +
-          '<span class="tier-badge">' + tier.badge + ' · ' + count + ' cards · Checkpoint ' + cp.level + '/4</span>' +
-          '<strong>' + s.title + '</strong>' +
-          '<span>' + s.handle + '</span>' +
+        '<button type="button" class="stage-row ' + (isCur ? 'active' : '') + '" data-pick-stage="' + s.id + '">' +
+          '<div class="stage-row-main">' +
+            '<strong>' + s.title + '</strong>' +
+            '<span>' + count + ' cards · Checkpoint ' + cp.level + '/4</span>' +
+          '</div>' +
+          '<span class="stage-row-check">' + (isCur ? '✓' : '') + '</span>' +
         '</button>'
       );
     }).join('');
@@ -1041,19 +1038,15 @@
         '<h3 class="modal-title">Stages</h3>' +
         '<button type="button" class="btn-secondary" style="padding:5px 11px;font-size:12px" id="sheet-close">Done</button>' +
       '</div>' +
-      '<div class="stage-grid">' + items + '</div>' +
-      '<button type="button" class="btn-secondary" id="retake-quiz-btn">Retake level / placement quiz</button>'
+      '<div class="theme-tabs">' + tabsHtml + '</div>' +
+      '<div class="stage-list">' + rowsHtml + '</div>' +
+      '<button type="button" class="btn-secondary" id="retake-quiz-btn">Find my level</button>'
     );
 
     els.sheetRoot.querySelector('#sheet-close').addEventListener('click', closeSheet);
-
-    els.sheetRoot.querySelectorAll('[data-pick-cp]').forEach(function (btn) {
+    els.sheetRoot.querySelectorAll('[data-stage-tier]').forEach(function (btn) {
       btn.addEventListener('click', function () {
-        const lvl = Number(btn.getAttribute('data-pick-cp'));
-        F.setStageCheckpoint(state, state.stageId, lvl);
-        F.saveState(state);
-        refreshCurrentMode();
-        openStatsSheet();
+        openStageSheet(btn.getAttribute('data-stage-tier'));
       });
     });
     els.sheetRoot.querySelector('#retake-quiz-btn').addEventListener('click', function () {
@@ -1076,7 +1069,8 @@
     });
   }
 
-  function openStatsSheet() {
+  function openStatsSheet(activeTab) {
+    const tab = activeTab === 'details' ? 'details' : 'overview';
     const st = F.computeStats(state, C.CARDS, C.STAGES);
     const maxDay = Math.max(5, Math.max.apply(null, st.last7Days.map(function (d) { return d.count; })));
 
@@ -1098,37 +1092,6 @@
     const lPct = Math.round((st.mastery.learning / totalM) * 100);
     const sPct = Math.round((st.mastery.reviewSoonCount / totalM) * 100);
 
-    const attentionHtml = st.needsAttention.length > 0
-      ? '<div class="attention-chips">' +
-          st.needsAttention.map(function (a) {
-            return '<span class="attention-chip">' + a.ko + ' · ' + a.reason + '</span>';
-          }).join('') +
-        '</div>' +
-        (st.mastery.reviewSoonCount > 0
-          ? '<button type="button" class="btn-primary" style="padding:8px 12px;font-size:12px" id="drill-soon-btn">Drill Review Soon (' + st.mastery.reviewSoonCount + ')</button>'
-          : '')
-      : '<p class="modal-sub">No cards flagged yet. Tap Soon or double-tap ♥ on tricky words.</p>';
-
-    const stageRowsHtml = st.stageProgress.slice(0, 6).map(function (sp) {
-      const cp = F.getStageCheckpoint(state, sp.id);
-      return (
-        '<div class="stage-prog-row">' +
-          '<span>' + sp.title + ' · Checkpoint ' + cp.level + '/4</span>' +
-          '<span style="color:var(--muted)">' + sp.seen + '/' + sp.total + '</span>' +
-          '<div class="stage-prog-track"><div class="stage-prog-fill" style="width:' + sp.pct + '%"></div></div>' +
-        '</div>'
-      );
-    }).join('');
-
-    const recentHtml = (state.recentLog || []).slice(0, 4).map(function (item) {
-      return (
-        '<div class="recent-row">' +
-          '<span><strong>' + item.ko + '</strong> · ' + item.en + '</span>' +
-          '<span style="color:var(--muted);font-weight:700;text-transform:uppercase;font-size:10.5px">' + item.rating + '</span>' +
-        '</div>'
-      );
-    }).join('');
-
     const curStage = C.getStage(state.stageId);
     const curCp = F.getStageCheckpoint(state, state.stageId);
     const curCpInfo = F.CHECKPOINTS[curCp.level - 1];
@@ -1145,16 +1108,17 @@
       );
     }).join('');
 
-    openSheet(
-      '<div class="modal-head">' +
-        '<h3 class="modal-title">Progress</h3>' +
-        '<button type="button" class="btn-secondary" style="padding:5px 11px;font-size:12px" id="sheet-close">Done</button>' +
-      '</div>' +
-      '<div class="insight-banner">' + st.insight + '</div>' +
+    const statsTabsHtml =
+      '<div class="theme-tabs">' +
+        '<button type="button" class="theme-tab ' + (tab === 'overview' ? 'active' : '') + '" data-stats-tab="overview">Overview</button>' +
+        '<button type="button" class="theme-tab ' + (tab === 'details' ? 'active' : '') + '" data-stats-tab="details">Activity &amp; Backup</button>' +
+      '</div>';
+
+    const overviewHtml =
       '<div class="stats-grid">' +
         '<div class="stat-box"><strong>' + st.todayCount + '/' + st.dailyGoal + '</strong><span>Today</span><div class="goal-track"><div class="goal-fill" style="width:' + st.goalPct + '%"></div></div></div>' +
-        '<div class="stat-box"><strong>' + st.dayStreak + 'd</strong><span>Day Streak (Best ' + st.bestDayStreak + 'd)</span></div>' +
-        '<div class="stat-box"><strong>' + (st.retentionPct !== null ? st.retentionPct + '%' : st.totalReviewed) + '</strong><span>' + (st.retentionPct !== null ? 'Recall Rate' : 'Total Seen') + '</span></div>' +
+        '<div class="stat-box"><strong>' + st.dayStreak + 'd</strong><span>Streak</span></div>' +
+        '<div class="stat-box"><strong>' + (st.retentionPct !== null ? st.retentionPct + '%' : st.totalReviewed) + '</strong><span>' + (st.retentionPct !== null ? 'Recall' : 'Seen') + '</span></div>' +
       '</div>' +
       '<div class="stats-section">' +
         '<div class="stats-card-title"><span>' + curStage.title + ' · Checkpoint ' + curCp.level + '/4</span><span>' + curCpInfo.name + '</span></div>' +
@@ -1162,11 +1126,7 @@
           '<div class="cp-bar-track"><div class="cp-bar-fill" style="width:' + cpPct + '%"></div></div>' +
           '<div class="cp-dots">' + cpDotsHtml + '</div>' +
         '</div>' +
-        '<p class="modal-sub">' + curCpInfo.desc + ' · Tap any dot to switch</p>' +
-      '</div>' +
-      '<div class="stats-section">' +
-        '<div class="stats-card-title"><span>Last 7 Days</span><span>' + st.totalReviewed + ' total</span></div>' +
-        '<div class="week-chart">' + weekBarsHtml + '</div>' +
+        '<p class="modal-sub">Tap any dot to adjust</p>' +
       '</div>' +
       '<div class="stats-section">' +
         '<div class="stats-card-title"><span>Memory</span><span>' + st.mastery.totalCards + ' cards</span></div>' +
@@ -1182,31 +1142,66 @@
           '<span class="legend-item"><i class="legend-dot learning"></i>Learning: ' + st.mastery.learning + '</span>' +
           '<span class="legend-item"><i class="legend-dot soon"></i>Soon: ' + st.mastery.reviewSoonCount + '</span>' +
         '</div>' +
+        (st.mastery.reviewSoonCount > 0
+          ? '<button type="button" class="btn-primary" style="padding:8px 12px;font-size:12px" id="drill-soon-btn">Practice Review Soon (' + st.mastery.reviewSoonCount + ')</button>'
+          : '') +
+      '</div>';
+
+    const attentionChips = st.needsAttention.length > 0
+      ? '<div class="stats-section">' +
+          '<div class="stats-card-title"><span>Flagged</span></div>' +
+          '<div class="attention-chips">' +
+            st.needsAttention.slice(0, 6).map(function (a) {
+              return '<span class="attention-chip">' + a.ko + ' · ' + a.reason + '</span>';
+            }).join('') +
+          '</div>' +
+        '</div>'
+      : '';
+
+    const recentHtml = (state.recentLog || []).slice(0, 3).map(function (item) {
+      return (
+        '<div class="recent-row">' +
+          '<span><strong>' + item.ko + '</strong> · ' + item.en + '</span>' +
+          '<span style="color:var(--muted);font-weight:700;text-transform:uppercase;font-size:10.5px">' + item.rating + '</span>' +
+        '</div>'
+      );
+    }).join('');
+
+    const detailsHtml =
+      '<div class="stats-section" style="border-top:0;padding-top:2px">' +
+        '<div class="stats-card-title"><span>Last 7 Days</span><span>' + st.totalReviewed + ' total</span></div>' +
+        '<div class="week-chart">' + weekBarsHtml + '</div>' +
       '</div>' +
-      '<div class="stats-section">' +
-        '<div class="stats-card-title"><span>Review Soon &amp; Tricky</span></div>' +
-        attentionHtml +
-      '</div>' +
-      '<div class="stats-section">' +
-        '<div class="stats-card-title"><span>Stages</span></div>' +
-        '<div class="stage-prog-list">' + stageRowsHtml + '</div>' +
-      '</div>' +
+      attentionChips +
       (recentHtml ? '<div class="stats-section"><div class="stats-card-title"><span>Recent</span></div><div class="recent-log">' + recentHtml + '</div></div>' : '') +
       '<div class="stats-section backup-box">' +
         '<div class="stats-card-title"><span>Backup</span></div>' +
         '<div class="cta-row">' +
-          '<button type="button" class="btn-secondary" id="export-backup-btn">Copy backup code</button>' +
-          '<button type="button" class="btn-secondary" id="import-backup-btn">Restore backup</button>' +
+          '<button type="button" class="btn-secondary" id="export-backup-btn">Copy code</button>' +
+          '<button type="button" class="btn-secondary" id="import-backup-btn">Restore</button>' +
         '</div>' +
         '<div id="backup-restore-wrap" class="hidden" style="display:flex;gap:6px">' +
           '<input type="text" id="backup-code-input" class="backup-input" placeholder="Paste SSEUK1:... code" />' +
           '<button type="button" class="btn-primary" style="padding:8px 12px;font-size:12px;white-space:nowrap" id="apply-backup-btn">Apply</button>' +
         '</div>' +
       '</div>' +
-      '<button type="button" class="btn-secondary" id="reset-stats-btn">Reset Progress</button>'
+      '<button type="button" class="btn-secondary" id="reset-stats-btn">Reset Progress</button>';
+
+    openSheet(
+      '<div class="modal-head">' +
+        '<h3 class="modal-title">Progress</h3>' +
+        '<button type="button" class="btn-secondary" style="padding:5px 11px;font-size:12px" id="sheet-close">Done</button>' +
+      '</div>' +
+      statsTabsHtml +
+      (tab === 'overview' ? overviewHtml : detailsHtml)
     );
 
     els.sheetRoot.querySelector('#sheet-close').addEventListener('click', closeSheet);
+    els.sheetRoot.querySelectorAll('[data-stats-tab]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        openStatsSheet(btn.getAttribute('data-stats-tab'));
+      });
+    });
 
     els.sheetRoot.querySelectorAll('[data-pick-cp]').forEach(function (btn) {
       btn.addEventListener('click', function () {
@@ -1214,7 +1209,7 @@
         F.setStageCheckpoint(state, state.stageId, lvl);
         F.saveState(state);
         refreshCurrentMode();
-        openStatsSheet();
+        openStatsSheet('overview');
       });
     });
 
@@ -1229,49 +1224,60 @@
       });
     }
 
-    els.sheetRoot.querySelector('#export-backup-btn').addEventListener('click', function () {
-      const code = F.exportBackup(state);
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(code).catch(function () {});
-      }
-      const wrap = els.sheetRoot.querySelector('#backup-restore-wrap');
-      const input = els.sheetRoot.querySelector('#backup-code-input');
-      wrap.classList.remove('hidden');
-      input.value = code;
-      showToast('Backup code ready');
-    });
+    const exportBtn = els.sheetRoot.querySelector('#export-backup-btn');
+    if (exportBtn) {
+      exportBtn.addEventListener('click', function () {
+        const code = F.exportBackup(state);
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(code).catch(function () {});
+        }
+        const wrap = els.sheetRoot.querySelector('#backup-restore-wrap');
+        const input = els.sheetRoot.querySelector('#backup-code-input');
+        wrap.classList.remove('hidden');
+        input.value = code;
+        showToast('Backup code ready');
+      });
+    }
 
-    els.sheetRoot.querySelector('#import-backup-btn').addEventListener('click', function () {
-      els.sheetRoot.querySelector('#backup-restore-wrap').classList.remove('hidden');
-      els.sheetRoot.querySelector('#backup-code-input').focus();
-    });
+    const importBtn = els.sheetRoot.querySelector('#import-backup-btn');
+    if (importBtn) {
+      importBtn.addEventListener('click', function () {
+        els.sheetRoot.querySelector('#backup-restore-wrap').classList.remove('hidden');
+        els.sheetRoot.querySelector('#backup-code-input').focus();
+      });
+    }
 
-    els.sheetRoot.querySelector('#apply-backup-btn').addEventListener('click', function () {
-      try {
-        const code = els.sheetRoot.querySelector('#backup-code-input').value;
-        state = F.importBackup(code);
-        applyTheme(state.theme);
-        closeSheet();
-        refreshCurrentMode();
-        showToast('Backup restored');
-      } catch (_) {
-        showToast('Invalid backup code');
-      }
-    });
+    const applyBtn = els.sheetRoot.querySelector('#apply-backup-btn');
+    if (applyBtn) {
+      applyBtn.addEventListener('click', function () {
+        try {
+          const code = els.sheetRoot.querySelector('#backup-code-input').value;
+          state = F.importBackup(code);
+          applyTheme(state.theme);
+          closeSheet();
+          refreshCurrentMode();
+          showToast('Backup restored');
+        } catch (_) {
+          showToast('Invalid backup code');
+        }
+      });
+    }
 
     let confirmReset = false;
     const resetBtn = els.sheetRoot.querySelector('#reset-stats-btn');
-    resetBtn.addEventListener('click', function () {
-      if (!confirmReset) {
-        confirmReset = true;
-        resetBtn.textContent = 'Tap again to confirm Reset';
-        return;
-      }
-      drillSoonMode = false;
-      state = F.resetProgress();
-      closeSheet();
-      launchOnboarding();
-    });
+    if (resetBtn) {
+      resetBtn.addEventListener('click', function () {
+        if (!confirmReset) {
+          confirmReset = true;
+          resetBtn.textContent = 'Tap again to confirm Reset';
+          return;
+        }
+        drillSoonMode = false;
+        state = F.resetProgress();
+        closeSheet();
+        launchOnboarding();
+      });
+    }
   }
 
   function refreshCurrentMode() {

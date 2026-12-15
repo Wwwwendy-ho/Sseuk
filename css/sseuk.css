@@ -1449,8 +1449,7 @@ button {
 
 /* Theme Swatch Grid & Category Tabs */
 .theme-tabs {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  display: flex;
   gap: 6px;
   padding: 4px;
   border-radius: 12px;
@@ -1459,12 +1458,14 @@ button {
 }
 
 .theme-tab {
+  flex: 1;
   padding: 6px 4px;
   border-radius: 9px;
   font-size: 11.5px;
   font-weight: 700;
   color: var(--muted);
   text-align: center;
+  white-space: nowrap;
 }
 
 .theme-tab.active {
@@ -1628,6 +1629,101 @@ button {
   font-size: 11px;
   color: var(--ink);
   font-weight: 700;
+}
+
+.notes-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 10px;
+}
+
+.notes-ko {
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.notes-sub {
+  font-size: 13.5px;
+  color: var(--muted);
+  margin-top: 3px;
+}
+
+.notes-play-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.notes-section {
+  padding: 9px 0;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.notes-label {
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+
+/* Stage Picker List */
+.stage-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.stage-row {
+  width: 100%;
+  text-align: left;
+  padding: 11px 13px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.stage-row.active {
+  border-color: var(--ink);
+}
+
+.stage-row-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.stage-row-main strong {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.stage-row-main span {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.stage-row-check {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--good);
+  flex-shrink: 0;
 }
 
 /* Stage Picker Grid */

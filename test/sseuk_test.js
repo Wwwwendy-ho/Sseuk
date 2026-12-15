@@ -231,8 +231,16 @@ function startServer() {
     assert(gukText.includes('guk') && gukText.includes('ㄱ + ㅜ + ㄱ'), `sy-guk reveal should show sound + formula, got: ${gukText}`);
     await page.screenshot({ path: path.join(SHOTS_DIR, '37-v10-syllable-bits.png') });
 
-    // Switch to Survival Essentials (has [감사함니다]) for remaining checks
+    // Switch to Survival Essentials (has [감사함니다]) via tiered Stages sheet + verify zero overflow + screenshot
     await page.click('#stage-pill');
+    await page.click('[data-stage-tier="complete_beginner"]');
+    const stageOverflow = await page.evaluate(() => {
+      const sc = document.querySelector('#sheet-root .sheet-card');
+      return sc.scrollHeight > sc.clientHeight + 2;
+    });
+    assert.strictEqual(stageOverflow, false, 'Stages sheet (Hangul tab) should fit cleanly without vertical scroll');
+    await page.screenshot({ path: path.join(SHOTS_DIR, '39-v12-stages.png') });
+    await page.click('[data-stage-tier="beginner"]');
     await page.click('[data-pick-stage="beg-survival"]');
     await page.waitForSelector('#sheet-root.hidden', { state: 'attached' });
 
@@ -301,6 +309,7 @@ function startServer() {
     await page.click('#rail-breakdown');
     const notesText = await page.textContent('#sheet-root');
     assert(notesText.includes('[감사함니다]'), 'Notes should show spoken bracket [감사함니다]');
+    await page.screenshot({ path: path.join(SHOTS_DIR, '41-v12-notes.png') });
     await page.click('#sheet-close');
 
     // Verify interleaved challenges exist in feed
@@ -344,15 +353,24 @@ function startServer() {
     const statsText = await page.textContent('#sheet-root');
     assert(!/\bCP\b/.test(statsText), 'Progress sheet should not abbreviate Checkpoint as CP');
     assert(statsText.includes('Checkpoint'), 'Progress sheet should spell out Checkpoint');
+    const progOverflow = await page.evaluate(() => {
+      const sc = document.querySelector('#sheet-root .sheet-card');
+      return sc.scrollHeight > sc.clientHeight + 2;
+    });
+    assert.strictEqual(progOverflow, false, 'Progress Overview tab should fit cleanly without vertical scroll');
+    await page.screenshot({ path: path.join(SHOTS_DIR, '40-v12-progress.png') });
     assert.strictEqual(await page.locator('#sheet-root .cp-bar-track').count(), 1, 'Progress sheet should show checkpoint bar');
     assert.strictEqual(await page.locator('#sheet-root [data-pick-cp]').count(), 4, 'Progress sheet should show 4 checkpoint dots');
     await page.click('#sheet-root [data-pick-cp="3"]');
     await page.click('#sheet-close');
     await page.click('#tab-scroll');
-    assert.strictEqual(await page.locator('.feed-slide[data-slide-idx="0"] .rom-hint').count(), 0, 'CP 3 from Progress dot should hide front romanization');
+    assert.strictEqual(await page.locator('.feed-slide[data-slide-idx="0"] .rom-hint').count(), 0, 'Checkpoint 3 from Progress dot should hide front romanization');
+    await page.click('.feed-slide[data-slide-idx="0"] .ko-hero');
+    assert.strictEqual(await page.locator('.cp-stepback-btn').count(), 0, 'Inline Back to Checkpoint button must not appear on cards');
 
     await page.click('#stats-btn');
     await page.click('#sheet-root [data-pick-cp="1"]');
+    await page.click('[data-stats-tab="details"]');
     await page.click('#export-backup-btn');
     const backupCode = await page.inputValue('#backup-code-input');
     assert(backupCode.startsWith('SSEUK1:'), 'Backup code should start with SSEUK1:');
