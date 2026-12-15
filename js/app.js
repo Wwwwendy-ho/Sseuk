@@ -7,13 +7,13 @@
   const OB = global.SseukOnboarding;
 
   const THEMES = [
-    // Dynamic Animated Themes
-    { id: 'aurora-dyn', name: 'Aurora Pulse', color: 'linear-gradient(135deg,#25f4ee,#7c3aed)', dynamic: true },
-    { id: 'seoul-dyn', name: 'Seoul Neon', color: 'linear-gradient(135deg,#fe2c55,#25f4ee)', dynamic: true },
-    { id: 'ocean-dyn', name: 'Ocean Caustics', color: 'linear-gradient(135deg,#38bdf8,#14b8a6)', dynamic: true },
-    { id: 'sakura-dyn', name: 'Cherry Drift', color: 'linear-gradient(135deg,#f472b6,#fb923c)', dynamic: true },
-    { id: 'sunset-dyn', name: 'Solar Horizon', color: 'linear-gradient(135deg,#fb7185,#fbbf24)', dynamic: true },
-    { id: 'auto-dyn', name: 'Live Clock', color: 'linear-gradient(135deg,#60a5fa,#fbbf24)', dynamic: true },
+    // Living Animated Canvas Scenes
+    { id: 'marine-dyn', name: 'Marine Reef', color: 'linear-gradient(135deg,#22d3ee,#0284c7)', dynamic: true },
+    { id: 'sakura-dyn', name: 'Cherry Wind', color: 'linear-gradient(135deg,#f9a8d4,#fb7185)', dynamic: true },
+    { id: 'snow-dyn', name: 'Seoul Snow', color: 'linear-gradient(135deg,#e0f2fe,#3b82f6)', dynamic: true },
+    { id: 'firefly-dyn', name: 'Firefly Woods', color: 'linear-gradient(135deg,#a3e635,#15803d)', dynamic: true },
+    { id: 'rain-dyn', name: 'Neon Rain', color: 'linear-gradient(135deg,#fe2c55,#25f4ee)', dynamic: true },
+    { id: 'cosmos-dyn', name: 'Shooting Stars', color: 'linear-gradient(135deg,#38bdf8,#6366f1)', dynamic: true },
     // Static Themes
     { id: 'obsidian', name: 'Obsidian', color: '#0a0a0e', dynamic: false },
     { id: 'midnight', name: 'Midnight', color: '#0f2f52', dynamic: false },
@@ -22,6 +22,14 @@
     { id: 'cream', name: 'Warm Cream', color: '#f6f1e7', dynamic: false },
     { id: 'rose', name: 'Paper Rose', color: '#f8ecef', dynamic: false }
   ];
+
+  const LEGACY_THEME_MAP = {
+    'aurora-dyn': 'marine-dyn',
+    'ocean-dyn': 'marine-dyn',
+    'seoul-dyn': 'rain-dyn',
+    'sunset-dyn': 'sakura-dyn',
+    'auto-dyn': 'cosmos-dyn'
+  };
 
   let state = F.loadState();
   let feedItems = [];
@@ -58,22 +66,12 @@
     els.streakToast = document.getElementById('streak-toast');
   }
 
-  function resolveAutoPhase() {
-    const hr = new Date().getHours();
-    if (hr >= 5 && hr < 8) return 'dawn';
-    if (hr >= 8 && hr < 17) return 'day';
-    if (hr >= 17 && hr < 20) return 'dusk';
-    return 'night';
-  }
-
   function applyTheme(themeId) {
-    state.theme = themeId || 'obsidian';
+    const mapped = LEGACY_THEME_MAP[themeId] || themeId || 'obsidian';
+    state.theme = mapped;
     document.documentElement.setAttribute('data-theme', state.theme);
-    if (state.theme === 'auto-dyn') {
-      document.documentElement.setAttribute('data-auto-phase', resolveAutoPhase());
-    } else {
-      document.documentElement.removeAttribute('data-auto-phase');
-    }
+    document.documentElement.removeAttribute('data-auto-phase');
+    if (global.SseukScenes) global.SseukScenes.setTheme(state.theme);
     F.saveState(state);
   }
 

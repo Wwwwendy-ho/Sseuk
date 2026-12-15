@@ -54,142 +54,39 @@
   --bg-grad: radial-gradient(circle at 50% 28%, #fff7f9 0%, #efd6de 80%);
 }
 
-/* Dynamic Animated Background Themes */
-[data-theme="aurora-dyn"] {
-  --bg: #06131c;
-  --bg-grad: radial-gradient(circle at 50% 30%, #0b2538 0%, #050d14 78%);
-  --orb1: rgba(37, 244, 238, 0.36);
-  --orb2: rgba(124, 58, 237, 0.34);
-  --orb3: rgba(34, 211, 166, 0.28);
-}
-[data-theme="seoul-dyn"] {
-  --bg: #0b0816;
-  --bg-grad: radial-gradient(circle at 50% 30%, #1c1033 0%, #090611 78%);
-  --orb1: rgba(254, 44, 85, 0.36);
-  --orb2: rgba(37, 244, 238, 0.32);
-  --orb3: rgba(168, 85, 247, 0.28);
-}
-[data-theme="ocean-dyn"] {
-  --bg: #041621;
-  --bg-grad: radial-gradient(circle at 50% 25%, #09354d 0%, #04121c 78%);
-  --orb1: rgba(56, 189, 248, 0.34);
-  --orb2: rgba(20, 184, 166, 0.32);
-  --orb3: rgba(59, 130, 246, 0.26);
+/* Living Canvas Scene Base Gradients */
+[data-theme="marine-dyn"] {
+  --bg: #031521;
+  --bg-grad: linear-gradient(180deg, #06354d 0%, #031b2c 55%, #020e18 100%);
 }
 [data-theme="sakura-dyn"] {
-  --bg: #1c0d19;
-  --bg-grad: radial-gradient(circle at 50% 28%, #3c1732 0%, #170a14 78%);
-  --orb1: rgba(244, 114, 182, 0.36);
-  --orb2: rgba(251, 146, 60, 0.24);
-  --orb3: rgba(232, 121, 249, 0.26);
+  --bg: #1b0c18;
+  --bg-grad: radial-gradient(circle at 30% 20%, #441936 0%, #1d0c19 55%, #11060e 100%);
 }
-[data-theme="sunset-dyn"] {
-  --bg: #210d17;
-  --bg-grad: radial-gradient(circle at 50% 28%, #541c33 0%, #190912 78%);
-  --orb1: rgba(251, 113, 133, 0.36);
-  --orb2: rgba(251, 191, 36, 0.28);
-  --orb3: rgba(192, 132, 252, 0.24);
+[data-theme="snow-dyn"] {
+  --bg: #0a1426;
+  --bg-grad: linear-gradient(180deg, #0f213d 0%, #0b162a 60%, #070d1a 100%);
 }
-[data-theme="auto-dyn"][data-auto-phase="dawn"] {
-  --bg: #18142c;
-  --bg-grad: radial-gradient(circle at 50% 30%, #3d2c5e 0%, #141024 80%);
-  --orb1: rgba(251, 146, 60, 0.32);
-  --orb2: rgba(244, 114, 182, 0.28);
-  --orb3: rgba(96, 165, 250, 0.24);
+[data-theme="firefly-dyn"] {
+  --bg: #071710;
+  --bg-grad: linear-gradient(180deg, #0c261c 0%, #071911 60%, #040d09 100%);
 }
-[data-theme="auto-dyn"][data-auto-phase="day"] {
-  --bg: #eaf3f7;
-  --bg-grad: radial-gradient(circle at 50% 25%, #ffffff 0%, #d8eaf2 82%);
-  --orb1: rgba(56, 189, 248, 0.28);
-  --orb2: rgba(45, 212, 191, 0.24);
-  --orb3: rgba(250, 204, 21, 0.2);
+[data-theme="rain-dyn"] {
+  --bg: #080914;
+  --bg-grad: linear-gradient(180deg, #101326 0%, #090a15 65%, #190b1a 100%);
 }
-[data-theme="auto-dyn"][data-auto-phase="dusk"] {
-  --bg: #1f1024;
-  --bg-grad: radial-gradient(circle at 50% 28%, #4d1d47 0%, #160b1b 80%);
-  --orb1: rgba(254, 44, 85, 0.32);
-  --orb2: rgba(249, 115, 22, 0.28);
-  --orb3: rgba(139, 92, 246, 0.26);
-}
-[data-theme="auto-dyn"][data-auto-phase="night"] {
-  --bg: #070b17;
-  --bg-grad: radial-gradient(circle at 50% 30%, #111d3a 0%, #050811 80%);
-  --orb1: rgba(59, 130, 246, 0.28);
-  --orb2: rgba(37, 244, 238, 0.22);
-  --orb3: rgba(99, 102, 241, 0.26);
+[data-theme="cosmos-dyn"] {
+  --bg: #050712;
+  --bg-grad: radial-gradient(circle at 70% 25%, #1a153a 0%, #070a18 60%, #03040a 100%);
 }
 
-.theme-backdrop {
+.scene-canvas {
   position: fixed;
   inset: 0;
+  width: 100%;
+  height: 100%;
   z-index: 0;
   pointer-events: none;
-  overflow: hidden;
-  display: none;
-}
-
-[data-theme$="-dyn"] .theme-backdrop {
-  display: block;
-}
-
-.theme-backdrop .orb {
-  position: absolute;
-  border-radius: 50%;
-  filter: blur(56px);
-  opacity: 0.85;
-  will-change: transform, opacity;
-}
-
-.theme-backdrop .orb-1 {
-  width: 68vw;
-  height: 68vw;
-  max-width: 440px;
-  max-height: 440px;
-  top: -12%;
-  left: -14%;
-  background: var(--orb1, rgba(37, 244, 238, 0.3));
-  animation: orbFloat1 15s ease-in-out infinite alternate;
-}
-
-.theme-backdrop .orb-2 {
-  width: 64vw;
-  height: 64vw;
-  max-width: 420px;
-  max-height: 420px;
-  bottom: -10%;
-  right: -12%;
-  background: var(--orb2, rgba(254, 44, 85, 0.28));
-  animation: orbFloat2 19s ease-in-out infinite alternate;
-}
-
-.theme-backdrop .orb-3 {
-  width: 52vw;
-  height: 52vw;
-  max-width: 340px;
-  max-height: 340px;
-  top: 38%;
-  left: 30%;
-  background: var(--orb3, rgba(168, 85, 247, 0.22));
-  animation: orbFloat3 22s ease-in-out infinite alternate;
-}
-
-@keyframes orbFloat1 {
-  0% { transform: translate3d(0, 0, 0) scale(1); }
-  100% { transform: translate3d(18%, 14%, 0) scale(1.18); }
-}
-@keyframes orbFloat2 {
-  0% { transform: translate3d(0, 0, 0) scale(1); }
-  100% { transform: translate3d(-16%, -14%, 0) scale(1.16); }
-}
-@keyframes orbFloat3 {
-  0% { transform: translate3d(-8%, 6%, 0) scale(0.95); opacity: 0.55; }
-  100% { transform: translate3d(10%, -10%, 0) scale(1.12); opacity: 0.85; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .theme-backdrop .orb {
-    animation: none !important;
-  }
 }
 
 * {
@@ -317,6 +214,7 @@ button {
 /* Feed Viewport */
 .feed-viewport {
   position: relative;
+  z-index: 2;
   flex: 1;
   width: 100%;
   height: 100%;
@@ -345,6 +243,7 @@ button {
 /* Anki single-card viewport (no snap scrolling clutter) */
 .anki-stage-wrap {
   position: relative;
+  z-index: 2;
   flex: 1;
   width: 100%;
   height: 100dvh;

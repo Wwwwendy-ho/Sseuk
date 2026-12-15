@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sseuk-v2';
+const CACHE_NAME = 'sseuk-v3';
 const ASSETS = [
   './',
   './index.html',
@@ -6,6 +6,7 @@ const ASSETS = [
   './js/fsrs.js',
   './js/curriculum.js',
   './js/onboarding.js',
+  './js/scenes.js',
   './js/app.js',
   './manifest.webmanifest',
   './icons/icon-180.png',

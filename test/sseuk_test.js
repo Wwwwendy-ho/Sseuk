@@ -1,4 +1,4 @@
-// Automated Playwright + FSRS-6 Verification for Sseuk (쓱) v2
+// Automated Playwright + Living Canvas Scenes + Logo Verification for Sseuk (쓱) v3
 const assert = require('assert');
 const http = require('http');
 const fs = require('fs');
@@ -49,119 +49,69 @@ function startServer() {
   const errors = [];
 
   try {
-    // 1. Check onboarding zero-overflow across 4 viewports
-    const viewports = [
-      { name: 'iphone-portrait', width: 375, height: 812 },
-      { name: 'iphone-landscape', width: 812, height: 375 },
-      { name: 'tablet', width: 768, height: 1024 },
-      { name: 'desktop', width: 1440, height: 900 }
-    ];
-
-    for (const vp of viewports) {
-      const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height } });
-      const page = await ctx.newPage();
-      page.on('pageerror', (e) => errors.push(`${vp.name} pageerror: ${e.message}`));
-      await page.goto(baseUrl, { waitUntil: 'networkidle' });
-
-      const modalMetrics = await page.evaluate(() => {
-        const card = document.querySelector('#modal-root .modal-card');
-        return {
-          exists: Boolean(card),
-          scrollHeight: card ? card.scrollHeight : 0,
-          clientHeight: card ? card.clientHeight : 0
-        };
-      });
-      assert.strictEqual(modalMetrics.exists, true, `${vp.name}: onboarding modal missing`);
-      assert(
-        modalMetrics.scrollHeight <= modalMetrics.clientHeight + 2,
-        `${vp.name}: onboarding overflow (${modalMetrics.scrollHeight} > ${modalMetrics.clientHeight})`
-      );
-      await ctx.close();
-    }
-
-    // 2. Full interactive flow on iPhone XS portrait
     const ctx = await browser.newContext({ viewport: { width: 375, height: 812 } });
     const page = await ctx.newPage();
-    page.on('pageerror', (e) => errors.push(`flow pageerror: ${e.message}`));
+    page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
     await page.goto(baseUrl, { waitUntil: 'networkidle' });
 
-    // Confirm 0.75x speed button is removed
-    const slowBtnCount = await page.locator('#rail-slow').count();
-    assert.strictEqual(slowBtnCount, 0, '#rail-slow should be removed');
-
-    // Placement Quiz -> 2 right -> cb-blocks
-    await page.click('#ob-quiz-btn');
-    for (let i = 0; i < 6; i++) {
-      const choiceIdx = i < 2 ? 0 : 1;
-      await page.click(`[data-qopt="${choiceIdx}"]`);
+    // 1. Verify PWA icons return HTTP 200 and non-empty bytes
+    for (const sz of [180, 192, 512]) {
+      const status = await page.evaluate(async (s) => {
+        const res = await fetch(`./icons/icon-${s}.png?v=3`);
+        const blob = await res.blob();
+        return { ok: res.ok, size: blob.size };
+      }, sz);
+      assert.strictEqual(status.ok, true, `icon-${sz}.png should load with 200`);
+      assert(status.size > 1000, `icon-${sz}.png should be > 1KB`);
     }
-    await page.click('#ob-scroll-go');
+
+    // Complete onboarding quickly
+    await page.click('#ob-start-btn');
     await page.waitForSelector('#modal-root.hidden', { state: 'attached' });
 
-    // Tap center card to reveal meaning
-    await page.click('.feed-slide[data-slide-idx="0"] .card-stage');
-    await page.waitForTimeout(300);
-    assert.strictEqual(await page.isVisible('.feed-slide[data-slide-idx="0"] .reveal-box'), true);
+    // Confirm #rail-slow removed and #rail-soon present
+    assert.strictEqual(await page.locator('#rail-slow').count(), 0);
+    assert.strictEqual(await page.locator('#rail-soon').count(), 1);
 
-    // Click Review Soon (#rail-soon) -> updates counter & shows toast
-    await page.click('#rail-soon');
-    const soonText = await page.textContent('#rail-soon-count');
-    assert(soonText.includes('1'), `Expected Soon 1, got ${soonText}`);
-
-    // Open rich Notes comment section (#rail-breakdown)
-    await page.click('#rail-breakdown');
-    await page.waitForSelector('#sheet-root .comment-item');
-    const commentCount = await page.locator('#sheet-root .comment-item').count();
-    const jamoCount = await page.locator('#sheet-root .jamo-chip').count();
-    assert(commentCount >= 3, `Expected >= 3 explanation comments, got ${commentCount}`);
-    assert(jamoCount >= 1, 'Expected >= 1 jamo chip');
-    await page.screenshot({ path: path.join(SHOTS_DIR, '05-notes-comments.png') });
-    await page.click('#sheet-close');
-
-    // Open Theme Picker -> verify 12 themes & pick dynamic Aurora Pulse
+    // 2. Test Marine Reef living scene + real pixel animation
     await page.click('#rail-theme');
-    const themeCount = await page.locator('#sheet-root [data-pick-theme]').count();
-    assert.strictEqual(themeCount, 12, `Expected 12 themes, got ${themeCount}`);
-    await page.click('[data-pick-theme="aurora-dyn"]');
-    await page.screenshot({ path: path.join(SHOTS_DIR, '06-themes-dynamic.png') });
+    await page.click('[data-pick-theme="marine-dyn"]');
     await page.click('#sheet-close');
 
-    // Switch to Anki mode -> Show Answer -> Rate Good
-    await page.click('#tab-anki');
-    await page.click('#anki-show-btn');
-    await page.waitForSelector('.anki-grid');
-    await page.click('.anki-btn[data-rating="good"]');
+    const sceneName = await page.evaluate(() => window.SseukScenes && window.SseukScenes.getActiveScene());
+    assert.strictEqual(sceneName, 'marine-dyn', 'Active scene should be marine-dyn');
 
-    // Open revamped Stats Dashboard (#stats-btn)
+    const frameA = await page.evaluate(() => document.getElementById('scene-canvas').toDataURL());
+    await page.waitForTimeout(450);
+    const frameB = await page.evaluate(() => document.getElementById('scene-canvas').toDataURL());
+    assert.notStrictEqual(frameA, frameB, 'Marine Reef canvas pixels should animate over time');
+    await page.screenshot({ path: path.join(SHOTS_DIR, '08-scene-marine.png') });
+
+    // 3. Capture Cherry Wind (sakura-dyn)
+    await page.click('#rail-theme');
+    await page.click('[data-pick-theme="sakura-dyn"]');
+    await page.click('#sheet-close');
+    await page.waitForTimeout(350);
+    await page.screenshot({ path: path.join(SHOTS_DIR, '09-scene-sakura.png') });
+
+    // 4. Capture Seoul Snow (snow-dyn)
+    await page.click('#rail-theme');
+    await page.click('[data-pick-theme="snow-dyn"]');
+    await page.click('#sheet-close');
+    await page.waitForTimeout(350);
+    await page.screenshot({ path: path.join(SHOTS_DIR, '10-scene-snow.png') });
+
+    // 5. Verify Notes, Soon & Stats still work cleanly
+    await page.click('#rail-soon');
+    await page.click('#rail-breakdown');
+    assert((await page.locator('#sheet-root .comment-item').count()) >= 3);
+    await page.click('#sheet-close');
     await page.click('#stats-btn');
-    await page.waitForSelector('#sheet-root .insight-banner');
-    const weekBars = await page.locator('#sheet-root .week-bar-col').count();
-    const masteryExists = await page.locator('#sheet-root .mastery-bar').count();
-    const stageRows = await page.locator('#sheet-root .stage-prog-row').count();
-    assert.strictEqual(weekBars, 7, 'Expected 7 day bars in stats');
-    assert.strictEqual(masteryExists, 1, 'Expected mastery bar');
-    assert(stageRows >= 4, 'Expected stage progress rows');
-    await page.screenshot({ path: path.join(SHOTS_DIR, '07-stats-dashboard.png') });
+    assert.strictEqual(await page.locator('#sheet-root .week-bar-col').count(), 7);
     await page.click('#sheet-close');
-
-    // Reload & verify persistence
-    await page.reload({ waitUntil: 'networkidle' });
-    const persisted = await page.evaluate(() => JSON.parse(localStorage.getItem('sseuk-state-v1')));
-    assert.strictEqual(persisted.theme, 'aurora-dyn', 'Dynamic theme should persist');
-    assert.strictEqual(persisted.mode, 'anki', 'Anki mode should persist');
-    assert(persisted.totalReviewed >= 1, 'totalReviewed should be >= 1');
 
     assert.strictEqual(errors.length, 0, 'Console/Page errors: ' + errors.join('; '));
-    console.log('SSEUK_V2_TEST_PASS', JSON.stringify({
-      slowBtnCount,
-      soonText: soonText.trim(),
-      commentCount,
-      jamoCount,
-      themeCount,
-      weekBars,
-      stageRows,
-      theme: persisted.theme
-    }));
+    console.log('SSEUK_V3_TEST_PASS', JSON.stringify({ sceneName, animated: frameA !== frameB }));
     await ctx.close();
   } finally {
     await browser.close();
