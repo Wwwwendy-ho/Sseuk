@@ -59,21 +59,36 @@
   function initMarine() {
     const rays = [];
     for (let i = 0; i < 6; i++) {
-      rays.push({ x: rand(0.08, 0.92), width: rand(35, 85), speed: rand(0.25, 0.55), phase: rand(0, 6.28) });
+      rays.push({ x: rand(0.06, 0.94), width: rand(34, 82), speed: rand(0.22, 0.48), phase: rand(0, 6.28) });
+    }
+    const motes = [];
+    for (let i = 0; i < 36; i++) {
+      motes.push({ x: rand(0, w), y: rand(0, h), r: rand(0.8, 1.8), vx: rand(-6, 6), vy: rand(-8, 4), phase: rand(0, 6.28) });
+    }
+    const kelp = [];
+    const kelpCount = Math.max(7, Math.ceil(w / 58));
+    for (let i = 0; i <= kelpCount; i++) {
+      kelp.push({
+        x: (i / kelpCount) * w + rand(-14, 14),
+        h: rand(h * 0.1, h * 0.22),
+        w: rand(7, 13),
+        phase: rand(0, 6.28),
+        shade: i % 2 === 0 ? 'rgba(4, 34, 42, 0.72)' : 'rgba(6, 48, 56, 0.56)'
+      });
     }
     const bubbles = [];
-    for (let i = 0; i < 28; i++) {
-      bubbles.push({ x: rand(0, w), y: rand(0, h), r: rand(2, 6.5), vy: rand(22, 52), wobble: rand(0, 6.28) });
+    for (let i = 0; i < 24; i++) {
+      bubbles.push({ x: rand(0, w), y: rand(0, h), r: rand(2, 5.8), vy: rand(20, 48), wobble: rand(0, 6.28) });
     }
     const jellies = [];
     for (let i = 0; i < 4; i++) {
       jellies.push({
-        x: rand(w * 0.1, w * 0.9),
-        y: rand(h * 0.12, h * 0.88),
-        scale: rand(0.75, 1.25),
-        vy: rand(12, 22),
+        x: rand(w * 0.12, w * 0.88),
+        y: rand(h * 0.15, h * 0.86),
+        scale: rand(0.8, 1.25),
+        vy: rand(10, 19),
         phase: rand(0, 6.28),
-        hue: i % 2 === 0 ? 'rgba(103, 232, 249,' : 'rgba(244, 114, 182,'
+        tint: i % 2 === 0 ? '147, 232, 249' : '232, 165, 224'
       });
     }
     const mantas = [];
@@ -81,35 +96,41 @@
       const dir = i === 0 ? 1 : -1;
       mantas.push({
         x: rand(0, w),
-        y: rand(h * 0.16, h * 0.65),
+        y: rand(h * 0.18, h * 0.62),
         dir: dir,
-        vx: dir * rand(28, 42),
-        scale: rand(0.85, 1.2),
+        vx: dir * rand(24, 36),
+        scale: rand(0.88, 1.18),
         phase: rand(0, 6.28)
       });
     }
     const turtle = {
       x: rand(0, w),
-      y: rand(h * 0.35, h * 0.78),
-      vx: 24,
-      vy: -5,
+      y: rand(h * 0.34, h * 0.74),
+      vx: 21,
       phase: 0
     };
     const fish = [];
-    const palette = ['#38bdf8', '#22d3ee', '#fbbf24', '#fb7185', '#34d399'];
-    for (let i = 0; i < 16; i++) {
-      const dir = i < 9 ? 1 : -1;
+    const palette = [
+      { body: '#38bdf8', fin: '#0284c7', stripe: 'rgba(12,74,110,0.45)' },
+      { body: '#fbbf24', fin: '#d97706', stripe: 'rgba(120,53,15,0.42)' },
+      { body: '#fb7185', fin: '#e11d48', stripe: 'rgba(136,19,55,0.4)' },
+      { body: '#2dd4bf', fin: '#0d9488', stripe: 'rgba(19,78,74,0.42)' }
+    ];
+    for (let i = 0; i < 18; i++) {
+      const dir = i < 10 ? 1 : -1;
+      const far = i % 3 === 0;
       fish.push({
         x: rand(0, w),
-        y: rand(h * 0.14, h * 0.85),
+        y: rand(h * 0.14, h * 0.84),
         dir: dir,
-        vx: dir * rand(38, 72),
-        size: rand(7, 13),
+        vx: dir * (far ? rand(24, 40) : rand(42, 68)),
+        size: far ? rand(5.5, 8) : rand(9, 13.5),
         phase: rand(0, 6.28),
-        color: palette[i % palette.length]
+        alpha: far ? 0.28 : 0.62,
+        pal: palette[i % palette.length]
       });
     }
-    state = { rays, bubbles, jellies, mantas, turtle, fish };
+    state = { rays, motes, kelp, bubbles, jellies, mantas, turtle, fish };
   }
 
   function initSakura() {
@@ -238,148 +259,253 @@
 
   // ---------------- Scene Renderers ----------------
   function drawMarine(dt) {
-    // 1. Sunlit underwater caustic shafts
+    // 1. Shimmering surface light & volumetric caustic shafts
     ctx.save();
+    const surfGrad = ctx.createLinearGradient(0, 0, 0, h * 0.14);
+    surfGrad.addColorStop(0, 'rgba(125, 211, 252, 0.20)');
+    surfGrad.addColorStop(1, 'rgba(125, 211, 252, 0)');
+    ctx.fillStyle = surfGrad;
+    ctx.fillRect(0, 0, w, h * 0.14);
+
     for (const ray of state.rays) {
-      const rx = ray.x * w + Math.sin(elapsed * ray.speed + ray.phase) * 28;
-      const g = ctx.createLinearGradient(rx, 0, rx + 50, h * 0.78);
-      g.addColorStop(0, 'rgba(103, 232, 249, 0.13)');
-      g.addColorStop(1, 'rgba(103, 232, 249, 0)');
+      const rx = ray.x * w + Math.sin(elapsed * ray.speed + ray.phase) * 26;
+      const g = ctx.createLinearGradient(rx, 0, rx + 50, h * 0.82);
+      g.addColorStop(0, 'rgba(125, 211, 252, 0.11)');
+      g.addColorStop(1, 'rgba(125, 211, 252, 0)');
       ctx.fillStyle = g;
       ctx.beginPath();
-      ctx.moveTo(rx - ray.width * 0.4, 0);
-      ctx.lineTo(rx + ray.width * 0.4, 0);
-      ctx.lineTo(rx + ray.width * 1.35 + 60, h * 0.8);
-      ctx.lineTo(rx - ray.width * 0.2 + 20, h * 0.8);
+      ctx.moveTo(rx - ray.width * 0.35, 0);
+      ctx.lineTo(rx + ray.width * 0.35, 0);
+      ctx.lineTo(rx + ray.width * 1.35 + 55, h * 0.82);
+      ctx.lineTo(rx - ray.width * 0.15 + 20, h * 0.82);
       ctx.closePath();
       ctx.fill();
     }
     ctx.restore();
 
-    // 2. Manta rays gliding with flapping wings
+    // 2. Drifting marine plankton motes
+    for (const m of state.motes) {
+      m.phase += dt * 1.4;
+      m.x += (m.vx + Math.sin(m.phase) * 4) * dt;
+      m.y += m.vy * dt;
+      if (m.y < 0) m.y = h;
+      if (m.y > h) m.y = 0;
+      if (m.x < 0) m.x = w;
+      if (m.x > w) m.x = 0;
+      ctx.fillStyle = 'rgba(186, 230, 253, 0.18)';
+      ctx.beginPath();
+      ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 3. Swaying bottom kelp silhouettes
+    for (const k of state.kelp) {
+      const sway = Math.sin(elapsed * 1.15 + k.phase) * 14;
+      ctx.fillStyle = k.shade;
+      ctx.beginPath();
+      ctx.moveTo(k.x - k.w * 0.5, h);
+      ctx.quadraticCurveTo(k.x - k.w * 0.35 + sway * 0.5, h - k.h * 0.5, k.x + sway, h - k.h);
+      ctx.quadraticCurveTo(k.x + k.w * 0.35 + sway * 0.5, h - k.h * 0.5, k.x + k.w * 0.5, h);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // 4. Counter-shaded crescent manta rays
     for (const m of state.mantas) {
       m.x += m.vx * dt;
-      m.phase += dt * 2.6;
-      if (m.dir > 0 && m.x > w + 90) m.x = -90;
-      if (m.dir < 0 && m.x < -90) m.x = w + 90;
-      const flap = Math.sin(m.phase) * 14;
+      m.phase += dt * 2.3;
+      if (m.dir > 0 && m.x > w + 100) m.x = -100;
+      if (m.dir < 0 && m.x < -100) m.x = w + 100;
+      const flap = Math.sin(m.phase) * 15;
+      const tipLag = Math.sin(m.phase - 0.7) * 8;
       ctx.save();
-      ctx.translate(m.x, m.y + Math.sin(m.phase * 0.6) * 6);
+      ctx.translate(m.x, m.y + Math.sin(m.phase * 0.6) * 5);
       ctx.scale(m.dir * m.scale, m.scale);
-      ctx.fillStyle = 'rgba(56, 189, 248, 0.28)';
-      ctx.strokeStyle = 'rgba(186, 230, 253, 0.35)';
-      ctx.lineWidth = 1.2;
+
+      const mg = ctx.createLinearGradient(0, -34, 0, 34);
+      mg.addColorStop(0, 'rgba(14, 116, 144, 0.52)');
+      mg.addColorStop(0.5, 'rgba(30, 58, 138, 0.62)');
+      mg.addColorStop(1, 'rgba(125, 211, 252, 0.36)');
+      ctx.fillStyle = mg;
+      ctx.strokeStyle = 'rgba(186, 230, 253, 0.42)';
+      ctx.lineWidth = 1.1;
+
       ctx.beginPath();
-      ctx.moveTo(26, 0);
-      ctx.quadraticCurveTo(6, -10, -4, -34 + flap);
-      ctx.quadraticCurveTo(-14, -12, -24, 0);
-      ctx.lineTo(-44, 2);
+      // Cephalic lobes & crescent wing silhouette
+      ctx.moveTo(28, -4);
+      ctx.quadraticCurveTo(18, -8, 10, -14);
+      ctx.bezierCurveTo(2, -26, -6, -38 + flap, -12, -36 + flap + tipLag);
+      ctx.quadraticCurveTo(-18, -16, -24, -3);
+      // Whip tail
+      ctx.lineTo(-56, 0);
       ctx.lineTo(-24, 3);
-      ctx.quadraticCurveTo(-12, 12, -4, 32 - flap * 0.8);
-      ctx.quadraticCurveTo(8, 10, 26, 0);
+      ctx.quadraticCurveTo(-16, 16, -10, 34 - flap * 0.85 - tipLag * 0.5);
+      ctx.bezierCurveTo(-4, 36 - flap * 0.85, 6, 22, 12, 12);
+      ctx.quadraticCurveTo(20, 7, 28, 4);
+      ctx.quadraticCurveTo(22, 0, 28, -4);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
       ctx.restore();
     }
 
-    // 3. Sea turtle paddling steadily
+    // 5. Sculpted sea turtle with scute carapace & sweeping flippers
     const t = state.turtle;
     t.x += t.vx * dt;
-    t.y += Math.sin(elapsed * 1.2) * 8 * dt;
-    t.phase += dt * 3.4;
-    if (t.x > w + 70) { t.x = -70; t.y = rand(h * 0.32, h * 0.78); }
+    t.y += Math.sin(elapsed * 1.05) * 6 * dt;
+    t.phase += dt * 2.9;
+    if (t.x > w + 75) { t.x = -75; t.y = rand(h * 0.32, h * 0.74); }
     ctx.save();
     ctx.translate(t.x, t.y);
-    const flipper = Math.sin(t.phase) * 0.45;
-    // Flippers
-    ctx.fillStyle = 'rgba(52, 211, 153, 0.45)';
+    const strokeAngle = Math.sin(t.phase) * 0.55;
+
+    // Sweeping curved front flippers
+    ctx.fillStyle = 'rgba(20, 140, 110, 0.62)';
     ctx.save();
-    ctx.translate(8, -10);
-    ctx.rotate(-0.5 + flipper);
-    ctx.beginPath(); ctx.ellipse(0, -8, 5, 12, 0.2, 0, Math.PI * 2); ctx.fill();
-    ctx.restore();
-    ctx.save();
-    ctx.translate(8, 10);
-    ctx.rotate(0.5 - flipper);
-    ctx.beginPath(); ctx.ellipse(0, 8, 5, 12, -0.2, 0, Math.PI * 2); ctx.fill();
-    ctx.restore();
-    // Head
-    ctx.beginPath(); ctx.ellipse(22, 0, 7, 5, 0, 0, Math.PI * 2); ctx.fill();
-    // Shell
-    ctx.fillStyle = 'rgba(16, 185, 129, 0.55)';
-    ctx.strokeStyle = 'rgba(167, 243, 208, 0.5)';
-    ctx.lineWidth = 1.4;
-    ctx.beginPath(); ctx.ellipse(0, 0, 18, 12, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.translate(7, -10);
+    ctx.rotate(-0.45 + strokeAngle);
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(8, -12, -2, -20);
+    ctx.quadraticCurveTo(-9, -12, -4, 0);
+    ctx.closePath();
+    ctx.fill();
     ctx.restore();
 
-    // 4. Pulsing jellyfish
+    ctx.save();
+    ctx.translate(7, 10);
+    ctx.rotate(0.45 - strokeAngle);
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(8, 12, -2, 20);
+    ctx.quadraticCurveTo(-9, 12, -4, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    // Hind flippers
+    ctx.beginPath(); ctx.ellipse(-16, -7, 6, 3.2, -0.4, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(-16, 7, 6, 3.2, 0.4, 0, Math.PI * 2); ctx.fill();
+    // Head
+    ctx.beginPath(); ctx.ellipse(21, 0, 7.5, 5.2, 0, 0, Math.PI * 2); ctx.fill();
+
+    // Carapace shell with scute shading
+    const sg = ctx.createRadialGradient(-2, -3, 2, 0, 0, 20);
+    sg.addColorStop(0, 'rgba(52, 211, 153, 0.65)');
+    sg.addColorStop(1, 'rgba(6, 95, 70, 0.72)');
+    ctx.fillStyle = sg;
+    ctx.strokeStyle = 'rgba(167, 243, 208, 0.45)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.ellipse(0, 0, 18, 12.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = 'rgba(6, 78, 59, 0.45)';
+    ctx.beginPath(); ctx.ellipse(0, 0, 10, 6.5, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+
+    // 6. Translucent moon jellyfish
     for (const j of state.jellies) {
-      j.phase += dt * 2.1;
+      j.phase += dt * 2.0;
       const pulse = Math.sin(j.phase);
       j.y -= (j.vy + Math.max(0, pulse) * 14) * dt;
-      j.x += Math.sin(elapsed * 0.7 + j.phase) * 8 * dt;
-      if (j.y < -70) { j.y = h + 60; j.x = rand(w * 0.1, w * 0.9); }
+      j.x += Math.sin(elapsed * 0.65 + j.phase) * 7 * dt;
+      if (j.y < -75) { j.y = h + 65; j.x = rand(w * 0.12, w * 0.88); }
 
       ctx.save();
       ctx.translate(j.x, j.y);
-      ctx.scale(j.scale * (1 + pulse * 0.08), j.scale * (1 - pulse * 0.06));
-      // Bell
-      ctx.fillStyle = j.hue + '0.32)';
-      ctx.strokeStyle = j.hue + '0.68)';
-      ctx.lineWidth = 1.3;
+      ctx.scale(j.scale * (1 + pulse * 0.09), j.scale * (1 - pulse * 0.07));
+
+      const jg = ctx.createRadialGradient(0, -6, 2, 0, -4, 18);
+      jg.addColorStop(0, 'rgba(' + j.tint + ', 0.42)');
+      jg.addColorStop(1, 'rgba(' + j.tint + ', 0.14)');
+      ctx.fillStyle = jg;
+      ctx.strokeStyle = 'rgba(' + j.tint + ', 0.62)';
+      ctx.lineWidth = 1.1;
       ctx.beginPath();
       ctx.arc(0, 0, 16, Math.PI, 0);
       ctx.quadraticCurveTo(0, 5, -16, 0);
       ctx.fill();
       ctx.stroke();
-      // Waving tentacles
-      ctx.strokeStyle = j.hue + '0.45)';
+
+      // Inner 4-lobe moon-jelly ring
+      ctx.strokeStyle = 'rgba(' + j.tint + ', 0.48)';
+      ctx.beginPath(); ctx.arc(-4, -6, 3, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(4, -6, 3, 0, Math.PI * 2); ctx.stroke();
+
+      // Trailing tentacles
+      ctx.strokeStyle = 'rgba(' + j.tint + ', 0.36)';
       for (let ti = -1.5; ti <= 1.5; ti += 1) {
         ctx.beginPath();
-        ctx.moveTo(ti * 6, 2);
-        for (let seg = 1; seg <= 4; seg++) {
-          ctx.lineTo(ti * 6 + Math.sin(j.phase * 1.4 + seg + ti) * 4, 2 + seg * 7);
+        ctx.moveTo(ti * 5.5, 2);
+        for (let seg = 1; seg <= 5; seg++) {
+          ctx.lineTo(ti * 5.5 + Math.sin(j.phase * 1.4 - seg * 0.55 + ti) * 4.2, 2 + seg * 6.5);
         }
         ctx.stroke();
       }
       ctx.restore();
     }
 
-    // 5. Reef fish school
+    // 7. Streamlined reef fish shoals (2 depth layers)
     for (const f of state.fish) {
       f.x += f.vx * dt;
-      f.phase += dt * 7;
-      if (f.dir > 0 && f.x > w + 30) f.x = -30;
-      if (f.dir < 0 && f.x < -30) f.x = w + 30;
-      const wag = Math.sin(f.phase) * 3;
+      f.phase += dt * 7.2;
+      if (f.dir > 0 && f.x > w + 35) f.x = -35;
+      if (f.dir < 0 && f.x < -35) f.x = w + 35;
+      const wag = Math.sin(f.phase) * 3.2;
+      const s = f.size;
       ctx.save();
       ctx.translate(f.x, f.y + Math.sin(f.phase * 0.35) * 3);
       ctx.scale(f.dir, 1);
-      ctx.globalAlpha = 0.55;
-      ctx.fillStyle = f.color;
+      ctx.globalAlpha = f.alpha;
+
+      // Dorsal fin
+      ctx.fillStyle = f.pal.fin;
       ctx.beginPath();
-      ctx.ellipse(0, 0, f.size, f.size * 0.48, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.beginPath();
-      ctx.moveTo(-f.size * 0.85, 0);
-      ctx.lineTo(-f.size * 1.45, -f.size * 0.45 + wag);
-      ctx.lineTo(-f.size * 1.45, f.size * 0.45 + wag);
+      ctx.moveTo(-s * 0.2, -s * 0.38);
+      ctx.quadraticCurveTo(-s * 0.55, -s * 0.85, -s * 0.78, -s * 0.25);
       ctx.closePath();
       ctx.fill();
+
+      // Streamlined fish body
+      ctx.fillStyle = f.pal.body;
+      ctx.beginPath();
+      ctx.moveTo(s, 0);
+      ctx.quadraticCurveTo(s * 0.35, -s * 0.52, -s * 0.75, -s * 0.18);
+      ctx.lineTo(-s * 0.75, s * 0.18);
+      ctx.quadraticCurveTo(s * 0.35, s * 0.52, s, 0);
+      ctx.closePath();
+      ctx.fill();
+
+      // Forked tail fin
+      ctx.fillStyle = f.pal.fin;
+      ctx.beginPath();
+      ctx.moveTo(-s * 0.7, 0);
+      ctx.lineTo(-s * 1.38, -s * 0.48 + wag);
+      ctx.lineTo(-s * 1.12, wag * 0.4);
+      ctx.lineTo(-s * 1.38, s * 0.48 + wag);
+      ctx.closePath();
+      ctx.fill();
+
+      // Subtle stripe & eye
+      ctx.fillStyle = f.pal.stripe;
+      ctx.fillRect(s * 0.05, -s * 0.28, s * 0.16, s * 0.56);
+      ctx.fillStyle = 'rgba(255,255,255,0.85)';
+      ctx.beginPath(); ctx.arc(s * 0.58, -s * 0.08, s * 0.11, 0, Math.PI * 2); ctx.fill();
       ctx.restore();
     }
 
-    // 6. Rising bubbles
+    // 8. Specular bubbles
     for (const b of state.bubbles) {
       b.y -= b.vy * dt;
-      b.wobble += dt * 2.5;
-      b.x += Math.sin(b.wobble) * 10 * dt;
+      b.wobble += dt * 2.4;
+      b.x += Math.sin(b.wobble) * 9 * dt;
       if (b.y < -12) { b.y = h + 12; b.x = rand(0, w); }
-      ctx.strokeStyle = 'rgba(186, 230, 253, 0.42)';
+      ctx.strokeStyle = 'rgba(186, 230, 253, 0.38)';
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, b.r * 0.65, -2.4, -1.3);
       ctx.stroke();
     }
   }

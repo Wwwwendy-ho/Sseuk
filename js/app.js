@@ -7,20 +7,20 @@
   const OB = global.SseukOnboarding;
 
   const THEMES = [
-    // Living Animated Canvas Scenes
+    // Living Animated Canvas Scenes (Seoul Snow first as default)
+    { id: 'snow-dyn', name: 'Seoul Snow', color: 'linear-gradient(135deg,#e0f2fe,#3b82f6)', dynamic: true },
     { id: 'marine-dyn', name: 'Marine Reef', color: 'linear-gradient(135deg,#22d3ee,#0284c7)', dynamic: true },
     { id: 'sakura-dyn', name: 'Cherry Wind', color: 'linear-gradient(135deg,#f9a8d4,#fb7185)', dynamic: true },
-    { id: 'snow-dyn', name: 'Seoul Snow', color: 'linear-gradient(135deg,#e0f2fe,#3b82f6)', dynamic: true },
     { id: 'firefly-dyn', name: 'Firefly Woods', color: 'linear-gradient(135deg,#a3e635,#15803d)', dynamic: true },
     { id: 'rain-dyn', name: 'Neon Rain', color: 'linear-gradient(135deg,#fe2c55,#25f4ee)', dynamic: true },
     { id: 'cosmos-dyn', name: 'Shooting Stars', color: 'linear-gradient(135deg,#38bdf8,#6366f1)', dynamic: true },
-    // Static Themes
-    { id: 'obsidian', name: 'Obsidian', color: '#0a0a0e', dynamic: false },
-    { id: 'midnight', name: 'Midnight', color: '#0f2f52', dynamic: false },
-    { id: 'reef', name: 'Sunlit Reef', color: '#0f4c5c', dynamic: false },
-    { id: 'matcha', name: 'Matcha', color: '#1e4231', dynamic: false },
-    { id: 'cream', name: 'Warm Cream', color: '#f6f1e7', dynamic: false },
-    { id: 'rose', name: 'Paper Rose', color: '#f8ecef', dynamic: false }
+    // Textured & Patterned Static Themes
+    { id: 'hanji', name: 'Hanji Paper', color: 'repeating-linear-gradient(25deg,#f3ebdc,#e7dac4 6px)', dynamic: false },
+    { id: 'wood', name: 'Cedar Wood', color: 'repeating-linear-gradient(90deg,#2c1d13,#18110c 5px)', dynamic: false },
+    { id: 'celadon', name: 'Celadon', color: 'linear-gradient(135deg,#1d443d,#102320)', dynamic: false },
+    { id: 'slate', name: 'Lattice Slate', color: 'linear-gradient(135deg,#13223d,#090f1c)', dynamic: false },
+    { id: 'obsidian', name: 'Sumi Linen', color: '#111116', dynamic: false },
+    { id: 'rose', name: 'Washi Rose', color: '#f5e7ec', dynamic: false }
   ];
 
   const LEGACY_THEME_MAP = {
@@ -28,7 +28,11 @@
     'ocean-dyn': 'marine-dyn',
     'seoul-dyn': 'rain-dyn',
     'sunset-dyn': 'sakura-dyn',
-    'auto-dyn': 'cosmos-dyn'
+    'auto-dyn': 'cosmos-dyn',
+    'cream': 'hanji',
+    'matcha': 'wood',
+    'reef': 'celadon',
+    'midnight': 'slate'
   };
 
   let state = F.loadState();
@@ -68,7 +72,7 @@
   }
 
   function applyTheme(themeId) {
-    const mapped = LEGACY_THEME_MAP[themeId] || themeId || 'obsidian';
+    const mapped = LEGACY_THEME_MAP[themeId] || themeId || 'snow-dyn';
     state.theme = mapped;
     document.documentElement.setAttribute('data-theme', state.theme);
     document.documentElement.removeAttribute('data-auto-phase');
@@ -405,8 +409,9 @@
 
         wireScaffoldButtons(slide);
 
-        const cardEl = slide.querySelector('.card-stage');
-        cardEl.addEventListener('click', function (ev) {
+        // Full-screen tap to flip & play audio (double-tap marks Tricky)
+        slide.addEventListener('click', function (ev) {
+          if (ev.target && ev.target.closest('button, a, .poll-card')) return;
           const now = Date.now();
           if (now - lastTapTime < 280) {
             clearTimeout(singleTapTimer);
@@ -419,7 +424,7 @@
             item.revealed = !item.revealed;
             slide.querySelector('.tap-prompt').classList.toggle('hidden', item.revealed);
             slide.querySelector('.reveal-box').classList.toggle('hidden', !item.revealed);
-            if (item.revealed && !state.muted) F.speakKo(card.ko, 1);
+            if (!state.muted) F.speakKo(card.ko, 1);
           }, 220);
         });
       }
@@ -469,15 +474,21 @@
     wireScaffoldButtons(els.ankiWrap);
 
     const revealFn = function () {
-      if (ankiRevealed) return;
-      ankiRevealed = true;
-      if (!state.muted) F.speakKo(card.ko, 1);
-      renderAnkiCard();
+      if (!ankiRevealed) {
+        ankiRevealed = true;
+        if (!state.muted) F.speakKo(card.ko, 1);
+        renderAnkiCard();
+      } else if (!state.muted) {
+        F.speakKo(card.ko, 1);
+      }
     };
 
     const showBtn = els.ankiWrap.querySelector('#anki-show-btn');
     if (showBtn) showBtn.addEventListener('click', revealFn);
-    els.ankiWrap.querySelector('#anki-card-tap').addEventListener('click', revealFn);
+    els.ankiWrap.onclick = function (ev) {
+      if (ev.target && ev.target.closest('button, a')) return;
+      revealFn();
+    };
 
     els.ankiWrap.querySelectorAll('[data-rating]').forEach(function (btn) {
       btn.addEventListener('click', function () {

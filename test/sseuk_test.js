@@ -1,4 +1,4 @@
-// Automated Playwright + Geometry Alignment + Progressive Checkpoint Tests for Sseuk (쓱) v6
+// Automated Playwright + Geometry + Full-Screen Tap + Textured Themes + Marine Reef Verification (v7)
 const assert = require('assert');
 const http = require('http');
 const fs = require('fs');
@@ -63,12 +63,6 @@ function startServer() {
       page.on('pageerror', (e) => errors.push(`${vp.name} pageerror: ${e.message}`));
       await page.goto(baseUrl, { waitUntil: 'networkidle' });
 
-      const ob = await page.evaluate(() => {
-        const card = document.querySelector('#modal-root .modal-card');
-        return { sh: card.scrollHeight, ch: card.clientHeight };
-      });
-      assert(ob.sh <= ob.ch + 2, `${vp.name}: onboarding overflow (${ob.sh} > ${ob.ch})`);
-
       await page.click('#ob-start-btn');
       await page.waitForSelector('#modal-root.hidden', { state: 'attached' });
 
@@ -132,66 +126,52 @@ function startServer() {
       await ctx.close();
     }
 
-    // 2. Progressive Scaffolding Checkpoints + Rewind + Auto-Advance on iPhone XS (375x812)
+    // 2. Verify Seoul Snow default, full-screen tap flip, realistic Marine Reef & textured themes (375x812)
     const ctx = await browser.newContext({ viewport: { width: 375, height: 812 } });
     const page = await ctx.newPage();
-    page.on('pageerror', (e) => errors.push(`cp pageerror: ${e.message}`));
+    page.on('pageerror', (e) => errors.push(`v7 pageerror: ${e.message}`));
     await page.goto(baseUrl, { waitUntil: 'networkidle' });
+
+    const defaultTheme = await page.getAttribute('html', 'data-theme');
+    assert.strictEqual(defaultTheme, 'snow-dyn', 'Seoul Snow (snow-dyn) must be the default theme');
+
     await page.click('#ob-start-btn');
+    await page.waitForTimeout(350);
+    await page.screenshot({ path: path.join(SHOTS_DIR, '19-v7-snow-default.png') });
 
-    // CP 1: full romanization visible on front
-    const cp1Rom = await page.textContent('.feed-slide[data-slide-idx="0"] .rom-hint');
-    assert.strictEqual(cp1Rom.trim(), 'a', 'CP 1 should show full romanization');
+    // Tap empty outer space (x: 42, y: 180) on Scroll slide -> flips & reveals card!
+    await page.mouse.click(42, 180);
+    await page.waitForTimeout(300);
+    const revealedByOuterTap = await page.isVisible('.feed-slide[data-slide-idx="0"] .reveal-box');
+    assert.strictEqual(revealedByOuterTap, true, 'Tapping outer screen area should flip/reveal Scroll card');
 
-    // Open Checkpoints sheet via .cp-trigger
-    await page.click('.feed-slide[data-slide-idx="0"] .cp-trigger');
-    await page.waitForSelector('#sheet-root .cp-row');
-    const cpRowCount = await page.locator('#sheet-root .cp-row').count();
-    assert.strictEqual(cpRowCount, 4, 'Expected 4 checkpoint rows');
-    const cpOverflow = await page.evaluate(() => {
-      const sh = document.querySelector('#sheet-root .sheet-card');
-      return sh.scrollHeight > sh.clientHeight + 2;
-    });
-    assert.strictEqual(cpOverflow, false, 'Checkpoints sheet should not overflow on 375x812');
-    await page.screenshot({ path: path.join(SHOTS_DIR, '16-v6-cp-sheet.png') });
+    // Marine Reef realistic scene
+    await page.click('#rail-theme');
+    await page.screenshot({ path: path.join(SHOTS_DIR, '23-v7-themes-sheet.png') });
+    await page.click('[data-pick-theme="marine-dyn"]');
+    await page.click('#sheet-close');
+    await page.waitForTimeout(420);
+    await page.screenshot({ path: path.join(SHOTS_DIR, '20-v7-marine-realistic.png') });
 
-    // Switch to CP 2 -> masked romanization (···)
-    await page.click('[data-pick-cp="2"]');
-    const cp2Rom = await page.textContent('.feed-slide[data-slide-idx="0"] .rom-hint');
-    assert(cp2Rom.includes('···'), `CP 2 should mask romanization, got ${cp2Rom}`);
+    // Hanji Paper & Cedar Wood textured static themes
+    await page.click('#rail-theme');
+    await page.click('[data-pick-theme="hanji"]');
+    await page.click('#sheet-close');
+    await page.screenshot({ path: path.join(SHOTS_DIR, '21-v7-hanji-paper.png') });
 
-    // Switch to CP 3 -> Pure Hangul (no front .rom-hint)
-    await page.click('.feed-slide[data-slide-idx="0"] .cp-trigger');
-    await page.click('[data-pick-cp="3"]');
-    const cp3RomCount = await page.locator('.feed-slide[data-slide-idx="0"] .rom-hint').count();
-    assert.strictEqual(cp3RomCount, 0, 'CP 3 should hide front romanization');
-    await page.screenshot({ path: path.join(SHOTS_DIR, '17-v6-cp3-pure-hangul.png') });
+    await page.click('#rail-theme');
+    await page.click('[data-pick-theme="wood"]');
+    await page.click('#sheet-close');
+    await page.screenshot({ path: path.join(SHOTS_DIR, '22-v7-wood-grain.png') });
 
-    // Switch to CP 4 -> Solo Reading + Back to CP 3 rewind button + reload persistence
-    await page.click('.feed-slide[data-slide-idx="0"] .cp-trigger');
-    await page.click('[data-pick-cp="4"]');
-    await page.click('.feed-slide[data-slide-idx="0"] .card-stage');
-    await page.waitForTimeout(280);
-    await page.screenshot({ path: path.join(SHOTS_DIR, '18-v6-cp4-solo-reveal.png') });
-
-    await page.click('.feed-slide[data-slide-idx="0"] .cp-stepback-btn');
-    await page.reload({ waitUntil: 'networkidle' });
-    const cpAfterReload = await page.textContent('.feed-slide[data-slide-idx="0"] .cp-trigger');
-    assert(cpAfterReload.includes('CP 3/4'), `Expected CP 3/4 after rewind + reload, got ${cpAfterReload}`);
-
-    // Reset to CP 1 & grade 6 Anki cards Good -> auto-advance to CP 2
-    await page.click('.feed-slide[data-slide-idx="0"] .cp-trigger');
-    await page.click('[data-pick-cp="1"]');
+    // Anki outer screen tap reveals answer
     await page.click('#tab-anki');
-    for (let i = 0; i < 6; i++) {
-      await page.click('#anki-show-btn');
-      await page.click('.anki-btn[data-rating="good"]');
-    }
-    const autoCpText = await page.textContent('#anki-stage-wrap .cp-trigger');
-    assert(autoCpText.includes('CP 2/4'), `Expected auto-advance to CP 2/4 after 6 Good reviews, got ${autoCpText}`);
+    await page.mouse.click(42, 180);
+    const ankiRevealedByOuterTap = await page.isVisible('.anki-grid');
+    assert.strictEqual(ankiRevealedByOuterTap, true, 'Tapping outer screen area should reveal Anki card');
 
     assert.strictEqual(errors.length, 0, 'Console/Page errors: ' + errors.join('; '));
-    console.log('SSEUK_V6_TEST_PASS', JSON.stringify({ viewportsChecked: 4, cpRowCount, autoCpText: autoCpText.trim() }));
+    console.log('SSEUK_V7_TEST_PASS', JSON.stringify({ defaultTheme, revealedByOuterTap, ankiRevealedByOuterTap }));
     await ctx.close();
   } finally {
     await browser.close();

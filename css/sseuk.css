@@ -17,41 +17,76 @@
   --safe-bottom: env(safe-area-inset-bottom, 0px);
 }
 
-/* Static Minimal Themes */
+/* Patterned & Textured Static Themes */
 [data-theme="obsidian"] {
-  --bg: #0a0a0e;
-  --bg-grad: radial-gradient(circle at 50% 35%, #16161f 0%, #0a0a0e 76%);
+  /* Sumi Linen: deep charcoal ink with fine woven linen cross-hatch */
+  --bg: #0c0c10;
+  --bg-grad:
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.025) 0 1px, transparent 1px 4px),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.022) 0 1px, transparent 1px 4px),
+    radial-gradient(circle at 50% 30%, #191922 0%, #09090c 78%);
 }
-[data-theme="midnight"] {
-  --bg: #081221;
-  --bg-grad: radial-gradient(circle at 50% 25%, #102946 0%, #081221 76%);
+
+[data-theme="slate"] {
+  /* Changsal Slate: deep midnight indigo with traditional Korean window lattice */
+  --bg: #0b1220;
+  --bg-grad:
+    repeating-linear-gradient(0deg, rgba(148, 163, 184, 0.065) 0 1px, transparent 1px 44px),
+    repeating-linear-gradient(90deg, rgba(148, 163, 184, 0.065) 0 1px, transparent 1px 44px),
+    repeating-linear-gradient(0deg, rgba(148, 163, 184, 0.025) 0 1px, transparent 1px 11px),
+    radial-gradient(circle at 50% 25%, #13223d 0%, #090f1c 78%);
 }
-[data-theme="reef"] {
-  --bg: #071e23;
-  --bg-grad: radial-gradient(circle at 50% 25%, #0e3d48 0%, #071e23 78%);
+
+[data-theme="celadon"] {
+  /* Goryeo Celadon: jade-green ceramic glaze with subtle craquelure lines */
+  --bg: #102320;
+  --bg-grad:
+    linear-gradient(128deg, transparent 48%, rgba(167, 243, 208, 0.04) 49%, transparent 50%),
+    linear-gradient(28deg, transparent 48%, rgba(167, 243, 208, 0.035) 49%, transparent 50%),
+    radial-gradient(circle at 45% 28%, #1d443d 0%, #0d1d1a 78%);
+  background-size: 96px 96px, 128px 128px, 100% 100%;
 }
-[data-theme="matcha"] {
-  --bg: #0e1c15;
-  --bg-grad: radial-gradient(circle at 50% 28%, #1c3a2b 0%, #0d1812 78%);
+
+[data-theme="wood"] {
+  /* Cedar Wood: warm dark smoked cedar grain */
+  --bg: #18110c;
+  --bg-grad:
+    repeating-linear-gradient(88deg, rgba(214, 158, 102, 0.035) 0 2px, transparent 2px 7px, rgba(0, 0, 0, 0.14) 7px 11px),
+    repeating-linear-gradient(92deg, rgba(255, 224, 185, 0.022) 0 1px, transparent 1px 17px),
+    radial-gradient(circle at 50% 30%, #2c1d13 0%, #140d09 80%);
 }
-[data-theme="cream"],
+
+[data-theme="hanji"],
 [data-theme="rose"] {
-  --surface: rgba(20, 20, 28, 0.05);
-  --surface-strong: rgba(255, 252, 245, 0.97);
-  --border: rgba(20, 20, 28, 0.10);
-  --ink: #16161d;
-  --muted: rgba(22, 22, 29, 0.65);
-  --faint: rgba(22, 22, 29, 0.45);
-  --cyan: #16161d;
-  --shadow-svg: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.12));
+  --surface: rgba(24, 20, 16, 0.055);
+  --surface-strong: rgba(252, 248, 240, 0.97);
+  --border: rgba(24, 20, 16, 0.11);
+  --ink: #1a1714;
+  --muted: rgba(26, 23, 20, 0.66);
+  --faint: rgba(26, 23, 20, 0.46);
+  --cyan: #1a1714;
+  --shadow-svg: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.10));
 }
-[data-theme="cream"] {
-  --bg: #f6f1e7;
-  --bg-grad: radial-gradient(circle at 50% 28%, #fffdf8 0%, #ede4d3 80%);
+
+[data-theme="hanji"] {
+  /* Traditional Korean Mulberry Hanji Paper */
+  --bg: #f1e9da;
+  --bg-grad:
+    radial-gradient(rgba(120, 95, 65, 0.09) 1px, transparent 1px),
+    repeating-linear-gradient(24deg, rgba(140, 110, 75, 0.035) 0 1px, transparent 1px 18px),
+    repeating-linear-gradient(-38deg, rgba(140, 110, 75, 0.025) 0 1px, transparent 1px 24px),
+    radial-gradient(circle at 50% 25%, #fcf8ef 0%, #e9decb 82%);
+  background-size: 22px 22px, 100% 100%, 100% 100%, 100% 100%;
 }
+
 [data-theme="rose"] {
-  --bg: #f8ecef;
-  --bg-grad: radial-gradient(circle at 50% 28%, #fff7f9 0%, #efd6de 80%);
+  /* Washi Rose Paper */
+  --bg: #f5e7ec;
+  --bg-grad:
+    radial-gradient(rgba(155, 75, 100, 0.08) 1px, transparent 1px),
+    repeating-linear-gradient(16deg, rgba(170, 80, 110, 0.03) 0 1px, transparent 1px 20px),
+    radial-gradient(circle at 50% 25%, #fff6f9 0%, #edd5de 82%);
+  background-size: 24px 24px, 100% 100%, 100% 100%;
 }
 
 /* Living Canvas Scene Base Gradients */
@@ -252,6 +287,7 @@ button {
   align-items: center;
   justify-content: center;
   padding: 64px 76px 116px 76px;
+  cursor: pointer;
 }
 
 .anki-stage-wrap {
@@ -265,6 +301,7 @@ button {
   align-items: center;
   justify-content: center;
   padding: 64px 76px 104px 76px;
+  cursor: pointer;
 }
 
 /* Center Hangul Stage */
@@ -358,7 +395,7 @@ button {
   background: rgba(255, 255, 255, 0.10);
 }
 
-[data-theme="cream"] .cp-row.active,
+[data-theme="hanji"] .cp-row.active,
 [data-theme="rose"] .cp-row.active {
   background: rgba(22, 22, 29, 0.08);
 }
@@ -547,7 +584,7 @@ button {
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
 }
 
-[data-theme="cream"] .rail-btn .rail-label,
+[data-theme="hanji"] .rail-btn .rail-label,
 [data-theme="rose"] .rail-btn .rail-label {
   text-shadow: none;
 }
@@ -698,7 +735,7 @@ button {
 .anki-btn[data-rating="hard"] strong { color: var(--gold); }
 .anki-btn[data-rating="good"] strong { color: var(--good); }
 .anki-btn[data-rating="easy"] strong { color: var(--ink); }
-[data-theme="cream"] .anki-btn[data-rating="hard"] strong,
+[data-theme="hanji"] .anki-btn[data-rating="hard"] strong,
 [data-theme="rose"] .anki-btn[data-rating="hard"] strong { color: #a67100; }
 
 /* Double-tap Heart Burst */
@@ -835,7 +872,7 @@ button {
   background: rgba(255, 255, 255, 0.10);
 }
 
-[data-theme="cream"] .tier-card.selected,
+[data-theme="hanji"] .tier-card.selected,
 [data-theme="rose"] .tier-card.selected {
   background: rgba(22, 22, 29, 0.08);
 }

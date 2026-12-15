@@ -214,7 +214,7 @@
       tier: 'complete_beginner',
       stageId: 'cb-vowels',
       mode: 'scroll', // 'scroll' | 'anki'
-      theme: 'obsidian',
+      theme: 'snow-dyn',
       muted: false,
       autoSpeak: false,
       streak: 0,
