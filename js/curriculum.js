@@ -66,16 +66,16 @@
   ];
 
   const STAGES = [
-    { id: 'cb-vowels', tier: 'complete_beginner', title: 'Basic Vowels', handle: '@hangul.vowels', tag: '#hangul #vowels' },
-    { id: 'cb-consonants', tier: 'complete_beginner', title: 'Basic Consonants', handle: '@hangul.consonants', tag: '#hangul #consonants' },
-    { id: 'cb-blocks', tier: 'complete_beginner', title: 'First Blocks & Loanwords', handle: '@hangul.blocks', tag: '#hangul #reading' },
-    { id: 'cb-batchim', tier: 'complete_beginner', title: 'Tense & Batchim', handle: '@hangul.batchim', tag: '#hangul #batchim' },
-    { id: 'beg-survival', tier: 'beginner', title: 'Survival Essentials', handle: '@korean.survival', tag: '#survival #a1' },
-    { id: 'beg-daily', tier: 'beginner', title: 'Cafe, Food & Transit', handle: '@korean.daily', tag: '#daily #cafe' },
-    { id: 'med-verbs', tier: 'medium', title: 'Core Verbs & Feelings', handle: '@korean.verbs', tag: '#verbs #a2' },
-    { id: 'med-patterns', tier: 'medium', title: 'A2–B1 Grammar Patterns', handle: '@korean.patterns', tag: '#grammar #patterns' },
-    { id: 'adv-natural', tier: 'advanced', title: 'Natural Talk & Nuance', handle: '@korean.natural', tag: '#slang #natural' },
-    { id: 'adv-idioms', tier: 'advanced', title: 'Idioms & Real Signs', handle: '@korean.idioms', tag: '#idioms #b2' }
+    { id: 'cb-vowels', tier: 'complete_beginner', short: 'Vowels', title: 'Basic Vowels', handle: '@hangul.vowels', tag: '#hangul #vowels' },
+    { id: 'cb-consonants', tier: 'complete_beginner', short: 'Consonants', title: 'Basic Consonants', handle: '@hangul.consonants', tag: '#hangul #consonants' },
+    { id: 'cb-blocks', tier: 'complete_beginner', short: 'Blocks', title: 'First Blocks & Loanwords', handle: '@hangul.blocks', tag: '#hangul #reading' },
+    { id: 'cb-batchim', tier: 'complete_beginner', short: 'Batchim', title: 'Tense & Batchim', handle: '@hangul.batchim', tag: '#hangul #batchim' },
+    { id: 'beg-survival', tier: 'beginner', short: 'Survival', title: 'Survival Essentials', handle: '@korean.survival', tag: '#survival #a1' },
+    { id: 'beg-daily', tier: 'beginner', short: 'Daily', title: 'Cafe, Food & Transit', handle: '@korean.daily', tag: '#daily #cafe' },
+    { id: 'med-verbs', tier: 'medium', short: 'Verbs', title: 'Core Verbs & Feelings', handle: '@korean.verbs', tag: '#verbs #a2' },
+    { id: 'med-patterns', tier: 'medium', short: 'Patterns', title: 'A2–B1 Grammar Patterns', handle: '@korean.patterns', tag: '#grammar #patterns' },
+    { id: 'adv-natural', tier: 'advanced', short: 'Natural', title: 'Natural Talk & Nuance', handle: '@korean.natural', tag: '#slang #natural' },
+    { id: 'adv-idioms', tier: 'advanced', short: 'Idioms', title: 'Idioms & Real Signs', handle: '@korean.idioms', tag: '#idioms #b2' }
   ];
 
   function c(id, stage, ko, rom, en, ex, exEn, tip) {
@@ -422,22 +422,22 @@
 
     const comments = [
       {
-        handle: '@sseuk.meaning',
+        stamp: '뜻',
         tag: registerMap[card.stage] || tier.label,
-        title: 'Meaning & Register',
-        body: '"' + card.en + '" — from ' + tier.label + ' (' + stage.title + ').'
+        title: 'Meaning',
+        body: '"' + card.en + '" — ' + tier.label + ' · ' + stage.title + '.'
       },
       {
-        handle: '@sseuk.sound',
+        stamp: '음',
         tag: card.rom,
-        title: 'Pronunciation Guide',
+        title: 'Pronunciation',
         body: soundRules.join(' '),
         speakText: card.ko
       },
       {
-        handle: '@sseuk.jamo',
+        stamp: '글',
         tag: parts.length + ' unit' + (parts.length === 1 ? '' : 's'),
-        title: 'Syllable Anatomy',
+        title: 'Letter Breakdown',
         body: jamoSummary,
         parts: parts
       }
@@ -445,9 +445,9 @@
 
     if (card.ex || card.tip) {
       comments.push({
-        handle: '@sseuk.usage',
-        tag: 'In Context',
-        title: 'Usage & Memory Hook',
+        stamp: '예',
+        tag: 'Example',
+        title: 'In Context',
         body: (card.ex ? card.ex + (card.exEn ? ' (' + card.exEn + ')' : '') + '. ' : '') + (card.tip || '')
       });
     }

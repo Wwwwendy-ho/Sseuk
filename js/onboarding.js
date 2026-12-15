@@ -23,14 +23,13 @@
       container.innerHTML =
         '<div class="modal-card" role="dialog" aria-modal="true" aria-label="Choose your Korean level">' +
           '<div class="modal-head">' +
-            '<h2 class="modal-title">Welcome to Sseuk (쓱)</h2>' +
-            '<span class="tier-badge">HANGUL → FLUENT</span>' +
+            '<h2 class="modal-title">Sseuk · 쓱</h2>' +
           '</div>' +
-          '<p class="modal-sub">Pick your starting level, or take a 30-second quiz to narrow down your exact stage.</p>' +
+          '<p class="modal-sub">Where should we start?</p>' +
           '<div class="tier-grid">' + tiersHtml + '</div>' +
           '<div class="cta-row">' +
-            '<button type="button" class="btn-secondary" id="ob-quiz-btn">30s Placement Quiz</button>' +
-            '<button type="button" class="btn-primary" id="ob-start-btn">Start Learning</button>' +
+            '<button type="button" class="btn-secondary" id="ob-quiz-btn">Quick 30s quiz</button>' +
+            '<button type="button" class="btn-primary" id="ob-start-btn">Start</button>' +
           '</div>' +
         '</div>';
 

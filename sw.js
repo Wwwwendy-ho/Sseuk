@@ -1,17 +1,17 @@
-const CACHE_NAME = 'sseuk-v4';
+const CACHE_NAME = 'sseuk-v5';
 const ASSETS = [
   './',
   './index.html',
-  './css/sseuk.css?v=4',
-  './js/fsrs.js?v=4',
-  './js/curriculum.js?v=4',
-  './js/onboarding.js?v=4',
-  './js/scenes.js?v=4',
-  './js/app.js?v=4',
+  './css/sseuk.css?v=5',
+  './js/fsrs.js?v=5',
+  './js/curriculum.js?v=5',
+  './js/onboarding.js?v=5',
+  './js/scenes.js?v=5',
+  './js/app.js?v=5',
   './manifest.webmanifest',
-  './icons/icon-180.png?v=4',
-  './icons/icon-192.png?v=4',
-  './icons/icon-512.png?v=4'
+  './icons/icon-180.png?v=5',
+  './icons/icon-192.png?v=5',
+  './icons/icon-512.png?v=5'
 ];
 
 self.addEventListener('install', (event) => {
@@ -34,7 +34,6 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-// Network-first so GitHub Pages updates appear immediately when online, with offline cache fallback
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   event.respondWith(

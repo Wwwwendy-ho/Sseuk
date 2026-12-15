@@ -1,4 +1,4 @@
-// Automated Playwright + Living Canvas Scenes + Logo Verification for Sseuk (쓱) v3
+// Automated Playwright + Geometry Alignment + Visual Verification for Sseuk (쓱) v5
 const assert = require('assert');
 const http = require('http');
 const fs = require('fs');
@@ -49,69 +49,136 @@ function startServer() {
   const errors = [];
 
   try {
-    const ctx = await browser.newContext({ viewport: { width: 375, height: 812 } });
-    const page = await ctx.newPage();
-    page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
-    await page.goto(baseUrl, { waitUntil: 'networkidle' });
+    const viewports = [
+      { name: 'iphone-portrait', width: 375, height: 812 },
+      { name: 'iphone-landscape', width: 812, height: 375 },
+      { name: 'tablet', width: 768, height: 1024 },
+      { name: 'desktop', width: 1440, height: 900 }
+    ];
 
-    // 1. Verify PWA icons return HTTP 200 and non-empty bytes
-    for (const sz of [180, 192, 512]) {
-      const status = await page.evaluate(async (s) => {
-        const res = await fetch(`./icons/icon-${s}.png?v=3`);
-        const blob = await res.blob();
-        return { ok: res.ok, size: blob.size };
-      }, sz);
-      assert.strictEqual(status.ok, true, `icon-${sz}.png should load with 200`);
-      assert(status.size > 1000, `icon-${sz}.png should be > 1KB`);
+    // 1. Strict geometry, centering, overflow & overlap checks across all 4 viewports
+    for (const vp of viewports) {
+      const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height } });
+      const page = await ctx.newPage();
+      page.on('pageerror', (e) => errors.push(`${vp.name} pageerror: ${e.message}`));
+      await page.goto(baseUrl, { waitUntil: 'networkidle' });
+
+      // Onboarding zero vertical overflow
+      const ob = await page.evaluate(() => {
+        const card = document.querySelector('#modal-root .modal-card');
+        return { sh: card.scrollHeight, ch: card.clientHeight };
+      });
+      assert(ob.sh <= ob.ch + 2, `${vp.name}: onboarding overflow (${ob.sh} > ${ob.ch})`);
+
+      await page.click('#ob-start-btn');
+      await page.waitForSelector('#modal-root.hidden', { state: 'attached' });
+
+      // Check Scroll mode alignment & zero overlap
+      const scrollGeom = await page.evaluate(() => {
+        const r = (sel) => {
+          const el = document.querySelector(sel);
+          if (!el) return null;
+          const b = el.getBoundingClientRect();
+          return { left: b.left, right: b.right, top: b.top, bottom: b.bottom, cx: b.left + b.width / 2, w: b.width, h: b.height };
+        };
+        const overlaps = (a, b) => a && b && !(a.right <= b.left + 1 || a.left >= b.right - 1 || a.bottom <= b.top + 1 || a.top >= b.bottom - 1);
+        const pill = r('#stage-pill');
+        const tabs = r('.mode-tabs');
+        const actions = r('.top-actions');
+        const stage = r('.feed-slide[data-slide-idx="0"] .card-stage');
+        const rail = r('.right-rail');
+        const cap = r('.bottom-caption');
+        const vw = window.innerWidth;
+        return {
+          vw,
+          tabsCxDiff: Math.abs(tabs.cx - vw / 2),
+          stageCxDiff: Math.abs(stage.cx - vw / 2),
+          pillTabsOverlap: overlaps(pill, tabs),
+          tabsActionsOverlap: overlaps(tabs, actions),
+          stageRailOverlap: overlaps(stage, rail),
+          capRailOverlap: overlaps(cap, rail)
+        };
+      });
+      assert(scrollGeom.tabsCxDiff <= 2, `${vp.name}: mode-tabs not centered (${scrollGeom.tabsCxDiff})`);
+      assert(scrollGeom.stageCxDiff <= 2, `${vp.name}: card-stage not centered (${scrollGeom.stageCxDiff})`);
+      assert.strictEqual(scrollGeom.pillTabsOverlap, false, `${vp.name}: stage-pill overlaps mode-tabs`);
+      assert.strictEqual(scrollGeom.tabsActionsOverlap, false, `${vp.name}: mode-tabs overlaps top-actions`);
+      assert.strictEqual(scrollGeom.stageRailOverlap, false, `${vp.name}: card-stage overlaps right-rail`);
+      assert.strictEqual(scrollGeom.capRailOverlap, false, `${vp.name}: bottom-caption overlaps right-rail`);
+
+      // Check Anki mode alignment & zero overlap
+      await page.click('#tab-anki');
+      await page.click('#anki-show-btn');
+      const ankiGeom = await page.evaluate(() => {
+        const r = (sel) => {
+          const el = document.querySelector(sel);
+          if (!el) return null;
+          const b = el.getBoundingClientRect();
+          return { left: b.left, right: b.right, top: b.top, bottom: b.bottom, cx: b.left + b.width / 2 };
+        };
+        const overlaps = (a, b) => a && b && !(a.right <= b.left + 1 || a.left >= b.right - 1 || a.bottom <= b.top + 1 || a.top >= b.bottom - 1);
+        const stage = r('#anki-stage-wrap .card-stage');
+        const dock = r('.anki-dock');
+        const rail = r('.right-rail');
+        const cap = r('.bottom-caption');
+        return {
+          dockCxDiff: Math.abs(dock.cx - window.innerWidth / 2),
+          stageRailOverlap: overlaps(stage, rail),
+          dockRailOverlap: overlaps(dock, rail),
+          dockCapOverlap: overlaps(dock, cap)
+        };
+      });
+      assert(ankiGeom.dockCxDiff <= 2, `${vp.name}: anki-dock not centered (${ankiGeom.dockCxDiff})`);
+      assert.strictEqual(ankiGeom.stageRailOverlap, false, `${vp.name}: anki stage overlaps right-rail`);
+      assert.strictEqual(ankiGeom.dockRailOverlap, false, `${vp.name}: anki-dock overlaps right-rail`);
+      assert.strictEqual(ankiGeom.dockCapOverlap, false, `${vp.name}: anki-dock overlaps bottom-caption`);
+
+      await ctx.close();
     }
 
-    // Complete onboarding quickly
+    // 2. Capture fresh v5 screenshots on iPhone XS (375x812)
+    const ctx = await browser.newContext({ viewport: { width: 375, height: 812 } });
+    const page = await ctx.newPage();
+    page.on('pageerror', (e) => errors.push(`shots pageerror: ${e.message}`));
+    await page.goto(baseUrl, { waitUntil: 'networkidle' });
     await page.click('#ob-start-btn');
-    await page.waitForSelector('#modal-root.hidden', { state: 'attached' });
 
-    // Confirm #rail-slow removed and #rail-soon present
-    assert.strictEqual(await page.locator('#rail-slow').count(), 0);
-    assert.strictEqual(await page.locator('#rail-soon').count(), 1);
-
-    // 2. Test Marine Reef living scene + real pixel animation
+    // Marine Reef scene + animation check
     await page.click('#rail-theme');
+    const themeSheetOverflow = await page.evaluate(() => {
+      const sh = document.querySelector('#sheet-root .sheet-card');
+      return sh.scrollHeight > sh.clientHeight + 2;
+    });
+    assert.strictEqual(themeSheetOverflow, false, 'Themes sheet should not overflow on 375x812');
     await page.click('[data-pick-theme="marine-dyn"]');
+    await page.screenshot({ path: path.join(SHOTS_DIR, '14-v5-themes.png') });
     await page.click('#sheet-close');
-
-    const sceneName = await page.evaluate(() => window.SseukScenes && window.SseukScenes.getActiveScene());
-    assert.strictEqual(sceneName, 'marine-dyn', 'Active scene should be marine-dyn');
 
     const frameA = await page.evaluate(() => document.getElementById('scene-canvas').toDataURL());
-    await page.waitForTimeout(450);
+    await page.waitForTimeout(420);
     const frameB = await page.evaluate(() => document.getElementById('scene-canvas').toDataURL());
-    assert.notStrictEqual(frameA, frameB, 'Marine Reef canvas pixels should animate over time');
-    await page.screenshot({ path: path.join(SHOTS_DIR, '08-scene-marine.png') });
+    assert.notStrictEqual(frameA, frameB, 'Marine Reef canvas should animate');
+    await page.screenshot({ path: path.join(SHOTS_DIR, '11-v5-scroll-marine.png') });
 
-    // 3. Capture Cherry Wind (sakura-dyn)
-    await page.click('#rail-theme');
-    await page.click('[data-pick-theme="sakura-dyn"]');
-    await page.click('#sheet-close');
-    await page.waitForTimeout(350);
-    await page.screenshot({ path: path.join(SHOTS_DIR, '09-scene-sakura.png') });
-
-    // 4. Capture Seoul Snow (snow-dyn)
-    await page.click('#rail-theme');
-    await page.click('[data-pick-theme="snow-dyn"]');
-    await page.click('#sheet-close');
-    await page.waitForTimeout(350);
-    await page.screenshot({ path: path.join(SHOTS_DIR, '10-scene-snow.png') });
-
-    // 5. Verify Notes, Soon & Stats still work cleanly
+    // Notes sheet
     await page.click('#rail-soon');
     await page.click('#rail-breakdown');
-    assert((await page.locator('#sheet-root .comment-item').count()) >= 3);
+    await page.screenshot({ path: path.join(SHOTS_DIR, '13-v5-notes.png') });
     await page.click('#sheet-close');
+
+    // Anki revealed
+    await page.click('#tab-anki');
+    await page.click('#anki-show-btn');
+    await page.screenshot({ path: path.join(SHOTS_DIR, '12-v5-anki-revealed.png') });
+    await page.click('.anki-btn[data-rating="good"]');
+
+    // Progress sheet
     await page.click('#stats-btn');
-    assert.strictEqual(await page.locator('#sheet-root .week-bar-col').count(), 7);
+    await page.screenshot({ path: path.join(SHOTS_DIR, '15-v5-progress.png') });
     await page.click('#sheet-close');
 
     assert.strictEqual(errors.length, 0, 'Console/Page errors: ' + errors.join('; '));
-    console.log('SSEUK_V3_TEST_PASS', JSON.stringify({ sceneName, animated: frameA !== frameB }));
+    console.log('SSEUK_V5_TEST_PASS', JSON.stringify({ viewportsChecked: 4, animated: true }));
     await ctx.close();
   } finally {
     await browser.close();

@@ -123,9 +123,13 @@
   function updateChrome() {
     const stage = C.getStage(state.stageId);
     const tier = C.getTier(stage.tier);
-    els.stagePill.textContent = drillSoonMode
-      ? '⏱ Review Soon Drill ▾'
-      : (tier.badge + ' · ' + stage.title + ' ▾');
+    const labelText = drillSoonMode
+      ? 'Review Soon'
+      : (tier.badge.replace(' ', '') + ' · ' + (stage.short || stage.title));
+
+    els.stagePill.innerHTML =
+      '<span class="stage-pill-text">' + labelText + '</span>' +
+      '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"/></svg>';
 
     els.tabScroll.classList.toggle('active', state.mode === 'scroll');
     els.tabAnki.classList.toggle('active', state.mode === 'anki');
@@ -134,8 +138,8 @@
 
     els.muteBtn.setAttribute('aria-label', state.muted ? 'Unmute sound' : 'Mute sound');
     els.muteBtn.innerHTML = state.muted
-      ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 5L6 9H2v6h4l5 4V5z"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>'
-      : '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>';
+      ? '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 5L6 9H2v6h4l5 4V5z"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>'
+      : '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>';
 
     const card = currentCard();
     const rec = card ? (state.cards[card.id] || {}) : {};
@@ -157,8 +161,8 @@
       : (activeSlideIdx + 1) + '/' + feedItems.length;
 
     els.captionHandle.textContent = (drillSoonMode ? '@review.soon' : stage.handle) + ' · ' + pos;
-    els.captionTags.textContent = stage.tag + (state.streak > 0 ? ' · 🔥' + state.streak : '');
-    els.captionAudio.textContent = card ? '♫ ' + card.ko + ' · Tap to hear' : '♫ Micro-Poll · Tap an option';
+    els.captionTags.textContent = stage.tag + (state.streak > 0 ? ' · ' + state.streak + ' streak' : '');
+    els.captionAudio.textContent = card ? '♪ ' + card.ko + ' · Tap to hear' : '♪ Quick Check';
   }
 
   function showToast(text) {
@@ -174,7 +178,7 @@
     F.recordReviewEvent(state, card, rating);
     if (state.streak === 10 || state.streak === 25 || (state.streak > 25 && state.streak % 25 === 0)) {
       F.playChime('streak', state.muted);
-      showToast('🔥 ' + state.streak + ' Streak!');
+      showToast(state.streak + ' streak');
     }
     F.saveState(state);
   }
@@ -218,7 +222,7 @@
       const prev = state.cards[card.id] || {};
       state.cards[card.id] = Object.assign({}, prev, { due: Date.now() + 5 * 60000 });
       F.playChime('tap', state.muted);
-      showToast('⏱ Queued to review soon');
+      showToast('Queued for Review Soon');
       if (state.mode === 'scroll') {
         const insertAt = Math.min(feedItems.length, activeSlideIdx + 3);
         feedItems.splice(insertAt, 0, { type: 'card', card: card, revealed: false });
@@ -241,7 +245,7 @@
         const p = item.poll;
         slide.innerHTML =
           '<div class="poll-card">' +
-            '<span class="stage-badge">QUICK CHECK</span>' +
+            '<span class="stage-eyebrow">Quick Check</span>' +
             '<div class="en-gloss">' + p.prompt + '</div>' +
             '<div class="poll-options">' +
               '<button type="button" class="poll-btn" data-choice="a"><span class="poll-ko">' + p.a.ko + '</span><span class="poll-sub">' + p.a.sub + '</span></button>' +
@@ -274,15 +278,15 @@
         const isLong = card.ko.length >= 6;
         slide.innerHTML =
           '<div class="card-stage" data-card-id="' + card.id + '">' +
-            '<span class="stage-badge">' + (drillSoonMode ? 'REVIEW SOON' : stage.title.toUpperCase()) + '</span>' +
+            '<span class="stage-eyebrow">' + (drillSoonMode ? 'Review Soon' : stage.title) + '</span>' +
             '<div class="ko-hero ' + (isLong ? 'long-phrase' : '') + '">' + card.ko + '</div>' +
             '<div class="rom-hint">' + card.rom + '</div>' +
-            '<div class="tap-prompt ' + (item.revealed ? 'hidden' : '') + '">Tap to reveal meaning · Double-tap ♥</div>' +
+            '<div class="tap-prompt ' + (item.revealed ? 'hidden' : '') + '">Tap to reveal</div>' +
             '<div class="reveal-box ' + (item.revealed ? '' : 'hidden') + '">' +
               '<div class="en-gloss">' + card.en + '</div>' +
               (card.ex ? '<div class="ex-ko">' + card.ex + '</div>' : '') +
               (card.exEn ? '<div class="ex-en">' + card.exEn + '</div>' : '') +
-              (card.tip ? '<div class="tip-line">💡 ' + card.tip + '</div>' : '') +
+              (card.tip ? '<div class="tip-line">' + card.tip + '</div>' : '') +
             '</div>' +
           '</div>';
 
@@ -323,7 +327,7 @@
 
     els.ankiWrap.innerHTML =
       '<div class="card-stage" id="anki-card-tap">' +
-        '<span class="stage-badge">' + (drillSoonMode ? 'REVIEW SOON' : 'FSRS-6 · ' + stage.title.toUpperCase()) + '</span>' +
+        '<span class="stage-eyebrow">' + (drillSoonMode ? 'Review Soon' : stage.title) + '</span>' +
         '<div class="ko-hero ' + (isLong ? 'long-phrase' : '') + '">' + card.ko + '</div>' +
         '<div class="rom-hint">' + (ankiRevealed ? card.rom : 'Tap card or Show Answer') + '</div>' +
         (ankiRevealed
@@ -331,7 +335,7 @@
               '<div class="en-gloss">' + card.en + '</div>' +
               (card.ex ? '<div class="ex-ko">' + card.ex + '</div>' : '') +
               (card.exEn ? '<div class="ex-en">' + card.exEn + '</div>' : '') +
-              (card.tip ? '<div class="tip-line">💡 ' + card.tip + '</div>' : '') +
+              (card.tip ? '<div class="tip-line">' + card.tip + '</div>' : '') +
             '</div>'
           : '') +
       '</div>' +
@@ -377,7 +381,7 @@
   }
 
   function openSheet(html) {
-    els.sheetRoot.innerHTML = '<div class="sheet-card" role="dialog" aria-modal="true">' + html + '</div>';
+    els.sheetRoot.innerHTML = '<div class="sheet-card" role="dialog" aria-modal="true"><div class="sheet-grabber"></div>' + html + '</div>';
     els.sheetRoot.classList.remove('hidden');
   }
 
@@ -394,7 +398,7 @@
     const commentsHtml = comments.map(function (cm) {
       const jamoHtml = cm.parts && cm.parts.length
         ? '<div class="jamo-list">' + cm.parts.map(function (p) {
-            const desc = p.isBlock ? (p.L + ' + ' + p.V + (p.T ? ' + ' + p.T : '')) : 'Jamo';
+            const desc = p.isBlock ? (p.L + ' + ' + p.V + (p.T ? ' + ' + p.T : '')) : 'Letter';
             return (
               '<div class="jamo-chip">' +
                 '<span class="jamo-char">' + p.ch + '</span>' +
@@ -406,13 +410,16 @@
         : '';
 
       const speakHtml = cm.speakText
-        ? '<button type="button" class="comment-speak-btn" data-speak-ko="' + cm.speakText + '">🔊 Hear Pronunciation</button>'
+        ? '<button type="button" class="comment-speak-btn" data-speak-ko="' + cm.speakText + '">' +
+            '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>' +
+            '<span>Listen</span>' +
+          '</button>'
         : '';
 
       return (
         '<div class="comment-item">' +
           '<div class="comment-head">' +
-            '<span class="comment-handle">' + cm.handle + ' · ' + cm.title + '</span>' +
+            '<span class="comment-title-wrap"><span class="comment-stamp">' + cm.stamp + '</span><span class="comment-handle">' + cm.title + '</span></span>' +
             '<span class="comment-tag">' + cm.tag + '</span>' +
           '</div>' +
           '<div class="comment-body">' + cm.body + '</div>' +
@@ -424,8 +431,8 @@
 
     openSheet(
       '<div class="modal-head">' +
-        '<h3 class="modal-title">Card Notes · ' + card.ko + '</h3>' +
-        '<button type="button" class="btn-secondary" style="padding:5px 10px;font-size:12px" id="sheet-close">Done</button>' +
+        '<h3 class="modal-title">' + card.ko + ' · Notes</h3>' +
+        '<button type="button" class="btn-secondary" style="padding:5px 11px;font-size:12px" id="sheet-close">Done</button>' +
       '</div>' +
       '<div class="comment-list">' + commentsHtml + '</div>'
     );
@@ -442,7 +449,7 @@
     const dynHtml = THEMES.filter(function (t) { return t.dynamic; }).map(function (t) {
       return (
         '<button type="button" class="theme-swatch ' + (state.theme === t.id ? 'active' : '') + '" data-pick-theme="' + t.id + '">' +
-          '<span class="theme-live-badge">LIVE</span>' +
+          '<span class="theme-live-dot" aria-hidden="true"></span>' +
           '<span class="swatch-dot" style="background:' + t.color + '"></span>' +
           '<span>' + t.name + '</span>' +
         '</button>'
@@ -460,12 +467,12 @@
 
     openSheet(
       '<div class="modal-head">' +
-        '<h3 class="modal-title">Themes (Dynamic & Static)</h3>' +
-        '<button type="button" class="btn-secondary" style="padding:5px 10px;font-size:12px" id="sheet-close">Done</button>' +
+        '<h3 class="modal-title">Backgrounds</h3>' +
+        '<button type="button" class="btn-secondary" style="padding:5px 11px;font-size:12px" id="sheet-close">Done</button>' +
       '</div>' +
-      '<div class="theme-section-label">Dynamic Animated</div>' +
+      '<div class="theme-section-label">Animated Scenes</div>' +
       '<div class="theme-grid">' + dynHtml + '</div>' +
-      '<div class="theme-section-label">Static Minimal</div>' +
+      '<div class="theme-section-label">Solid</div>' +
       '<div class="theme-grid">' + staticHtml + '</div>'
     );
 
@@ -484,7 +491,7 @@
       const count = C.getCardsForStage(s.id).length;
       return (
         '<button type="button" class="stage-item ' + (!drillSoonMode && s.id === state.stageId ? 'active' : '') + '" data-pick-stage="' + s.id + '">' +
-          '<span class="tier-badge">' + tier.badge + ' · ' + count + ' CARDS</span>' +
+          '<span class="tier-badge">' + tier.badge + ' · ' + count + ' cards</span>' +
           '<strong>' + s.title + '</strong>' +
           '<span>' + s.handle + '</span>' +
         '</button>'
@@ -493,11 +500,11 @@
 
     openSheet(
       '<div class="modal-head">' +
-        '<h3 class="modal-title">Choose Stage (Hangul → Fluent)</h3>' +
-        '<button type="button" class="btn-secondary" style="padding:5px 10px;font-size:12px" id="sheet-close">Done</button>' +
+        '<h3 class="modal-title">Stages</h3>' +
+        '<button type="button" class="btn-secondary" style="padding:5px 11px;font-size:12px" id="sheet-close">Done</button>' +
       '</div>' +
       '<div class="stage-grid">' + items + '</div>' +
-      '<button type="button" class="btn-secondary" id="retake-quiz-btn">Retake Level / Placement Quiz</button>'
+      '<button type="button" class="btn-secondary" id="retake-quiz-btn">Retake level / placement quiz</button>'
     );
 
     els.sheetRoot.querySelector('#sheet-close').addEventListener('click', closeSheet);
@@ -552,7 +559,7 @@
         (st.mastery.reviewSoonCount > 0
           ? '<button type="button" class="btn-primary" style="padding:8px 12px;font-size:12px" id="drill-soon-btn">Drill Review Soon (' + st.mastery.reviewSoonCount + ')</button>'
           : '')
-      : '<p class="modal-sub">No cards flagged yet. Tap <strong>Soon</strong> or double-tap ♥ on tricky words.</p>';
+      : '<p class="modal-sub">No cards flagged yet. Tap Soon or double-tap ♥ on tricky words.</p>';
 
     const stageRowsHtml = st.stageProgress.slice(0, 6).map(function (sp) {
       return (
@@ -568,15 +575,15 @@
       return (
         '<div class="recent-row">' +
           '<span><strong>' + item.ko + '</strong> · ' + item.en + '</span>' +
-          '<span style="color:var(--cyan);font-weight:700;text-transform:uppercase;font-size:10.5px">' + item.rating + '</span>' +
+          '<span style="color:var(--muted);font-weight:700;text-transform:uppercase;font-size:10.5px">' + item.rating + '</span>' +
         '</div>'
       );
     }).join('');
 
     openSheet(
       '<div class="modal-head">' +
-        '<h3 class="modal-title">Your Sseuk Progress</h3>' +
-        '<button type="button" class="btn-secondary" style="padding:5px 10px;font-size:12px" id="sheet-close">Done</button>' +
+        '<h3 class="modal-title">Progress</h3>' +
+        '<button type="button" class="btn-secondary" style="padding:5px 11px;font-size:12px" id="sheet-close">Done</button>' +
       '</div>' +
       '<div class="insight-banner">' + st.insight + '</div>' +
       '<div class="stats-grid">' +
@@ -584,12 +591,12 @@
         '<div class="stat-box"><strong>' + st.streak + '</strong><span>Streak (Best ' + st.bestStreak + ')</span></div>' +
         '<div class="stat-box"><strong>' + (st.retentionPct !== null ? st.retentionPct + '%' : st.totalReviewed) + '</strong><span>' + (st.retentionPct !== null ? 'Recall Rate' : 'Total Seen') + '</span></div>' +
       '</div>' +
-      '<div class="stats-card">' +
-        '<div class="stats-card-title"><span>7-Day Activity</span><span>' + st.totalReviewed + ' total</span></div>' +
+      '<div class="stats-section">' +
+        '<div class="stats-card-title"><span>Last 7 Days</span><span>' + st.totalReviewed + ' total</span></div>' +
         '<div class="week-chart">' + weekBarsHtml + '</div>' +
       '</div>' +
-      '<div class="stats-card">' +
-        '<div class="stats-card-title"><span>Memory Breakdown</span><span>' + st.mastery.totalCards + ' cards</span></div>' +
+      '<div class="stats-section">' +
+        '<div class="stats-card-title"><span>Memory</span><span>' + st.mastery.totalCards + ' cards</span></div>' +
         '<div class="mastery-bar">' +
           '<div class="mastery-seg mastered" style="width:' + mPct + '%"></div>' +
           '<div class="mastery-seg reviewing" style="width:' + rPct + '%"></div>' +
@@ -603,15 +610,15 @@
           '<span class="legend-item"><i class="legend-dot soon"></i>Soon: ' + st.mastery.reviewSoonCount + '</span>' +
         '</div>' +
       '</div>' +
-      '<div class="stats-card">' +
+      '<div class="stats-section">' +
         '<div class="stats-card-title"><span>Review Soon & Tricky</span></div>' +
         attentionHtml +
       '</div>' +
-      '<div class="stats-card">' +
-        '<div class="stats-card-title"><span>Curriculum Coverage</span></div>' +
+      '<div class="stats-section">' +
+        '<div class="stats-card-title"><span>Stages</span></div>' +
         '<div class="stage-prog-list">' + stageRowsHtml + '</div>' +
       '</div>' +
-      (recentHtml ? '<div class="stats-card"><div class="stats-card-title"><span>Recent Activity</span></div><div class="recent-log">' + recentHtml + '</div></div>' : '') +
+      (recentHtml ? '<div class="stats-section"><div class="stats-card-title"><span>Recent</span></div><div class="recent-log">' + recentHtml + '</div></div>' : '') +
       '<button type="button" class="btn-secondary" id="reset-stats-btn">Reset Progress</button>'
     );
 
