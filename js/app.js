@@ -1175,6 +1175,11 @@
       attentionChips +
       (recentHtml ? '<div class="stats-section"><div class="stats-card-title"><span>Recent</span></div><div class="recent-log">' + recentHtml + '</div></div>' : '') +
       '<div class="stats-section backup-box">' +
+        '<div class="stats-card-title"><span>Offline (Airplane Mode)</span></div>' +
+        '<p class="modal-sub" id="offline-status-text">Checking offline audio cache…</p>' +
+        '<button type="button" class="btn-secondary" id="download-offline-btn">Download all audio for offline</button>' +
+      '</div>' +
+      '<div class="stats-section backup-box">' +
         '<div class="stats-card-title"><span>Backup</span></div>' +
         '<div class="cta-row">' +
           '<button type="button" class="btn-secondary" id="export-backup-btn">Copy code</button>' +
@@ -1221,6 +1226,37 @@
         ankiRevealed = false;
         closeSheet();
         refreshCurrentMode();
+      });
+    }
+
+    const offlineText = els.sheetRoot.querySelector('#offline-status-text');
+    const offlineBtn = els.sheetRoot.querySelector('#download-offline-btn');
+    if (offlineText && offlineBtn && F.getOfflineAudioStatus) {
+      const renderOfflineState = function (res) {
+        if (!res.supported) {
+          offlineText.textContent = 'Offline audio caching unavailable in this browser.';
+          offlineBtn.disabled = true;
+          return;
+        }
+        if (res.cached >= res.total && res.total > 0) {
+          offlineText.textContent = 'Ready for flights · ' + res.cached + '/' + res.total + ' audio clips saved';
+          offlineBtn.textContent = 'All ' + res.total + ' clips ready ✓';
+        } else {
+          offlineText.textContent = res.cached + '/' + res.total + ' audio clips saved (~3 MB)';
+          offlineBtn.textContent = 'Download all audio for offline';
+        }
+      };
+      F.getOfflineAudioStatus().then(renderOfflineState);
+      offlineBtn.addEventListener('click', function () {
+        offlineBtn.disabled = true;
+        offlineBtn.textContent = 'Saving offline audio…';
+        F.downloadAllOfflineAudio(function (done, total) {
+          offlineText.textContent = 'Saving audio ' + done + '/' + total + '…';
+        }).then(function (res) {
+          offlineBtn.disabled = false;
+          renderOfflineState(Object.assign({ supported: true }, res));
+          if (res.cached >= res.total) showToast('Ready for offline use');
+        });
       });
     }
 
@@ -1384,6 +1420,15 @@
     }
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('./sw.js').catch(function () {});
+    }
+    if (navigator.onLine && typeof caches !== 'undefined' && F.getOfflineAudioStatus && F.downloadAllOfflineAudio) {
+      setTimeout(function () {
+        F.getOfflineAudioStatus().then(function (res) {
+          if (res.supported && res.cached < res.total) {
+            F.downloadAllOfflineAudio();
+          }
+        }).catch(function () {});
+      }, 2500);
     }
   }
 

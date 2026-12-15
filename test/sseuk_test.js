@@ -381,11 +381,55 @@ function startServer() {
     assert(dayStreakVal >= 1, 'Calendar dayStreak should be >= 1');
 
     assert.strictEqual(errors.length, 0, 'Console/Page errors: ' + errors.join('; '));
+
+    // 3. True Airplane Mode (Offline) Verification: SW shell + 224 MP3s + 206 byte-range audio
+    const offCtx = await browser.newContext({ viewport: { width: 375, height: 812 } });
+    const offPage = await offCtx.newPage();
+    offPage.on('pageerror', (e) => errors.push(`offline pageerror: ${e.message}`));
+    await offPage.goto(baseUrl, { waitUntil: 'networkidle' });
+    await offPage.click('#ob-zero-btn');
+    await offPage.waitForSelector('#modal-root.hidden', { state: 'attached' });
+    await offPage.evaluate(() => navigator.serviceWorker.ready);
+
+    await offPage.click('#stats-btn');
+    await offPage.click('[data-stats-tab="details"]');
+    await offPage.click('#download-offline-btn');
+    await offPage.waitForFunction(() => {
+      const el = document.getElementById('offline-status-text');
+      return el && el.textContent.includes('224/224');
+    }, { timeout: 25000 });
+    await offPage.screenshot({ path: path.join(SHOTS_DIR, '42-v13-offline-ready.png') });
+    await offPage.click('#sheet-close');
+
+    // Go completely offline and reload
+    await offCtx.setOffline(true);
+    await offPage.reload({ waitUntil: 'domcontentloaded' });
+    await offPage.waitForSelector('#sseuk-app');
+    const offlineAudio = await offPage.evaluate(async () => {
+      const fullRes = await fetch('./audio/v-a.mp3');
+      const fullBlob = await fullRes.blob();
+      const rangeRes = await fetch('./audio/sy-guk.mp3', { headers: { Range: 'bytes=0-1' } });
+      const rangeHeader = rangeRes.headers.get('content-range') || '';
+      return {
+        fullStatus: fullRes.status,
+        fullSize: fullBlob.size,
+        rangeStatus: rangeRes.status,
+        rangeHeader
+      };
+    });
+    assert.strictEqual(offlineAudio.fullStatus, 200, 'Offline full MP3 should return 200');
+    assert(offlineAudio.fullSize > 1000, 'Offline full MP3 should be > 1KB');
+    assert.strictEqual(offlineAudio.rangeStatus, 206, 'Offline ranged MP3 should return 206 Partial Content for iOS Safari');
+    assert(offlineAudio.rangeHeader.startsWith('bytes 0-1/'), `Unexpected Content-Range: ${offlineAudio.rangeHeader}`);
+    await offCtx.close();
+
+    assert.strictEqual(errors.length, 0, 'Console/Page errors (incl offline): ' + errors.join('; '));
     console.log('SSEUK_V8_TEST_PASS', JSON.stringify({
       themesTotal: 18 + 10 + 8,
       challengeListen: challengeSlides.listen,
       dayStreak: dayStreakVal,
-      backupLen: backupCode.length
+      backupLen: backupCode.length,
+      offlineAudio: offlineAudio.rangeStatus
     }));
     await ctx.close();
   } finally {

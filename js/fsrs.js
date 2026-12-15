@@ -551,9 +551,95 @@
     } catch (_) {}
   }
 
+  const AUDIO_CACHE_NAME = 'sseuk-audio-v1';
+
+  function getAudioUrlsForDeck() {
+    const cards = (global.SseukCurriculum && global.SseukCurriculum.CARDS) || [];
+    return cards.map(function (card) {
+      return './audio/' + encodeURIComponent(card.id) + '.mp3';
+    });
+  }
+
+  async function getOfflineAudioStatus() {
+    const urls = getAudioUrlsForDeck();
+    if (typeof caches === 'undefined' || !urls.length) {
+      return { cached: 0, total: urls.length, supported: false };
+    }
+    try {
+      const cache = await caches.open(AUDIO_CACHE_NAME);
+      const keys = await cache.keys();
+      const cachedSet = {};
+      keys.forEach(function (req) {
+        try {
+          const p = new URL(req.url).pathname;
+          cachedSet[p] = true;
+        } catch (_) {}
+      });
+      let cached = 0;
+      urls.forEach(function (u) {
+        try {
+          const p = new URL(u, global.location.href).pathname;
+          if (cachedSet[p]) cached += 1;
+        } catch (_) {}
+      });
+      return { cached: cached, total: urls.length, supported: true };
+    } catch (_) {
+      return { cached: 0, total: urls.length, supported: false };
+    }
+  }
+
+  async function downloadAllOfflineAudio(onProgress) {
+    const urls = getAudioUrlsForDeck();
+    if (typeof caches === 'undefined' || !urls.length) {
+      return { cached: 0, total: urls.length };
+    }
+    try {
+      if (navigator.storage && navigator.storage.persist) {
+        navigator.storage.persist().catch(function () {});
+      }
+      const cache = await caches.open(AUDIO_CACHE_NAME);
+      const keys = await cache.keys();
+      const cachedSet = {};
+      keys.forEach(function (req) {
+        try { cachedSet[new URL(req.url).pathname] = true; } catch (_) {}
+      });
+
+      const missing = [];
+      let done = 0;
+      urls.forEach(function (u) {
+        try {
+          const p = new URL(u, global.location.href).pathname;
+          if (cachedSet[p]) done += 1;
+          else missing.push(u);
+        } catch (_) {}
+      });
+
+      if (onProgress) onProgress(done, urls.length);
+
+      const BATCH = 6;
+      for (let i = 0; i < missing.length; i += BATCH) {
+        const chunk = missing.slice(i, i + BATCH);
+        await Promise.all(chunk.map(async function (u) {
+          try {
+            const res = await fetch(u, { cache: 'no-store' });
+            if (res && res.ok) {
+              await cache.put(u, res);
+              done += 1;
+            }
+          } catch (_) {}
+        }));
+        if (onProgress) onProgress(done, urls.length);
+      }
+      return { cached: done, total: urls.length };
+    } catch (_) {
+      return { cached: 0, total: urls.length };
+    }
+  }
+
   global.SseukFSRS = {
     FSRS_W: FSRS_W,
     CHECKPOINTS: CHECKPOINTS,
+    AUDIO_CACHE_NAME: AUDIO_CACHE_NAME,
     fsrsReview: fsrsReview,
     gradeCardFSRS6: gradeCardFSRS6,
     previewIntervals: previewIntervals,
@@ -570,6 +656,8 @@
     advanceCheckpointProgress: advanceCheckpointProgress,
     maskRomanization: maskRomanization,
     speakKo: speakKo,
-    playChime: playChime
+    playChime: playChime,
+    getOfflineAudioStatus: getOfflineAudioStatus,
+    downloadAllOfflineAudio: downloadAllOfflineAudio
   };
 })(window);

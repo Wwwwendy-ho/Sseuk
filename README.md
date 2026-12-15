@@ -23,9 +23,9 @@ TikTok-style Korean doomscrolling & FSRS-6 Anki PWA — from **Hangul letters & 
 - **10 Craft & Paper Textures**: `Warm Paper`, `Cedar Wood`, `Pale Pine`, `Jade Tile`, `Lattice Slate`, `Charcoal Linen`, `Blush Paper`, `Terracotta`, `Sage Paper`, and `Draft Grid`.
 - **8 Mood Palettes**: `Basalt`, `Twilight`, `Deep Cove`, `Oat Latte`, `Lilac Mist`, `Mulberry`, `Forest Moss`, and `5mm Grid`.
 
-## Progress, Streaks & Backup
+## Progress, Streaks & Offline Mode
 - **Progress Sheet**: Real calendar-day streaks, 7-day activity chart, deck mastery breakdown, 4-dot Checkpoint progression, and **1-tap Export / Import** (`SSEUK1:...`) backup codes so iPhone Home Screen users never lose their FSRS history.
-- **Multi-Device PWA**: Installable on iOS Safari & Android Chrome with offline Service Worker caching and responsive sizing across iPhone SE, iPhone XS, iPhone Pro Max, landscape phones, tablets, and desktop.
+- **Airplane-Mode Ready PWA**: Installable on iOS Safari & Android Chrome; caches the full app shell plus all **224 native Korean MP3 clips** (`sseuk-audio-v1` with iOS Safari byte-range `206` support) and shows live offline readiness under **Progress → Activity & Backup**.
 
 ## Development & Testing
 ```bash
