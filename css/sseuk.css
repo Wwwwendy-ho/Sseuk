@@ -1,0 +1,964 @@
+/* Sseuk (쓱) — TikTok-Familiar Korean Doomscroll & Anki FSRS-6 Styles */
+:root {
+  --bg: #0a0a0e;
+  --bg-grad: radial-gradient(circle at 50% 35%, #191926 0%, #0a0a0e 72%);
+  --surface: rgba(255, 255, 255, 0.08);
+  --surface-strong: rgba(22, 22, 30, 0.94);
+  --border: rgba(255, 255, 255, 0.14);
+  --ink: #ffffff;
+  --muted: rgba(255, 255, 255, 0.68);
+  --faint: rgba(255, 255, 255, 0.42);
+  --accent: #fe2c55;
+  --cyan: #25f4ee;
+  --gold: #face15;
+  --good: #22d3a6;
+  --shadow-svg: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.55));
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* Customizable Background Themes */
+[data-theme="obsidian"] {
+  --bg: #0a0a0e;
+  --bg-grad: radial-gradient(circle at 50% 35%, #1a1a28 0%, #0a0a0e 74%);
+}
+[data-theme="midnight"] {
+  --bg: #071324;
+  --bg-grad: radial-gradient(circle at 50% 25%, #0f2f52 0%, #071324 75%);
+}
+[data-theme="reef"] {
+  --bg: #072227;
+  --bg-grad: radial-gradient(circle at 50% 25%, #0f4c5c 0%, #072227 78%);
+}
+[data-theme="sunset"] {
+  --bg: #230f1e;
+  --bg-grad: radial-gradient(circle at 50% 28%, #5b1f3a 0%, #1d0c19 78%);
+}
+[data-theme="matcha"] {
+  --bg: #0f1f17;
+  --bg-grad: radial-gradient(circle at 50% 28%, #1e4231 0%, #0d1b14 78%);
+}
+[data-theme="cream"] {
+  --bg: #f6f1e7;
+  --bg-grad: radial-gradient(circle at 50% 28%, #fffdf8 0%, #ede4d3 80%);
+  --surface: rgba(20, 20, 28, 0.06);
+  --surface-strong: rgba(255, 252, 245, 0.96);
+  --border: rgba(20, 20, 28, 0.12);
+  --ink: #16161d;
+  --muted: rgba(22, 22, 29, 0.7);
+  --faint: rgba(22, 22, 29, 0.48);
+  --shadow-svg: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.14));
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+  user-select: none;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+/* App Shell */
+.sseuk-app {
+  position: relative;
+  width: 100%;
+  height: 100dvh;
+  background: var(--bg-grad);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Top TikTok Header */
+.top-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 20;
+  padding: calc(10px + var(--safe-top)) 12px 8px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 8px;
+  align-items: center;
+  pointer-events: none;
+}
+
+.top-bar > * {
+  pointer-events: auto;
+}
+
+.stage-pill {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 9px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  backdrop-filter: blur(10px);
+  font-size: 11.5px;
+  font-weight: 700;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mode-tabs {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.mode-tab {
+  position: relative;
+  padding: 6px 2px 8px;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--muted);
+  transition: color 0.15s ease;
+}
+
+.mode-tab.active {
+  color: var(--ink);
+}
+
+.mode-tab.active::after {
+  content: "";
+  position: absolute;
+  left: 20%;
+  right: 20%;
+  bottom: 0;
+  height: 3px;
+  border-radius: 3px;
+  background: var(--ink);
+}
+
+.top-actions {
+  justify-self: end;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.icon-pill {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  backdrop-filter: blur(10px);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Feed Viewport */
+.feed-viewport {
+  position: relative;
+  flex: 1;
+  width: 100%;
+  height: 100%;
+  overflow-y: scroll;
+  scroll-snap-type: y mandatory;
+  scroll-behavior: smooth;
+  scrollbar-width: none;
+}
+
+.feed-viewport::-webkit-scrollbar {
+  display: none;
+}
+
+.feed-slide {
+  position: relative;
+  width: 100%;
+  height: 100dvh;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 64px 72px 118px 20px;
+}
+
+/* Anki single-card viewport (no snap scrolling clutter) */
+.anki-stage-wrap {
+  position: relative;
+  flex: 1;
+  width: 100%;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 66px 72px 24px 20px;
+}
+
+/* Center Hangul Stage */
+.card-stage {
+  width: 100%;
+  max-width: 520px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+  cursor: pointer;
+}
+
+.stage-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--cyan);
+}
+
+[data-theme="cream"] .stage-badge {
+  color: #0b7a75;
+}
+
+.ko-hero {
+  font-size: clamp(3rem, 12vw, 5.4rem);
+  font-weight: 800;
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+  word-break: keep-all;
+  margin: 4px 0 2px;
+}
+
+.ko-hero.long-phrase {
+  font-size: clamp(2.1rem, 8vw, 3.6rem);
+}
+
+.rom-hint {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--muted);
+  letter-spacing: 0.01em;
+}
+
+.tap-prompt {
+  margin-top: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--faint);
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px dashed var(--border);
+}
+
+.reveal-box {
+  width: 100%;
+  max-width: 440px;
+  margin-top: 8px;
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  backdrop-filter: blur(12px);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  animation: fadeUp 0.16s ease-out;
+}
+
+.en-gloss {
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.ex-ko {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--cyan);
+}
+
+[data-theme="cream"] .ex-ko {
+  color: #0b7a75;
+}
+
+.ex-en {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.tip-line {
+  font-size: 12px;
+  color: var(--muted);
+  padding-top: 4px;
+  border-top: 1px solid var(--border);
+}
+
+/* Micro-Poll Card inside Scroll Feed */
+.poll-card {
+  width: 100%;
+  max-width: 440px;
+  padding: 18px;
+  border-radius: 22px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  backdrop-filter: blur(14px);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  text-align: center;
+}
+
+.poll-options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.poll-btn {
+  padding: 16px 10px;
+  border-radius: 16px;
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  transition: transform 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+}
+
+.poll-btn:active {
+  transform: scale(0.97);
+}
+
+.poll-btn .poll-ko {
+  font-size: 24px;
+  font-weight: 800;
+}
+
+.poll-btn .poll-sub {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.poll-btn.correct {
+  border-color: var(--good);
+  background: rgba(34, 211, 166, 0.18);
+}
+
+.poll-btn.wrong {
+  border-color: var(--accent);
+  background: rgba(254, 44, 85, 0.18);
+}
+
+/* Right-Edge Bare TikTok Action Rail */
+.right-rail {
+  position: fixed;
+  right: 10px;
+  bottom: calc(86px + var(--safe-bottom));
+  z-index: 18;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.rail-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 4px;
+  transition: transform 0.12s ease;
+}
+
+.rail-btn:active {
+  transform: scale(0.9);
+}
+
+.rail-btn svg {
+  width: 30px;
+  height: 30px;
+  filter: var(--shadow-svg);
+}
+
+.rail-btn .rail-label {
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+}
+
+[data-theme="cream"] .rail-btn .rail-label {
+  text-shadow: none;
+}
+
+.rail-btn.liked svg {
+  color: var(--accent);
+  fill: var(--accent);
+}
+
+.rail-btn.saved svg {
+  color: var(--gold);
+  fill: var(--gold);
+}
+
+.theme-disc {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  padding: 5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.45);
+}
+
+.theme-disc::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(#25f4ee, #fe2c55, #face15, #25f4ee);
+  animation: spinDisc 9s linear infinite;
+}
+
+.theme-disc-inner {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: var(--bg);
+  border: 2px solid rgba(255, 255, 255, 0.8);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+/* Bottom-Left TikTok Caption Overlay */
+.bottom-caption {
+  position: fixed;
+  left: 16px;
+  right: 76px;
+  bottom: calc(16px + var(--safe-bottom));
+  z-index: 16;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  pointer-events: none;
+}
+
+.caption-handle {
+  font-size: 14px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.caption-tags {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.caption-audio {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+  pointer-events: auto;
+  width: fit-content;
+}
+
+/* Anki FSRS-6 Action Bar */
+.anki-dock {
+  width: 100%;
+  max-width: 480px;
+  margin-top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.anki-show-btn {
+  width: 100%;
+  padding: 14px 18px;
+  border-radius: 14px;
+  background: var(--accent);
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  box-shadow: 0 6px 20px rgba(254, 44, 85, 0.35);
+}
+
+.anki-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.anki-btn {
+  padding: 10px 4px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  transition: transform 0.1s ease;
+}
+
+.anki-btn:active {
+  transform: scale(0.95);
+}
+
+.anki-btn strong {
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.anki-btn span {
+  font-size: 11px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.anki-btn[data-rating="again"] { border-color: rgba(254, 44, 85, 0.6); }
+.anki-btn[data-rating="again"] strong { color: #ff5c7c; }
+.anki-btn[data-rating="hard"] { border-color: rgba(250, 206, 21, 0.55); }
+.anki-btn[data-rating="hard"] strong { color: var(--gold); }
+.anki-btn[data-rating="good"] { border-color: rgba(34, 211, 166, 0.6); }
+.anki-btn[data-rating="good"] strong { color: var(--good); }
+.anki-btn[data-rating="easy"] { border-color: rgba(37, 244, 238, 0.6); }
+.anki-btn[data-rating="easy"] strong { color: var(--cyan); }
+[data-theme="cream"] .anki-btn[data-rating="easy"] strong { color: #0b7a75; }
+[data-theme="cream"] .anki-btn[data-rating="hard"] strong { color: #b57c00; }
+
+/* Double-tap Heart Burst */
+.heart-burst {
+  position: fixed;
+  z-index: 50;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+  color: var(--accent);
+  animation: heartPop 0.65s ease-out forwards;
+}
+
+/* Streak Toast */
+.streak-toast {
+  position: fixed;
+  top: calc(58px + var(--safe-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 40;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: var(--surface-strong);
+  border: 1px solid var(--cyan);
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--cyan);
+  pointer-events: none;
+  animation: fadeUp 0.2s ease-out;
+}
+
+/* Compact Overlays & Bottom Sheets (Zero Vertical Overflow) */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(6, 6, 10, 0.78);
+  backdrop-filter: blur(12px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+}
+
+.modal-card {
+  width: 100%;
+  max-width: 560px;
+  max-height: calc(100dvh - 24px);
+  overflow: hidden;
+  border-radius: 22px;
+  background: var(--surface-strong);
+  border: 1px solid var(--border);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  background: rgba(0, 0, 0, 0.55);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.sheet-card {
+  width: 100%;
+  max-width: 560px;
+  max-height: 78dvh;
+  overflow-y: auto;
+  border-radius: 22px 22px 0 0;
+  background: var(--surface-strong);
+  border-top: 1px solid var(--border);
+  padding: 14px 16px calc(18px + var(--safe-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.modal-title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 800;
+}
+
+.modal-sub {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.35;
+}
+
+/* Onboarding Tier Grid */
+.tier-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.tier-card {
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.tier-card.selected {
+  border-color: var(--cyan);
+  background: rgba(37, 244, 238, 0.12);
+}
+
+.tier-badge {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: var(--cyan);
+}
+
+.tier-name {
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.tier-desc {
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 1.25;
+}
+
+.cta-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.btn-primary {
+  padding: 11px 14px;
+  border-radius: 12px;
+  background: var(--accent);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 800;
+  text-align: center;
+}
+
+.btn-secondary {
+  padding: 11px 14px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+}
+
+/* Placement Quiz */
+.quiz-ko {
+  font-size: 28px;
+  font-weight: 800;
+  text-align: center;
+  padding: 6px 0;
+}
+
+.quiz-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.quiz-opt {
+  padding: 10px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.quiz-opt:hover {
+  border-color: var(--cyan);
+}
+
+/* Theme Swatch Grid */
+.theme-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.theme-swatch {
+  padding: 10px 8px;
+  border-radius: 14px;
+  border: 1.5px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.theme-swatch.active {
+  border-color: var(--cyan);
+}
+
+.swatch-dot {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.45);
+}
+
+/* Syllable Jamo Breakdown Cards */
+.jamo-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.jamo-chip {
+  flex: 1 1 110px;
+  padding: 10px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.jamo-char {
+  font-size: 26px;
+  font-weight: 800;
+}
+
+.jamo-parts {
+  font-size: 12px;
+  color: var(--cyan);
+  font-weight: 700;
+}
+
+/* Stage Picker Grid */
+.stage-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.stage-item {
+  text-align: left;
+  padding: 10px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.stage-item.active {
+  border-color: var(--cyan);
+}
+
+.stage-item strong {
+  font-size: 13px;
+}
+
+.stage-item span {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+/* Stats Grid */
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.stat-box {
+  padding: 10px 8px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  text-align: center;
+}
+
+.stat-box strong {
+  display: block;
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--cyan);
+}
+
+.stat-box span {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+/* Landscape & Compact Mobile Guards (iPhone XS 375x812 & 812x375) */
+@media (max-width: 480px) {
+  .tier-grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 7px;
+  }
+  .tier-card {
+    padding: 8px 9px;
+  }
+  .tier-desc {
+    font-size: 10.5px;
+  }
+  .stage-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-height: 460px) {
+  .feed-slide {
+    padding: 50px 72px 66px 20px;
+  }
+  .anki-stage-wrap {
+    padding: 50px 72px 12px 20px;
+  }
+  .ko-hero {
+    font-size: clamp(2.1rem, 8vh, 3.2rem);
+    margin: 0;
+  }
+  .reveal-box {
+    padding: 8px 12px;
+    margin-top: 4px;
+    gap: 3px;
+  }
+  .anki-dock {
+    margin-top: 8px;
+  }
+  .right-rail {
+    bottom: 14px;
+    gap: 8px;
+  }
+  .rail-btn svg {
+    width: 24px;
+    height: 24px;
+  }
+  .theme-disc {
+    width: 32px;
+    height: 32px;
+  }
+  .bottom-caption {
+    bottom: 10px;
+  }
+  .modal-card {
+    padding: 10px 14px;
+    gap: 7px;
+  }
+  .tier-grid {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+  }
+  .tier-card {
+    padding: 7px 8px;
+  }
+  .tier-desc {
+    display: none;
+  }
+}
+
+.hidden {
+  display: none !important;
+}
+
+@keyframes spinDisc {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes heartPop {
+  0% { opacity: 0.95; transform: translate(-50%, -50%) scale(0.4) rotate(-8deg); }
+  45% { opacity: 1; transform: translate(-50%, -65%) scale(1.25) rotate(6deg); }
+  100% { opacity: 0; transform: translate(-50%, -95%) scale(1.45) rotate(0deg); }
+}
