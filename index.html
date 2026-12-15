@@ -14,6 +14,12 @@
 </head>
 <body>
   <div id="sseuk-app" class="sseuk-app">
+    <div id="theme-backdrop" class="theme-backdrop" aria-hidden="true">
+      <div class="orb orb-1"></div>
+      <div class="orb orb-2"></div>
+      <div class="orb orb-3"></div>
+    </div>
+
     <header class="top-bar">
       <button type="button" id="stage-pill" class="stage-pill" aria-label="Change stage">LV 1 · Basic Vowels ▾</button>
 
@@ -43,25 +49,19 @@
         <span id="rail-like-count" class="rail-label">0</span>
       </button>
 
-      <button type="button" id="rail-breakdown" class="rail-btn" aria-label="Syllable breakdown">
+      <button type="button" id="rail-breakdown" class="rail-btn" aria-label="Card notes and explanation">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
         </svg>
-        <span class="rail-label">Jamo</span>
+        <span id="rail-notes-count" class="rail-label">Notes</span>
       </button>
 
-      <button type="button" id="rail-save" class="rail-btn" aria-label="Save bookmark">
+      <button type="button" id="rail-soon" class="rail-btn" aria-label="Queue to review soon">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>
+          <circle cx="12" cy="12" r="9"/>
+          <polyline points="12 7 12 12 15.5 14"/>
         </svg>
-        <span class="rail-label">Save</span>
-      </button>
-
-      <button type="button" id="rail-slow" class="rail-btn" aria-label="Play slow 0.75x audio">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/>
-        </svg>
-        <span class="rail-label">0.75×</span>
+        <span id="rail-soon-count" class="rail-label">Soon</span>
       </button>
 
       <button type="button" id="rail-theme" class="theme-disc" aria-label="Change background theme">

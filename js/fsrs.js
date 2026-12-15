@@ -143,6 +143,11 @@
     return out;
   }
 
+  function todayKey(d) {
+    const dt = d ? new Date(d) : new Date();
+    return dt.toISOString().slice(0, 10);
+  }
+
   function defaultState() {
     return {
       onboarded: false,
@@ -156,9 +161,15 @@
       bestStreak: 0,
       totalReviewed: 0,
       todayCount: 0,
-      todayDate: new Date().toISOString().slice(0, 10),
+      todayDate: todayKey(),
+      dailyGoal: 20,
+      dailyHistory: {},
+      ratingCounts: { again: 0, hard: 0, good: 0, easy: 0 },
+      pollStats: { right: 0, total: 0 },
+      recentLog: [],
       cards: {}, // cardId -> FSRS record + tricky
-      saved: {}  // cardId -> true
+      reviewSoon: {}, // cardId -> timestamp queued
+      saved: {}  // legacy alias migrated to reviewSoon
     };
   }
 
@@ -169,17 +180,176 @@
       const parsed = JSON.parse(raw);
       const base = defaultState();
       const merged = Object.assign(base, parsed);
-      const today = new Date().toISOString().slice(0, 10);
+      const today = todayKey();
       if (merged.todayDate !== today) {
         merged.todayDate = today;
         merged.todayCount = 0;
       }
       merged.cards = merged.cards || {};
       merged.saved = merged.saved || {};
+      merged.reviewSoon = merged.reviewSoon || {};
+      // Backward-compatible migration from legacy `saved`
+      if (Object.keys(merged.reviewSoon).length === 0 && Object.keys(merged.saved).length > 0) {
+        Object.keys(merged.saved).forEach(function (id) {
+          if (merged.saved[id]) merged.reviewSoon[id] = Date.now();
+        });
+      }
+      merged.dailyHistory = merged.dailyHistory || {};
+      merged.ratingCounts = Object.assign({ again: 0, hard: 0, good: 0, easy: 0 }, merged.ratingCounts || {});
+      merged.pollStats = Object.assign({ right: 0, total: 0 }, merged.pollStats || {});
+      merged.recentLog = Array.isArray(merged.recentLog) ? merged.recentLog : [];
+      merged.dailyGoal = merged.dailyGoal || 20;
       return merged;
     } catch (_) {
       return defaultState();
     }
+  }
+
+  function recordReviewEvent(state, card, rating) {
+    const today = todayKey();
+    if (state.todayDate !== today) {
+      state.todayDate = today;
+      state.todayCount = 0;
+    }
+    state.todayCount += 1;
+    state.totalReviewed += 1;
+    state.streak += 1;
+    if (state.streak > state.bestStreak) state.bestStreak = state.streak;
+
+    state.dailyHistory = state.dailyHistory || {};
+    state.dailyHistory[today] = (state.dailyHistory[today] || 0) + 1;
+
+    state.ratingCounts = state.ratingCounts || { again: 0, hard: 0, good: 0, easy: 0 };
+    if (rating && Object.prototype.hasOwnProperty.call(state.ratingCounts, rating)) {
+      state.ratingCounts[rating] += 1;
+    }
+
+    if (card) {
+      state.recentLog = state.recentLog || [];
+      state.recentLog.unshift({
+        id: card.id,
+        ko: card.ko,
+        en: card.en,
+        rating: rating || 'good',
+        ts: Date.now()
+      });
+      if (state.recentLog.length > 12) state.recentLog.length = 12;
+    }
+  }
+
+  function computeStats(state, cards, stages) {
+    const today = todayKey();
+    const rc = state.ratingCounts || { again: 0, hard: 0, good: 0, easy: 0 };
+    const gradedTotal = (rc.again || 0) + (rc.hard || 0) + (rc.good || 0) + (rc.easy || 0);
+    const retentionPct = gradedTotal > 0 ? Math.round(((rc.good || 0) + (rc.easy || 0)) / gradedTotal * 100) : null;
+
+    const ps = state.pollStats || { right: 0, total: 0 };
+    const pollPct = ps.total > 0 ? Math.round((ps.right / ps.total) * 100) : null;
+
+    const dayLabels = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const last7Days = [];
+    for (let i = 6; i >= 0; i--) {
+      const dt = new Date(Date.now() - i * DAY_MS);
+      const key = todayKey(dt);
+      last7Days.push({
+        date: key,
+        label: i === 0 ? 'Today' : dayLabels[dt.getDay()],
+        count: (state.dailyHistory && state.dailyHistory[key]) || (key === today ? (state.todayCount || 0) : 0)
+      });
+    }
+
+    let mastered = 0;
+    let reviewing = 0;
+    let learning = 0;
+    let unseen = 0;
+    let trickyCount = 0;
+    const reviewSoonMap = state.reviewSoon || {};
+    const reviewSoonCount = Object.keys(reviewSoonMap).length;
+    const needsAttention = [];
+
+    (cards || []).forEach(function (card) {
+      const rec = state.cards && state.cards[card.id];
+      const isSoon = Boolean(reviewSoonMap[card.id]);
+      const isTricky = Boolean(rec && rec.tricky);
+      if (isTricky) trickyCount += 1;
+      if ((isSoon || isTricky) && needsAttention.length < 5) {
+        needsAttention.push({
+          id: card.id,
+          ko: card.ko,
+          en: card.en,
+          reason: isSoon ? 'Review Soon' : 'Tricky'
+        });
+      }
+      if (!rec || !rec.reps) {
+        unseen += 1;
+      } else if ((rec.interval || 0) >= 7) {
+        mastered += 1;
+      } else if (rec.state === 'review') {
+        reviewing += 1;
+      } else {
+        learning += 1;
+      }
+    });
+
+    const stageProgress = (stages || []).map(function (st) {
+      const stCards = (cards || []).filter(function (c) { return c.stage === st.id; });
+      let seen = 0;
+      let stMastered = 0;
+      stCards.forEach(function (c) {
+        const rec = state.cards && state.cards[c.id];
+        if (rec && rec.reps > 0) seen += 1;
+        if (rec && (rec.interval || 0) >= 7) stMastered += 1;
+      });
+      const total = stCards.length || 1;
+      return {
+        id: st.id,
+        title: st.title,
+        tier: st.tier,
+        seen: seen,
+        mastered: stMastered,
+        total: stCards.length,
+        pct: Math.round((seen / total) * 100)
+      };
+    });
+
+    const goal = state.dailyGoal || 20;
+    const todayCount = state.todayCount || 0;
+    const goalPct = Math.min(100, Math.round((todayCount / goal) * 100));
+
+    let insight = '';
+    if (todayCount === 0) {
+      insight = 'Fresh day! Swipe a few cards or hit Anki to build your streak.';
+    } else if (reviewSoonCount > 0) {
+      insight = todayCount + ' reviewed today · ' + reviewSoonCount + ' card' + (reviewSoonCount > 1 ? 's' : '') + ' queued in Review Soon.';
+    } else if (retentionPct !== null) {
+      insight = todayCount + ' reviewed today (' + goalPct + '% of daily goal) · ' + retentionPct + '% recall accuracy.';
+    } else {
+      insight = todayCount + ' reviewed today (' + goalPct + '% of ' + goal + ' goal) · Keep rolling!';
+    }
+
+    return {
+      todayCount: todayCount,
+      dailyGoal: goal,
+      goalPct: goalPct,
+      streak: state.streak || 0,
+      bestStreak: state.bestStreak || 0,
+      totalReviewed: state.totalReviewed || 0,
+      retentionPct: retentionPct,
+      pollPct: pollPct,
+      last7Days: last7Days,
+      mastery: {
+        mastered: mastered,
+        reviewing: reviewing,
+        learning: learning,
+        unseen: unseen,
+        reviewSoonCount: reviewSoonCount,
+        trickyCount: trickyCount,
+        totalCards: (cards || []).length
+      },
+      stageProgress: stageProgress,
+      needsAttention: needsAttention,
+      insight: insight
+    };
   }
 
   function saveState(state) {
@@ -253,6 +423,8 @@
     loadState: loadState,
     saveState: saveState,
     resetProgress: resetProgress,
+    recordReviewEvent: recordReviewEvent,
+    computeStats: computeStats,
     speakKo: speakKo,
     playChime: playChime
   };

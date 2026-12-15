@@ -7,12 +7,20 @@
   const OB = global.SseukOnboarding;
 
   const THEMES = [
-    { id: 'obsidian', name: 'Obsidian', color: '#0a0a0e' },
-    { id: 'midnight', name: 'Midnight', color: '#0f2f52' },
-    { id: 'reef', name: 'Sunlit Reef', color: '#0f4c5c' },
-    { id: 'sunset', name: 'Sunset', color: '#5b1f3a' },
-    { id: 'matcha', name: 'Matcha', color: '#1e4231' },
-    { id: 'cream', name: 'Warm Cream', color: '#f6f1e7' }
+    // Dynamic Animated Themes
+    { id: 'aurora-dyn', name: 'Aurora Pulse', color: 'linear-gradient(135deg,#25f4ee,#7c3aed)', dynamic: true },
+    { id: 'seoul-dyn', name: 'Seoul Neon', color: 'linear-gradient(135deg,#fe2c55,#25f4ee)', dynamic: true },
+    { id: 'ocean-dyn', name: 'Ocean Caustics', color: 'linear-gradient(135deg,#38bdf8,#14b8a6)', dynamic: true },
+    { id: 'sakura-dyn', name: 'Cherry Drift', color: 'linear-gradient(135deg,#f472b6,#fb923c)', dynamic: true },
+    { id: 'sunset-dyn', name: 'Solar Horizon', color: 'linear-gradient(135deg,#fb7185,#fbbf24)', dynamic: true },
+    { id: 'auto-dyn', name: 'Live Clock', color: 'linear-gradient(135deg,#60a5fa,#fbbf24)', dynamic: true },
+    // Static Themes
+    { id: 'obsidian', name: 'Obsidian', color: '#0a0a0e', dynamic: false },
+    { id: 'midnight', name: 'Midnight', color: '#0f2f52', dynamic: false },
+    { id: 'reef', name: 'Sunlit Reef', color: '#0f4c5c', dynamic: false },
+    { id: 'matcha', name: 'Matcha', color: '#1e4231', dynamic: false },
+    { id: 'cream', name: 'Warm Cream', color: '#f6f1e7', dynamic: false },
+    { id: 'rose', name: 'Paper Rose', color: '#f8ecef', dynamic: false }
   ];
 
   let state = F.loadState();
@@ -20,6 +28,7 @@
   let activeSlideIdx = 0;
   let ankiIdx = 0;
   let ankiRevealed = false;
+  let drillSoonMode = false;
   let lastTapTime = 0;
   let singleTapTimer = null;
 
@@ -37,8 +46,9 @@
     els.railLike = document.getElementById('rail-like');
     els.railLikeCount = document.getElementById('rail-like-count');
     els.railBreakdown = document.getElementById('rail-breakdown');
-    els.railSave = document.getElementById('rail-save');
-    els.railSlow = document.getElementById('rail-slow');
+    els.railNotesCount = document.getElementById('rail-notes-count');
+    els.railSoon = document.getElementById('rail-soon');
+    els.railSoonCount = document.getElementById('rail-soon-count');
     els.railTheme = document.getElementById('rail-theme');
     els.captionHandle = document.getElementById('caption-handle');
     els.captionTags = document.getElementById('caption-tags');
@@ -48,16 +58,38 @@
     els.streakToast = document.getElementById('streak-toast');
   }
 
+  function resolveAutoPhase() {
+    const hr = new Date().getHours();
+    if (hr >= 5 && hr < 8) return 'dawn';
+    if (hr >= 8 && hr < 17) return 'day';
+    if (hr >= 17 && hr < 20) return 'dusk';
+    return 'night';
+  }
+
   function applyTheme(themeId) {
     state.theme = themeId || 'obsidian';
     document.documentElement.setAttribute('data-theme', state.theme);
+    if (state.theme === 'auto-dyn') {
+      document.documentElement.setAttribute('data-auto-phase', resolveAutoPhase());
+    } else {
+      document.documentElement.removeAttribute('data-auto-phase');
+    }
     F.saveState(state);
   }
 
-  function buildFeedItems() {
+  function getActiveDeckCards() {
+    if (drillSoonMode) {
+      const soonIds = Object.keys(state.reviewSoon || {});
+      const soonCards = soonIds.map(function (id) { return C.getCardById(id); }).filter(Boolean);
+      if (soonCards.length > 0) return soonCards;
+      drillSoonMode = false;
+    }
     const base = C.getCardsForStage(state.stageId).slice();
-    // Prioritize tricky cards + due FSRS cards first
+    const soonMap = state.reviewSoon || {};
     base.sort(function (a, b) {
+      const sa = soonMap[a.id] ? 1 : 0;
+      const sb = soonMap[b.id] ? 1 : 0;
+      if (sa !== sb) return sb - sa;
       const ca = state.cards[a.id] || {};
       const cb = state.cards[b.id] || {};
       const ta = ca.tricky ? 1 : 0;
@@ -65,7 +97,11 @@
       if (ta !== tb) return tb - ta;
       return (ca.due || 0) - (cb.due || 0);
     });
+    return base;
+  }
 
+  function buildFeedItems() {
+    const base = getActiveDeckCards();
     const out = [];
     base.forEach(function (card, idx) {
       out.push({ type: 'card', card: card, revealed: false });
@@ -79,7 +115,7 @@
 
   function currentCard() {
     if (state.mode === 'anki') {
-      const cards = C.getCardsForStage(state.stageId);
+      const cards = getActiveDeckCards();
       return cards[ankiIdx % cards.length];
     }
     const item = feedItems[activeSlideIdx];
@@ -89,7 +125,9 @@
   function updateChrome() {
     const stage = C.getStage(state.stageId);
     const tier = C.getTier(stage.tier);
-    els.stagePill.textContent = tier.badge + ' · ' + stage.title + ' ▾';
+    els.stagePill.textContent = drillSoonMode
+      ? '⏱ Review Soon Drill ▾'
+      : (tier.badge + ' · ' + stage.title + ' ▾');
 
     els.tabScroll.classList.toggle('active', state.mode === 'scroll');
     els.tabAnki.classList.toggle('active', state.mode === 'anki');
@@ -104,18 +142,23 @@
     const card = currentCard();
     const rec = card ? (state.cards[card.id] || {}) : {};
     const liked = Boolean(rec.tricky);
-    const saved = Boolean(card && state.saved[card.id]);
+    const isSoon = Boolean(card && state.reviewSoon && state.reviewSoon[card.id]);
 
     els.railLike.classList.toggle('liked', liked);
-    els.railSave.classList.toggle('saved', saved);
-    const trickyTotal = Object.keys(state.cards).filter(function (k) { return state.cards[k].tricky; }).length;
-    els.railLikeCount.textContent = String(trickyTotal);
+    els.railSoon.classList.toggle('soon', isSoon);
 
+    const trickyTotal = Object.keys(state.cards).filter(function (k) { return state.cards[k].tricky; }).length;
+    const soonTotal = Object.keys(state.reviewSoon || {}).length;
+    els.railLikeCount.textContent = String(trickyTotal);
+    els.railNotesCount.textContent = card ? String(C.explainCard(card).length) : 'Notes';
+    els.railSoonCount.textContent = soonTotal > 0 ? ('Soon ' + soonTotal) : 'Soon';
+
+    const deckLen = getActiveDeckCards().length;
     const pos = state.mode === 'anki'
-      ? ((ankiIdx % C.getCardsForStage(state.stageId).length) + 1) + '/' + C.getCardsForStage(state.stageId).length
+      ? ((ankiIdx % deckLen) + 1) + '/' + deckLen
       : (activeSlideIdx + 1) + '/' + feedItems.length;
 
-    els.captionHandle.textContent = stage.handle + ' · ' + pos;
+    els.captionHandle.textContent = (drillSoonMode ? '@review.soon' : stage.handle) + ' · ' + pos;
     els.captionTags.textContent = stage.tag + (state.streak > 0 ? ' · 🔥' + state.streak : '');
     els.captionAudio.textContent = card ? '♫ ' + card.ko + ' · Tap to hear' : '♫ Micro-Poll · Tap an option';
   }
@@ -129,11 +172,8 @@
     }, 1800);
   }
 
-  function bumpStreak() {
-    state.streak += 1;
-    state.totalReviewed += 1;
-    state.todayCount += 1;
-    if (state.streak > state.bestStreak) state.bestStreak = state.streak;
+  function logReview(card, rating) {
+    F.recordReviewEvent(state, card, rating);
     if (state.streak === 10 || state.streak === 25 || (state.streak > 25 && state.streak % 25 === 0)) {
       F.playChime('streak', state.muted);
       showToast('🔥 ' + state.streak + ' Streak!');
@@ -161,12 +201,32 @@
     if (nextVal) {
       F.playChime('heart', state.muted);
       if (clientX && clientY) spawnHeartBurst(clientX, clientY);
-      // Queue quick return ~4 slides ahead in Scroll mode
       if (state.mode === 'scroll') {
         const insertAt = Math.min(feedItems.length, activeSlideIdx + 4);
         feedItems.splice(insertAt, 0, { type: 'card', card: card, revealed: false });
       }
     }
+    updateChrome();
+  }
+
+  function toggleReviewSoon(card) {
+    if (!card) return;
+    state.reviewSoon = state.reviewSoon || {};
+    if (state.reviewSoon[card.id]) {
+      delete state.reviewSoon[card.id];
+      showToast('Removed from Review Soon');
+    } else {
+      state.reviewSoon[card.id] = Date.now();
+      const prev = state.cards[card.id] || {};
+      state.cards[card.id] = Object.assign({}, prev, { due: Date.now() + 5 * 60000 });
+      F.playChime('tap', state.muted);
+      showToast('⏱ Queued to review soon');
+      if (state.mode === 'scroll') {
+        const insertAt = Math.min(feedItems.length, activeSlideIdx + 3);
+        feedItems.splice(insertAt, 0, { type: 'card', card: card, revealed: false });
+      }
+    }
+    F.saveState(state);
     updateChrome();
   }
 
@@ -198,10 +258,14 @@
             item.answered = choice;
             const isCorrect = choice === p.answer;
             btn.classList.add(isCorrect ? 'correct' : 'wrong');
+            state.pollStats = state.pollStats || { right: 0, total: 0 };
+            state.pollStats.total += 1;
             if (isCorrect) {
+              state.pollStats.right += 1;
               F.playChime('good', state.muted);
-              bumpStreak();
+              logReview(null, 'good');
             } else {
+              F.saveState(state);
               const other = slide.querySelector('[data-choice="' + p.answer + '"]');
               if (other) other.classList.add('correct');
             }
@@ -212,7 +276,7 @@
         const isLong = card.ko.length >= 6;
         slide.innerHTML =
           '<div class="card-stage" data-card-id="' + card.id + '">' +
-            '<span class="stage-badge">' + stage.title.toUpperCase() + '</span>' +
+            '<span class="stage-badge">' + (drillSoonMode ? 'REVIEW SOON' : stage.title.toUpperCase()) + '</span>' +
             '<div class="ko-hero ' + (isLong ? 'long-phrase' : '') + '">' + card.ko + '</div>' +
             '<div class="rom-hint">' + card.rom + '</div>' +
             '<div class="tap-prompt ' + (item.revealed ? 'hidden' : '') + '">Tap to reveal meaning · Double-tap ♥</div>' +
@@ -252,16 +316,16 @@
   }
 
   function renderAnkiCard() {
-    const cards = C.getCardsForStage(state.stageId);
+    const cards = getActiveDeckCards();
     const card = cards[ankiIdx % cards.length];
     const rec = state.cards[card.id] || {};
     const ivls = F.previewIntervals(rec, Date.now());
-    const stage = C.getStage(state.stageId);
+    const stage = C.getStage(card.stage || state.stageId);
     const isLong = card.ko.length >= 6;
 
     els.ankiWrap.innerHTML =
       '<div class="card-stage" id="anki-card-tap">' +
-        '<span class="stage-badge">FSRS-6 · ' + stage.title.toUpperCase() + '</span>' +
+        '<span class="stage-badge">' + (drillSoonMode ? 'REVIEW SOON' : 'FSRS-6 · ' + stage.title.toUpperCase()) + '</span>' +
         '<div class="ko-hero ' + (isLong ? 'long-phrase' : '') + '">' + card.ko + '</div>' +
         '<div class="rom-hint">' + (ankiRevealed ? card.rom : 'Tap card or Show Answer') + '</div>' +
         (ankiRevealed
@@ -300,9 +364,12 @@
         const rating = btn.getAttribute('data-rating');
         const nextRec = F.gradeCardFSRS6(rec, rating, Date.now());
         state.cards[card.id] = Object.assign({}, rec, nextRec, { tricky: rating === 'again' || rating === 'hard' });
-        bumpStreak();
+        if ((rating === 'good' || rating === 'easy') && state.reviewSoon && state.reviewSoon[card.id]) {
+          delete state.reviewSoon[card.id];
+        }
+        logReview(card, rating);
         F.playChime(rating === 'again' ? 'tap' : 'good', state.muted);
-        ankiIdx = (ankiIdx + 1) % cards.length;
+        ankiIdx = (ankiIdx + 1) % getActiveDeckCards().length;
         ankiRevealed = false;
         renderAnkiCard();
       });
@@ -324,35 +391,67 @@
   function openBreakdownSheet() {
     const card = currentCard();
     if (!card) return;
-    const parts = C.decomposeHangul(card.ko);
-    const jamoHtml = parts.length
-      ? parts.map(function (p) {
-          const desc = p.isBlock
-            ? (p.L + ' + ' + p.V + (p.T ? ' + ' + p.T : ''))
-            : 'Jamo letter';
-          return (
-            '<div class="jamo-chip">' +
-              '<span class="jamo-char">' + p.ch + '</span>' +
-              '<span class="jamo-parts">' + desc + '</span>' +
-              (p.rom ? '<span style="font-size:11px;color:var(--muted)">' + p.rom + '</span>' : '') +
-            '</div>'
-          );
-        }).join('')
-      : '<p class="modal-sub">Tap a Korean word card to see its syllable breakdown.</p>';
+    const comments = C.explainCard(card);
+
+    const commentsHtml = comments.map(function (cm) {
+      const jamoHtml = cm.parts && cm.parts.length
+        ? '<div class="jamo-list">' + cm.parts.map(function (p) {
+            const desc = p.isBlock ? (p.L + ' + ' + p.V + (p.T ? ' + ' + p.T : '')) : 'Jamo';
+            return (
+              '<div class="jamo-chip">' +
+                '<span class="jamo-char">' + p.ch + '</span>' +
+                '<span class="jamo-parts">' + desc + '</span>' +
+                (p.rom ? '<span style="font-size:10.5px;color:var(--muted)">' + p.rom + '</span>' : '') +
+              '</div>'
+            );
+          }).join('') + '</div>'
+        : '';
+
+      const speakHtml = cm.speakText
+        ? '<button type="button" class="comment-speak-btn" data-speak-ko="' + cm.speakText + '">🔊 Hear Pronunciation</button>'
+        : '';
+
+      return (
+        '<div class="comment-item">' +
+          '<div class="comment-head">' +
+            '<span class="comment-handle">' + cm.handle + ' · ' + cm.title + '</span>' +
+            '<span class="comment-tag">' + cm.tag + '</span>' +
+          '</div>' +
+          '<div class="comment-body">' + cm.body + '</div>' +
+          speakHtml +
+          jamoHtml +
+        '</div>'
+      );
+    }).join('');
 
     openSheet(
       '<div class="modal-head">' +
-        '<h3 class="modal-title">Syllable Breakdown · ' + card.ko + '</h3>' +
+        '<h3 class="modal-title">Card Notes · ' + card.ko + '</h3>' +
         '<button type="button" class="btn-secondary" style="padding:5px 10px;font-size:12px" id="sheet-close">Done</button>' +
       '</div>' +
-      '<div class="jamo-list">' + jamoHtml + '</div>' +
-      (card.tip ? '<div class="tip-line">💡 ' + card.tip + '</div>' : '')
+      '<div class="comment-list">' + commentsHtml + '</div>'
     );
+
     els.sheetRoot.querySelector('#sheet-close').addEventListener('click', closeSheet);
+    els.sheetRoot.querySelectorAll('[data-speak-ko]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        F.speakKo(btn.getAttribute('data-speak-ko'), 0.92);
+      });
+    });
   }
 
   function openThemeSheet() {
-    const swatches = THEMES.map(function (t) {
+    const dynHtml = THEMES.filter(function (t) { return t.dynamic; }).map(function (t) {
+      return (
+        '<button type="button" class="theme-swatch ' + (state.theme === t.id ? 'active' : '') + '" data-pick-theme="' + t.id + '">' +
+          '<span class="theme-live-badge">LIVE</span>' +
+          '<span class="swatch-dot" style="background:' + t.color + '"></span>' +
+          '<span>' + t.name + '</span>' +
+        '</button>'
+      );
+    }).join('');
+
+    const staticHtml = THEMES.filter(function (t) { return !t.dynamic; }).map(function (t) {
       return (
         '<button type="button" class="theme-swatch ' + (state.theme === t.id ? 'active' : '') + '" data-pick-theme="' + t.id + '">' +
           '<span class="swatch-dot" style="background:' + t.color + '"></span>' +
@@ -363,11 +462,15 @@
 
     openSheet(
       '<div class="modal-head">' +
-        '<h3 class="modal-title">Background Theme</h3>' +
+        '<h3 class="modal-title">Themes (Dynamic & Static)</h3>' +
         '<button type="button" class="btn-secondary" style="padding:5px 10px;font-size:12px" id="sheet-close">Done</button>' +
       '</div>' +
-      '<div class="theme-grid">' + swatches + '</div>'
+      '<div class="theme-section-label">Dynamic Animated</div>' +
+      '<div class="theme-grid">' + dynHtml + '</div>' +
+      '<div class="theme-section-label">Static Minimal</div>' +
+      '<div class="theme-grid">' + staticHtml + '</div>'
     );
+
     els.sheetRoot.querySelector('#sheet-close').addEventListener('click', closeSheet);
     els.sheetRoot.querySelectorAll('[data-pick-theme]').forEach(function (btn) {
       btn.addEventListener('click', function () {
@@ -382,7 +485,7 @@
       const tier = C.getTier(s.tier);
       const count = C.getCardsForStage(s.id).length;
       return (
-        '<button type="button" class="stage-item ' + (s.id === state.stageId ? 'active' : '') + '" data-pick-stage="' + s.id + '">' +
+        '<button type="button" class="stage-item ' + (!drillSoonMode && s.id === state.stageId ? 'active' : '') + '" data-pick-stage="' + s.id + '">' +
           '<span class="tier-badge">' + tier.badge + ' · ' + count + ' CARDS</span>' +
           '<strong>' + s.title + '</strong>' +
           '<span>' + s.handle + '</span>' +
@@ -406,6 +509,7 @@
     });
     els.sheetRoot.querySelectorAll('[data-pick-stage]').forEach(function (btn) {
       btn.addEventListener('click', function () {
+        drillSoonMode = false;
         const sid = btn.getAttribute('data-pick-stage');
         const st = C.getStage(sid);
         state.stageId = sid;
@@ -420,23 +524,121 @@
   }
 
   function openStatsSheet() {
-    const savedCount = Object.keys(state.saved).length;
-    const trickyCount = Object.keys(state.cards).filter(function (k) { return state.cards[k].tricky; }).length;
+    const st = F.computeStats(state, C.CARDS, C.STAGES);
+    const maxDay = Math.max(5, Math.max.apply(null, st.last7Days.map(function (d) { return d.count; })));
+
+    const weekBarsHtml = st.last7Days.map(function (d) {
+      const hPct = d.count > 0 ? Math.max(12, Math.round((d.count / maxDay) * 100)) : 0;
+      return (
+        '<div class="week-bar-col">' +
+          '<div class="week-bar-wrap">' +
+            (hPct > 0 ? '<div class="week-bar-fill" style="height:' + hPct + '%"></div>' : '') +
+          '</div>' +
+          '<span class="week-bar-lbl">' + d.label + '</span>' +
+        '</div>'
+      );
+    }).join('');
+
+    const totalM = Math.max(1, st.mastery.totalCards);
+    const mPct = Math.round((st.mastery.mastered / totalM) * 100);
+    const rPct = Math.round((st.mastery.reviewing / totalM) * 100);
+    const lPct = Math.round((st.mastery.learning / totalM) * 100);
+    const sPct = Math.round((st.mastery.reviewSoonCount / totalM) * 100);
+
+    const attentionHtml = st.needsAttention.length > 0
+      ? '<div class="attention-chips">' +
+          st.needsAttention.map(function (a) {
+            return '<span class="attention-chip">' + a.ko + ' · ' + a.reason + '</span>';
+          }).join('') +
+        '</div>' +
+        (st.mastery.reviewSoonCount > 0
+          ? '<button type="button" class="btn-primary" style="padding:8px 12px;font-size:12px" id="drill-soon-btn">Drill Review Soon (' + st.mastery.reviewSoonCount + ')</button>'
+          : '')
+      : '<p class="modal-sub">No cards flagged yet. Tap <strong>Soon</strong> or double-tap ♥ on tricky words.</p>';
+
+    const stageRowsHtml = st.stageProgress.slice(0, 6).map(function (sp) {
+      return (
+        '<div class="stage-prog-row">' +
+          '<span>' + sp.title + '</span>' +
+          '<span style="color:var(--muted)">' + sp.seen + '/' + sp.total + '</span>' +
+          '<div class="stage-prog-track"><div class="stage-prog-fill" style="width:' + sp.pct + '%"></div></div>' +
+        '</div>'
+      );
+    }).join('');
+
+    const recentHtml = (state.recentLog || []).slice(0, 4).map(function (item) {
+      return (
+        '<div class="recent-row">' +
+          '<span><strong>' + item.ko + '</strong> · ' + item.en + '</span>' +
+          '<span style="color:var(--cyan);font-weight:700;text-transform:uppercase;font-size:10.5px">' + item.rating + '</span>' +
+        '</div>'
+      );
+    }).join('');
+
     openSheet(
       '<div class="modal-head">' +
-        '<h3 class="modal-title">Your Sseuk Stats</h3>' +
+        '<h3 class="modal-title">Your Sseuk Progress</h3>' +
         '<button type="button" class="btn-secondary" style="padding:5px 10px;font-size:12px" id="sheet-close">Done</button>' +
       '</div>' +
+      '<div class="insight-banner">' + st.insight + '</div>' +
       '<div class="stats-grid">' +
-        '<div class="stat-box"><strong>' + state.todayCount + '</strong><span>Today</span></div>' +
-        '<div class="stat-box"><strong>' + state.streak + '</strong><span>Streak</span></div>' +
-        '<div class="stat-box"><strong>' + state.totalReviewed + '</strong><span>Total</span></div>' +
+        '<div class="stat-box"><strong>' + st.todayCount + '/' + st.dailyGoal + '</strong><span>Today</span><div class="goal-track"><div class="goal-fill" style="width:' + st.goalPct + '%"></div></div></div>' +
+        '<div class="stat-box"><strong>' + st.streak + '</strong><span>Streak (Best ' + st.bestStreak + ')</span></div>' +
+        '<div class="stat-box"><strong>' + (st.retentionPct !== null ? st.retentionPct + '%' : st.totalReviewed) + '</strong><span>' + (st.retentionPct !== null ? 'Recall Rate' : 'Total Seen') + '</span></div>' +
       '</div>' +
-      '<p class="modal-sub">Saved bookmarks: ' + savedCount + ' · Tricky cards: ' + trickyCount + ' · Best streak: ' + state.bestStreak + '</p>' +
+      '<div class="stats-card">' +
+        '<div class="stats-card-title"><span>7-Day Activity</span><span>' + st.totalReviewed + ' total</span></div>' +
+        '<div class="week-chart">' + weekBarsHtml + '</div>' +
+      '</div>' +
+      '<div class="stats-card">' +
+        '<div class="stats-card-title"><span>Memory Breakdown</span><span>' + st.mastery.totalCards + ' cards</span></div>' +
+        '<div class="mastery-bar">' +
+          '<div class="mastery-seg mastered" style="width:' + mPct + '%"></div>' +
+          '<div class="mastery-seg reviewing" style="width:' + rPct + '%"></div>' +
+          '<div class="mastery-seg learning" style="width:' + lPct + '%"></div>' +
+          '<div class="mastery-seg soon" style="width:' + sPct + '%"></div>' +
+        '</div>' +
+        '<div class="mastery-legend">' +
+          '<span class="legend-item"><i class="legend-dot mastered"></i>Mastered: ' + st.mastery.mastered + '</span>' +
+          '<span class="legend-item"><i class="legend-dot reviewing"></i>Reviewing: ' + st.mastery.reviewing + '</span>' +
+          '<span class="legend-item"><i class="legend-dot learning"></i>Learning: ' + st.mastery.learning + '</span>' +
+          '<span class="legend-item"><i class="legend-dot soon"></i>Soon: ' + st.mastery.reviewSoonCount + '</span>' +
+        '</div>' +
+      '</div>' +
+      '<div class="stats-card">' +
+        '<div class="stats-card-title"><span>Review Soon & Tricky</span></div>' +
+        attentionHtml +
+      '</div>' +
+      '<div class="stats-card">' +
+        '<div class="stats-card-title"><span>Curriculum Coverage</span></div>' +
+        '<div class="stage-prog-list">' + stageRowsHtml + '</div>' +
+      '</div>' +
+      (recentHtml ? '<div class="stats-card"><div class="stats-card-title"><span>Recent Activity</span></div><div class="recent-log">' + recentHtml + '</div></div>' : '') +
       '<button type="button" class="btn-secondary" id="reset-stats-btn">Reset Progress</button>'
     );
+
     els.sheetRoot.querySelector('#sheet-close').addEventListener('click', closeSheet);
-    els.sheetRoot.querySelector('#reset-stats-btn').addEventListener('click', function () {
+
+    const drillBtn = els.sheetRoot.querySelector('#drill-soon-btn');
+    if (drillBtn) {
+      drillBtn.addEventListener('click', function () {
+        drillSoonMode = true;
+        ankiIdx = 0;
+        ankiRevealed = false;
+        closeSheet();
+        refreshCurrentMode();
+      });
+    }
+
+    let confirmReset = false;
+    const resetBtn = els.sheetRoot.querySelector('#reset-stats-btn');
+    resetBtn.addEventListener('click', function () {
+      if (!confirmReset) {
+        confirmReset = true;
+        resetBtn.textContent = 'Tap again to confirm Reset';
+        return;
+      }
+      drillSoonMode = false;
       state = F.resetProgress();
       closeSheet();
       launchOnboarding();
@@ -458,6 +660,7 @@
       state.tier = res.tier;
       state.stageId = res.stageId;
       if (res.mode) state.mode = res.mode;
+      drillSoonMode = false;
       F.saveState(state);
       els.modalRoot.classList.add('hidden');
       els.modalRoot.innerHTML = '';
@@ -496,22 +699,8 @@
 
     els.railBreakdown.addEventListener('click', openBreakdownSheet);
 
-    els.railSave.addEventListener('click', function () {
-      const card = currentCard();
-      if (!card) return;
-      if (state.saved[card.id]) {
-        delete state.saved[card.id];
-      } else {
-        state.saved[card.id] = true;
-        F.playChime('tap', state.muted);
-      }
-      F.saveState(state);
-      updateChrome();
-    });
-
-    els.railSlow.addEventListener('click', function () {
-      const card = currentCard();
-      if (card) F.speakKo(card.ko, 0.72);
+    els.railSoon.addEventListener('click', function () {
+      toggleReviewSoon(currentCard());
     });
 
     els.captionAudio.addEventListener('click', function () {
@@ -525,7 +714,6 @@
       if (ev.target === els.sheetRoot) closeSheet();
     });
 
-    // Track snap-scroll slide transitions and log Good on swipe-past
     let scrollTimer = null;
     els.feed.addEventListener('scroll', function () {
       clearTimeout(scrollTimer);
@@ -537,7 +725,7 @@
           if (prevItem && prevItem.type === 'card') {
             const prevRec = state.cards[prevItem.card.id] || {};
             state.cards[prevItem.card.id] = Object.assign({}, prevRec, F.gradeCardFSRS6(prevRec, 'good', Date.now()));
-            bumpStreak();
+            logReview(prevItem.card, 'good');
           }
         }
         activeSlideIdx = nextIdx;

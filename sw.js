@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sseuk-v1';
+const CACHE_NAME = 'sseuk-v2';
 const ASSETS = [
   './',
   './index.html',

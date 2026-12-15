@@ -373,6 +373,88 @@
     return CARDS.filter(function (item) { return item.stage === stageId; });
   }
 
+  function getCardById(cardId) {
+    return CARDS.find(function (item) { return item.id === cardId; }) || null;
+  }
+
+  function explainCard(card) {
+    if (!card) return [];
+    const stage = getStage(card.stage);
+    const tier = getTier(stage.tier);
+    const ko = String(card.ko || '');
+
+    const registerMap = {
+      'cb-vowels': 'Hangul Vowel (Jamo)',
+      'cb-consonants': 'Hangul Consonant (Jamo)',
+      'cb-blocks': 'Starter Syllable Block / Loanword',
+      'cb-batchim': 'Tense Consonant / Final Batchim',
+      'beg-survival': 'Polite Everyday Survival (~요 / ~습니다)',
+      'beg-daily': 'Daily Cafe, Food & Transit Vocab',
+      'med-verbs': 'Core Action / Feeling Verb',
+      'med-patterns': 'A2–B1 Sentence Connector / Grammar',
+      'adv-natural': 'Natural Conversation & Youth Slang',
+      'adv-idioms': 'Public Sign / Idiom & Nuanced B1–B2'
+    };
+
+    const soundRules = [];
+    if (/[ㄲㄸㅃㅆㅉ]/.test(ko)) soundRules.push('Contains a tense double consonant — hold tension briefly with zero breath puff.');
+    if (/[ㅋㅌㅍㅊ]/.test(ko)) soundRules.push('Contains an aspirated consonant — release a strong puff of air.');
+    if (/시/.test(ko)) soundRules.push('ㅅ before ㅣ softens toward "sh" (shi).');
+    if (/ㅇ/.test(ko)) soundRules.push('ㅇ is silent at the start of a syllable, and "-ng" at the bottom.');
+    if (/합니다|습니다/.test(ko)) soundRules.push('ㅂ before ㄴ assimilates to an "m" sound (-mnida).');
+    if (/[가-힣]/.test(ko)) {
+      const parts = decomposeHangul(ko);
+      const hasBatchim = parts.some(function (p) { return Boolean(p.T); });
+      if (hasBatchim) soundRules.push('Includes a bottom consonant (받침 batchim) that closes the syllable cleanly.');
+    }
+    if (soundRules.length === 0) {
+      soundRules.push('Read each syllable block left-to-right, top-to-bottom with even rhythm.');
+    }
+
+    const parts = decomposeHangul(ko);
+    const jamoSummary = parts.length
+      ? parts.map(function (p) {
+          return p.isBlock
+            ? (p.ch + ' = ' + p.L + ' + ' + p.V + (p.T ? ' + ' + p.T : ''))
+            : (p.ch + ' (single Jamo)');
+        }).join(' · ')
+      : 'Pattern / structure card';
+
+    const comments = [
+      {
+        handle: '@sseuk.meaning',
+        tag: registerMap[card.stage] || tier.label,
+        title: 'Meaning & Register',
+        body: '"' + card.en + '" — from ' + tier.label + ' (' + stage.title + ').'
+      },
+      {
+        handle: '@sseuk.sound',
+        tag: card.rom,
+        title: 'Pronunciation Guide',
+        body: soundRules.join(' '),
+        speakText: card.ko
+      },
+      {
+        handle: '@sseuk.jamo',
+        tag: parts.length + ' unit' + (parts.length === 1 ? '' : 's'),
+        title: 'Syllable Anatomy',
+        body: jamoSummary,
+        parts: parts
+      }
+    ];
+
+    if (card.ex || card.tip) {
+      comments.push({
+        handle: '@sseuk.usage',
+        tag: 'In Context',
+        title: 'Usage & Memory Hook',
+        body: (card.ex ? card.ex + (card.exEn ? ' (' + card.exEn + ')' : '') + '. ' : '') + (card.tip || '')
+      });
+    }
+
+    return comments;
+  }
+
   global.SseukCurriculum = {
     TIERS: TIERS,
     STAGES: STAGES,
@@ -383,6 +465,8 @@
     scorePlacement: scorePlacement,
     getStage: getStage,
     getTier: getTier,
-    getCardsForStage: getCardsForStage
+    getCardsForStage: getCardsForStage,
+    getCardById: getCardById,
+    explainCard: explainCard
   };
 })(window);
