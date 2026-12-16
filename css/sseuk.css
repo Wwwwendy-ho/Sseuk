@@ -823,12 +823,12 @@ button:focus-visible {
 .right-rail {
   position: fixed;
   right: calc(10px + var(--safe-right));
-  bottom: calc(82px + var(--safe-bottom));
+  bottom: calc(76px + var(--safe-bottom));
   z-index: 18;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 15px;
+  gap: 13px;
 }
 
 .rail-btn {
@@ -845,8 +845,8 @@ button:focus-visible {
 }
 
 .rail-btn svg {
-  width: 28px;
-  height: 28px;
+  width: 26px;
+  height: 26px;
   filter: var(--shadow-svg);
 }
 
@@ -873,51 +873,69 @@ button:focus-visible {
   fill: var(--accent);
 }
 
+.rail-btn.liked .rail-label {
+  color: var(--accent);
+}
+
 .rail-btn.soon svg,
 .rail-btn.soon .rail-label {
   color: var(--gold);
 }
 
-/* Authentic TikTok Dark Vinyl Disc */
-.theme-disc {
+/* Stylized Theme Emblem */
+.theme-rail-btn {
+  gap: 4px;
+}
+
+.theme-emblem {
   position: relative;
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  padding: 8px;
+  width: 38px;
+  height: 38px;
+  border-radius: 13px;
+  padding: 2px;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.55);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+  overflow: hidden;
 }
 
-.theme-disc::before {
+.theme-emblem::before {
   content: "";
   position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  background:
-    repeating-radial-gradient(circle at center, #1b1b22 0 2px, #2a2a35 2px 3.5px),
-    conic-gradient(from 0deg, rgba(255, 255, 255, 0.16), transparent 25%, rgba(255, 255, 255, 0.12) 50%, transparent 75%);
-  border: 1.5px solid rgba(255, 255, 255, 0.22);
-  animation: spinDisc 9s linear infinite;
+  inset: -40%;
+  background: conic-gradient(from 0deg, #fe2c55, #fbbf24, #34c78e, #38bdf8, #a78bfa, #fe2c55);
+  animation: spinDisc 12s linear infinite;
   will-change: transform;
 }
 
-.theme-disc-inner {
-  position: relative;
+.theme-emblem-fill {
+  position: absolute;
+  inset: 2px;
+  border-radius: 11px;
+  background: linear-gradient(135deg, #e0f2fe, #3b82f6);
   z-index: 1;
-  width: 100%;
-  height: 100%;
-  border-radius: 50%;
-  background: #0d0d12;
+}
+
+.theme-emblem-icon {
+  position: relative;
+  z-index: 2;
+  width: 20px !important;
+  height: 20px !important;
   color: #ffffff;
-  border: 1.5px solid rgba(255, 255, 255, 0.45);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 10px;
-  font-weight: 800;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.72));
+}
+
+[data-theme="clouds-dyn"] .theme-emblem-icon,
+[data-theme="hanji"] .theme-emblem-icon,
+[data-theme="hinoki"] .theme-emblem-icon,
+[data-theme="rose"] .theme-emblem-icon,
+[data-theme="sagepaper"] .theme-emblem-icon,
+[data-theme="milk-tea"] .theme-emblem-icon,
+[data-theme="lavender"] .theme-emblem-icon,
+[data-theme="ivory-grid"] .theme-emblem-icon {
+  color: #16161d;
+  filter: none;
 }
 
 /* Bottom-Left TikTok Caption Overlay */
@@ -1622,6 +1640,22 @@ button:focus-visible {
   gap: 7px;
 }
 
+.theme-scroll-area {
+  height: 296px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-right: 2px;
+}
+
+.theme-native-sub {
+  font-size: 10px;
+  color: var(--muted);
+  font-weight: 500;
+  line-height: 1.1;
+}
+
 .theme-swatch {
   position: relative;
   padding: 8px 6px;
@@ -2103,10 +2137,10 @@ button:focus-visible {
 /* Mobile, Short-Phone, Landscape & Tablet/Desktop Sizing (Symmetric horizontal padding preserves exact centering!) */
 @media (max-width: 480px) {
   .feed-slide {
-    padding: calc(58px + var(--safe-top)) 56px calc(108px + var(--safe-bottom)) 56px;
+    padding: calc(58px + var(--safe-top)) 70px calc(108px + var(--safe-bottom)) 70px;
   }
   .anki-stage-wrap {
-    padding: calc(58px + var(--safe-top)) 56px calc(98px + var(--safe-bottom)) 56px;
+    padding: calc(58px + var(--safe-top)) 70px calc(98px + var(--safe-bottom)) 70px;
   }
   .ko-hero {
     font-size: clamp(2.8rem, 13vw, 4.6rem);
@@ -2154,22 +2188,23 @@ button:focus-visible {
 
 @media (max-width: 380px) {
   .feed-slide {
-    padding-inline: 54px;
+    padding-inline: 68px;
   }
   .anki-stage-wrap {
-    padding-inline: 54px;
+    padding-inline: 68px;
   }
   .right-rail {
     right: calc(6px + var(--safe-right));
-    gap: 13px;
+    gap: 11px;
   }
   .rail-btn svg {
-    width: 26px;
-    height: 26px;
+    width: 24px;
+    height: 24px;
   }
-  .theme-disc {
-    width: 36px;
-    height: 36px;
+  .theme-emblem {
+    width: 34px;
+    height: 34px;
+    border-radius: 11px;
   }
 }
 
@@ -2193,8 +2228,8 @@ button:focus-visible {
     margin-top: 10px;
   }
   .right-rail {
-    bottom: calc(70px + var(--safe-bottom));
-    gap: 12px;
+    bottom: calc(68px + var(--safe-bottom));
+    gap: 11px;
   }
 }
 
@@ -2231,16 +2266,30 @@ button:focus-visible {
     padding: 6px 4px;
   }
   .right-rail {
-    bottom: 14px;
-    gap: 8px;
+    bottom: 10px;
+    gap: 5px;
   }
   .rail-btn svg {
-    width: 24px;
-    height: 24px;
+    width: 20px;
+    height: 20px;
   }
-  .theme-disc {
-    width: 32px;
-    height: 32px;
+  .rail-btn .rail-label {
+    font-size: 9.5px;
+  }
+  .theme-emblem {
+    width: 28px;
+    height: 28px;
+    border-radius: 9px;
+  }
+  .theme-emblem-fill {
+    border-radius: 7px;
+  }
+  .theme-emblem-icon {
+    width: 15px !important;
+    height: 15px !important;
+  }
+  .theme-scroll-area {
+    height: 168px;
   }
   .bottom-caption {
     bottom: 8px;
@@ -2265,7 +2314,7 @@ button:focus-visible {
   }
 }
 
-@media (min-width: 768px) {
+@media (min-width: 768px) and (min-height: 461px) {
   .top-bar {
     padding: 16px 28px 10px;
   }
@@ -2312,9 +2361,10 @@ button:focus-visible {
     width: 30px;
     height: 30px;
   }
-  .theme-disc {
-    width: 44px;
-    height: 44px;
+  .theme-emblem {
+    width: 42px;
+    height: 42px;
+    border-radius: 14px;
   }
   .bottom-caption {
     left: 28px;

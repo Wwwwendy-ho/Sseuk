@@ -125,7 +125,9 @@
     els.railNotesCount = document.getElementById('rail-notes-count');
     els.railSoon = document.getElementById('rail-soon');
     els.railSoonCount = document.getElementById('rail-soon-count');
+    els.railDrill = document.getElementById('rail-drill');
     els.railTheme = document.getElementById('rail-theme');
+    els.themeEmblemFill = document.getElementById('theme-emblem-fill');
     els.captionHandle = document.getElementById('caption-handle');
     els.captionTags = document.getElementById('caption-tags');
     els.captionAudio = document.getElementById('caption-audio');
@@ -149,15 +151,48 @@
     F.speakKo(C.getSpeakText(card), rate || 1, card.id);
   }
 
+  function getActiveStudyLangId() {
+    const customDeck = getActiveCustomDeck();
+    return (customDeck && customDeck.langId) ? customDeck.langId : 'ko';
+  }
+
+  function findAnyTheme(themeId) {
+    return THEMES.find(function (t) { return t.id === themeId; }) ||
+      (L && L.findCulturalTheme ? L.findCulturalTheme(themeId) : null);
+  }
+
   function applyTheme(themeId) {
     const mapped = LEGACY_THEME_MAP[themeId] || themeId || 'snow-dyn';
     state.theme = mapped;
-    document.documentElement.setAttribute('data-theme', state.theme);
-    document.documentElement.removeAttribute('data-auto-phase');
-    const bgHex = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
-    const themeMeta = document.querySelector('meta[name="theme-color"]');
-    if (themeMeta && bgHex) themeMeta.setAttribute('content', bgHex);
-    if (global.SseukScenes) global.SseukScenes.setTheme(state.theme);
+    const cult = L && L.findCulturalTheme ? L.findCulturalTheme(mapped) : null;
+    const rootStyle = document.documentElement.style;
+    const appEl = document.getElementById('sseuk-app');
+
+    if (cult) {
+      document.documentElement.setAttribute('data-theme', cult.light ? 'hanji' : 'obsidian');
+      document.documentElement.removeAttribute('data-auto-phase');
+      rootStyle.setProperty('--bg', cult.bg);
+      rootStyle.setProperty('--accent', cult.accent);
+      if (appEl) appEl.style.background = cult.dynamic ? '' : (cult.bgCss || cult.bg);
+      const themeMeta = document.querySelector('meta[name="theme-color"]');
+      if (themeMeta && cult.bg) themeMeta.setAttribute('content', cult.bg);
+      if (els.themeEmblemFill && cult.color) els.themeEmblemFill.style.background = cult.color;
+      if (global.SseukScenes) global.SseukScenes.setTheme(cult.baseScene || (cult.light ? 'hanji' : 'obsidian'));
+    } else {
+      rootStyle.removeProperty('--bg');
+      rootStyle.removeProperty('--accent');
+      if (appEl) appEl.style.background = '';
+      document.documentElement.setAttribute('data-theme', state.theme);
+      document.documentElement.removeAttribute('data-auto-phase');
+      const bgHex = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
+      const themeMeta = document.querySelector('meta[name="theme-color"]');
+      if (themeMeta && bgHex) themeMeta.setAttribute('content', bgHex);
+      if (els.themeEmblemFill) {
+        const themeObj = THEMES.find(function (t) { return t.id === state.theme; });
+        if (themeObj && themeObj.color) els.themeEmblemFill.style.background = themeObj.color;
+      }
+      if (global.SseukScenes) global.SseukScenes.setTheme(state.theme);
+    }
     F.saveState(state);
   }
 
@@ -437,13 +472,10 @@
     els.railLike.classList.toggle('liked', liked);
     els.railSoon.classList.toggle('soon', isSoon);
 
-    const trickyTotal = Object.keys(state.cards).filter(function (k) { return state.cards[k].tricky; }).length;
     const soonTotal = Object.keys(state.reviewSoon || {}).length;
-    els.railLikeCount.textContent = String(trickyTotal);
-    els.railNotesCount.textContent = card
-      ? (card.isCustom ? 'Info' : String(C.explainCard(card).length))
-      : 'Notes';
-    els.railSoonCount.textContent = soonTotal > 0 ? ('Soon ' + soonTotal) : 'Soon';
+    els.railLikeCount.textContent = 'Tricky';
+    els.railNotesCount.textContent = 'Notes';
+    els.railSoonCount.textContent = isSoon ? 'Queued' : (soonTotal > 0 ? ('Review ' + soonTotal) : 'Review');
 
     const deckLen = getActiveDeckCards().length;
     const pos = state.mode === 'anki'
@@ -1292,49 +1324,84 @@
     });
   }
 
-  function openThemeSheet(activeCat) {
+  function openThemeSheet(activeCat, culturalLangId) {
+    const curCult = L && L.findCulturalTheme ? L.findCulturalTheme(state.theme) : null;
     const curObj = THEMES.find(function (t) { return t.id === state.theme; }) || THEMES[0];
-    const cat = (typeof activeCat === 'string' && activeCat) ? activeCat : (curObj.cat || 'scenes');
+    const cat = (typeof activeCat === 'string' && activeCat)
+      ? activeCat
+      : (curCult ? 'cultural' : (curObj.cat || 'scenes'));
+    const selCultLangId = culturalLangId || (curCult ? curCult.langId : getActiveStudyLangId());
+    const selCultLang = (L && L.getLanguage(selCultLangId)) || (L && L.LANGUAGES[0]);
     const cats = [
-      { id: 'scenes', label: 'Scenes (18)' },
-      { id: 'craft', label: 'Craft (10)' },
-      { id: 'atmosphere', label: 'Mood (8)' }
+      { id: 'cultural', label: selCultLang ? selCultLang.english : 'Cultural' },
+      { id: 'scenes', label: 'Scenes' },
+      { id: 'craft', label: 'Craft' },
+      { id: 'atmosphere', label: 'Mood' }
     ];
 
     const tabsHtml = cats.map(function (cItem) {
-      return '<button type="button" class="theme-tab ' + (cat === cItem.id ? 'active' : '') + '" data-theme-cat="' + cItem.id + '">' + cItem.label + '</button>';
+      return '<button type="button" class="theme-tab ' + (cat === cItem.id ? 'active' : '') + '" data-theme-cat="' + cItem.id + '">' + escapeHtml(cItem.label) + '</button>';
     }).join('');
 
-    const gridHtml = THEMES.filter(function (t) { return t.cat === cat; }).map(function (t) {
-      return (
-        '<button type="button" class="theme-swatch ' + (state.theme === t.id ? 'active' : '') + '" data-pick-theme="' + t.id + '">' +
-          (t.dynamic ? '<span class="theme-live-dot" aria-hidden="true"></span>' : '') +
-          '<span class="swatch-dot" style="background:' + t.color + '"></span>' +
-          '<span>' + t.name + '</span>' +
-        '</button>'
-      );
-    }).join('');
+    let scrollInnerHtml = '';
+    if (cat === 'cultural' && L && L.getCulturalThemes) {
+      const langOpts = L.LANGUAGES.map(function (l) {
+        return '<option value="' + escapeHtml(l.id) + '" ' + (l.id === selCultLangId ? 'selected' : '') + '>' + escapeHtml(L.formatLanguageLabel(l)) + '</option>';
+      }).join('');
+      const cultList = L.getCulturalThemes(selCultLangId);
+      const cultGrid = cultList.map(function (t) {
+        return (
+          '<button type="button" class="theme-swatch ' + (state.theme === t.id ? 'active' : '') + '" data-pick-theme="' + escapeHtml(t.id) + '">' +
+            (t.dynamic ? '<span class="theme-live-dot" aria-hidden="true"></span>' : '') +
+            '<span class="swatch-dot" style="background:' + t.color + '"></span>' +
+            '<span>' + escapeHtml(t.name) + '</span>' +
+            (t.native ? '<span class="theme-native-sub">' + escapeHtml(t.native) + '</span>' : '') +
+          '</button>'
+        );
+      }).join('');
+      scrollInnerHtml =
+        '<select id="cultural-theme-lang" class="deck-select" aria-label="Theme language">' + langOpts + '</select>' +
+        '<div class="theme-grid">' + cultGrid + '</div>';
+    } else {
+      const gridHtml = THEMES.filter(function (t) { return t.cat === cat; }).map(function (t) {
+        return (
+          '<button type="button" class="theme-swatch ' + (state.theme === t.id ? 'active' : '') + '" data-pick-theme="' + t.id + '">' +
+            (t.dynamic ? '<span class="theme-live-dot" aria-hidden="true"></span>' : '') +
+            '<span class="swatch-dot" style="background:' + t.color + '"></span>' +
+            '<span>' + t.name + '</span>' +
+          '</button>'
+        );
+      }).join('');
+      scrollInnerHtml = '<div class="theme-grid">' + gridHtml + '</div>';
+    }
 
     openSheet(
       '<div class="modal-head">' +
-        '<h3 class="modal-title">Backgrounds · ' + THEMES.length + '</h3>' +
+        '<h3 class="modal-title">Backgrounds</h3>' +
         '<button type="button" class="btn-secondary" style="padding:5px 11px;font-size:12px" id="sheet-close">Done</button>' +
       '</div>' +
       '<div class="theme-tabs">' + tabsHtml + '</div>' +
-      '<div class="theme-grid">' + gridHtml + '</div>'
+      '<div class="theme-scroll-area">' + scrollInnerHtml + '</div>'
     );
 
     els.sheetRoot.querySelector('#sheet-close').addEventListener('click', closeSheet);
 
+    const cultSel = els.sheetRoot.querySelector('#cultural-theme-lang');
+    if (cultSel) {
+      cultSel.addEventListener('change', function () {
+        openThemeSheet('cultural', cultSel.value);
+      });
+    }
+
     els.sheetRoot.querySelectorAll('[data-theme-cat]').forEach(function (btn) {
       btn.addEventListener('click', function () {
-        openThemeSheet(btn.getAttribute('data-theme-cat'));
+        openThemeSheet(btn.getAttribute('data-theme-cat'), selCultLangId);
       });
     });
     els.sheetRoot.querySelectorAll('[data-pick-theme]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         applyTheme(btn.getAttribute('data-pick-theme'));
-        openThemeSheet(cat);
+        openThemeSheet(cat, selCultLangId);
       });
     });
   }
@@ -2440,6 +2507,23 @@
     els.railSoon.addEventListener('click', function () {
       toggleReviewSoon(currentCard());
     });
+
+    if (els.railDrill) {
+      els.railDrill.addEventListener('click', function () {
+        const customDeck = getActiveCustomDeck();
+        const activeLangId = (customDeck && customDeck.langId) ? customDeck.langId : 'ko';
+        let activeLevel = 'beginner';
+        if (activeLangId === 'ko') {
+          const st = C.getStage(state.stageId);
+          const tier = st ? st.tier : state.tier;
+          if (tier === 'beginner' || tier === 'medium') activeLevel = 'intermediate';
+          else if (tier === 'advanced') activeLevel = 'advanced';
+        } else {
+          activeLevel = sheetSelectedLevel || 'beginner';
+        }
+        openLanguageDrillDemo(activeLangId, activeLevel);
+      });
+    }
 
     els.captionAudio.addEventListener('click', function () {
       playCardAudio(currentCard(), 0.96);

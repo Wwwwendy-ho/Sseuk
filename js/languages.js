@@ -1297,12 +1297,146 @@
     return null;
   }
 
+  const CULTURAL_THEMES = {
+    ko: [
+      { id: 'cult-ko-seoul-snow', langId: 'ko', name: 'Seoul Snow', native: '서울 눈', baseScene: 'snow-dyn', light: false, bg: '#0a1426', bgCss: '', accent: '#fe2c55', color: 'linear-gradient(135deg,#e0f2fe,#3b82f6)', dynamic: true },
+      { id: 'cult-ko-han-river', langId: 'ko', name: 'Han River Night', native: '한강 야경', baseScene: 'hanriver-dyn', light: false, bg: '#0b1324', bgCss: '', accent: '#fbbf24', color: 'linear-gradient(135deg,#fbbf24,#0f172a)', dynamic: true },
+      { id: 'cult-ko-hanji', langId: 'ko', name: 'Hanji Paper', native: '한지', baseScene: '', light: true, bg: '#f1e9da', bgCss: 'repeating-linear-gradient(25deg,#f3ebdc,#e7dac4 8px)', accent: '#d9480f', color: 'repeating-linear-gradient(25deg,#f3ebdc,#e7dac4 6px)', dynamic: false },
+      { id: 'cult-ko-jeju', langId: 'ko', name: 'Jeju Basalt', native: '제주 현무암', baseScene: '', light: false, bg: '#21262d', bgCss: 'linear-gradient(155deg,#2a3038,#16191e)', accent: '#38bdf8', color: '#242930', dynamic: false },
+      { id: 'cult-ko-namsan', langId: 'ko', name: 'Namsan Dusk', native: '남산 노을', baseScene: '', light: false, bg: '#1e162b', bgCss: 'linear-gradient(135deg,#3b2454,#140d1e)', accent: '#f472b6', color: 'linear-gradient(135deg,#2c1e3d,#120c1a)', dynamic: false },
+      { id: 'cult-ko-celadon', langId: 'ko', name: 'Goryeo Celadon', native: '고려 청자', baseScene: '', light: false, bg: '#102320', bgCss: 'linear-gradient(135deg,#1d443d,#102320)', accent: '#34d399', color: 'linear-gradient(135deg,#1d443d,#102320)', dynamic: false }
+    ],
+    ja: [
+      { id: 'cult-ja-sakura', langId: 'ja', name: 'Kyoto Sakura', native: '京都の桜', baseScene: 'sakura-dyn', light: false, bg: '#1c101a', bgCss: '', accent: '#fb7185', color: 'linear-gradient(135deg,#f9a8d4,#fb7185)', dynamic: true },
+      { id: 'cult-ja-washi', langId: 'ja', name: 'Washi Paper', native: '和紙', baseScene: '', light: true, bg: '#f4efe6', bgCss: 'repeating-linear-gradient(15deg,#f6f1e8,#ebe3d3 7px)', accent: '#dc2626', color: 'repeating-linear-gradient(15deg,#f6f1e8,#ebe3d3 6px)', dynamic: false },
+      { id: 'cult-ja-hinoki', langId: 'ja', name: 'Hinoki Cedar', native: '檜', baseScene: '', light: true, bg: '#efe2ce', bgCss: 'repeating-linear-gradient(90deg,#f5ead7,#dec8a8 6px)', accent: '#b45309', color: 'repeating-linear-gradient(90deg,#f5ead7,#dec8a8 5px)', dynamic: false },
+      { id: 'cult-ja-koi', langId: 'ja', name: 'Koi Garden', native: '錦鯉の池', baseScene: 'koi-dyn', light: false, bg: '#0c2623', bgCss: '', accent: '#fb923c', color: 'linear-gradient(135deg,#fb923c,#113834)', dynamic: true },
+      { id: 'cult-ja-shibuya', langId: 'ja', name: 'Shibuya Rain', native: '渋谷の雨', baseScene: 'rain-dyn', light: false, bg: '#0e101c', bgCss: '', accent: '#25f4ee', color: 'linear-gradient(135deg,#fe2c55,#25f4ee)', dynamic: true },
+      { id: 'cult-ja-sumi', langId: 'ja', name: 'Sumi Ink', native: '墨', baseScene: '', light: false, bg: '#121216', bgCss: 'linear-gradient(155deg,#1d1d24,#0d0d11)', accent: '#e2e8f0', color: '#141419', dynamic: false }
+    ],
+    es: [
+      { id: 'cult-es-seville', langId: 'es', name: 'Seville Dusk', native: 'Atardecer', baseScene: 'ember-dyn', light: false, bg: '#1f100b', bgCss: '', accent: '#f97316', color: 'linear-gradient(135deg,#f97316,#431407)', dynamic: true },
+      { id: 'cult-es-med', langId: 'es', name: 'Mediterranean', native: 'Mediterráneo', baseScene: 'marine-dyn', light: false, bg: '#071c2c', bgCss: '', accent: '#22d3ee', color: 'linear-gradient(135deg,#22d3ee,#0284c7)', dynamic: true },
+      { id: 'cult-es-terra', langId: 'es', name: 'Terracotta', native: 'Terracota', baseScene: '', light: false, bg: '#2b1510', bgCss: 'linear-gradient(135deg,#44221a,#21110e)', accent: '#fb923c', color: 'linear-gradient(135deg,#44221a,#21110e)', dynamic: false },
+      { id: 'cult-es-cafe', langId: 'es', name: 'Madrid Cafe', native: 'Café Madrid', baseScene: 'cafe-dyn', light: false, bg: '#1b1614', bgCss: '', accent: '#fbbf24', color: 'linear-gradient(135deg,#fbbf24,#292524)', dynamic: true }
+    ],
+    'zh-Hans': [
+      { id: 'cult-zh-lantern', langId: 'zh-Hans', name: 'Lantern Festival', native: '元宵花灯', baseScene: 'lantern-dyn', light: false, bg: '#1c0f08', bgCss: '', accent: '#fde047', color: 'linear-gradient(135deg,#fde047,#ea580c)', dynamic: true },
+      { id: 'cult-zh-bamboo', langId: 'zh-Hans', name: 'Ink Bamboo', native: '水墨翠竹', baseScene: 'bamboo-dyn', light: false, bg: '#0b1c17', bgCss: '', accent: '#86efac', color: 'linear-gradient(135deg,#86efac,#0b1c17)', dynamic: true },
+      { id: 'cult-zh-jade', langId: 'zh-Hans', name: 'Imperial Jade', native: '翡翠玉', baseScene: '', light: false, bg: '#0e241f', bgCss: 'linear-gradient(135deg,#1d443d,#102320)', accent: '#34d399', color: 'linear-gradient(135deg,#1d443d,#102320)', dynamic: false },
+      { id: 'cult-zh-xuan', langId: 'zh-Hans', name: 'Xuan Paper', native: '宣纸', baseScene: '', light: true, bg: '#f4eee2', bgCss: '#f4eee2', accent: '#dc2626', color: '#f4eee2', dynamic: false }
+    ],
+    'zh-Hant': [
+      { id: 'cult-zht-pingxi', langId: 'zh-Hant', name: 'Pingxi Sky Lanterns', native: '平溪天燈', baseScene: 'lantern-dyn', light: false, bg: '#1c0f08', bgCss: '', accent: '#fde047', color: 'linear-gradient(135deg,#fde047,#ea580c)', dynamic: true },
+      { id: 'cult-zht-alishan', langId: 'zh-Hant', name: 'Alishan Bamboo', native: '阿里山竹林', baseScene: 'bamboo-dyn', light: false, bg: '#0b1c17', bgCss: '', accent: '#86efac', color: 'linear-gradient(135deg,#86efac,#0b1c17)', dynamic: true },
+      { id: 'cult-zht-porcelain', langId: 'zh-Hant', name: 'Blue Porcelain', native: '青花瓷', baseScene: '', light: true, bg: '#eef3f9', bgCss: 'linear-gradient(150deg,#f5f8fc,#dce7f5)', accent: '#1d4ed8', color: 'linear-gradient(135deg,#ffffff,#93c5fd)', dynamic: false },
+      { id: 'cult-zht-oolong', langId: 'zh-Hant', name: 'Oolong Tea', native: '烏龍茶韻', baseScene: '', light: true, bg: '#ede1d1', bgCss: '#ede1d1', accent: '#b45309', color: '#ede1d1', dynamic: false }
+    ],
+    fr: [
+      { id: 'cult-fr-paris', langId: 'fr', name: 'Paris Rain', native: 'Pluie à Paris', baseScene: 'cafe-dyn', light: false, bg: '#181414', bgCss: '', accent: '#fbbf24', color: 'linear-gradient(135deg,#fbbf24,#292524)', dynamic: true },
+      { id: 'cult-fr-provence', langId: 'fr', name: 'Provence Lavender', native: 'Lavande', baseScene: '', light: true, bg: '#ece7f5', bgCss: '#ece7f5', accent: '#7c3aed', color: '#ece7f5', dynamic: false },
+      { id: 'cult-fr-riviera', langId: 'fr', name: 'Côte d\'Azur', native: 'Côte d\'Azur', baseScene: 'clouds-dyn', light: true, bg: '#e6f0fa', bgCss: '', accent: '#2563eb', color: 'linear-gradient(135deg,#ffffff,#93c5fd)', dynamic: true },
+      { id: 'cult-fr-bordeaux', langId: 'fr', name: 'Bordeaux Velvet', native: 'Bordeaux', baseScene: '', light: false, bg: '#26111e', bgCss: 'linear-gradient(135deg,#3c1835,#190b17)', accent: '#f472b6', color: 'linear-gradient(135deg,#3c1835,#190b17)', dynamic: false }
+    ],
+    de: [
+      { id: 'cult-de-blackforest', langId: 'de', name: 'Black Forest', native: 'Schwarzwald', baseScene: 'firefly-dyn', light: false, bg: '#0c1a10', bgCss: '', accent: '#a3e635', color: 'linear-gradient(135deg,#a3e635,#15803d)', dynamic: true },
+      { id: 'cult-de-alps', langId: 'de', name: 'Alpine Snow', native: 'Alpen', baseScene: 'snow-dyn', light: false, bg: '#0a1426', bgCss: '', accent: '#38bdf8', color: 'linear-gradient(135deg,#e0f2fe,#3b82f6)', dynamic: true },
+      { id: 'cult-de-autumn', langId: 'de', name: 'Bavarian Autumn', native: 'Herbstlaub', baseScene: 'autumn-dyn', light: false, bg: '#1f120b', bgCss: '', accent: '#fbbf24', color: 'linear-gradient(135deg,#fbbf24,#dc2626)', dynamic: true },
+      { id: 'cult-de-bauhaus', langId: 'de', name: 'Bauhaus Grid', native: 'Bauhaus', baseScene: '', light: true, bg: '#f7f4ec', bgCss: '#f7f4ec', accent: '#dc2626', color: '#f7f4ec', dynamic: false }
+    ],
+    it: [
+      { id: 'cult-it-espresso', langId: 'it', name: 'Roman Espresso', native: 'Caffè Roma', baseScene: 'cafe-dyn', light: false, bg: '#1c1614', bgCss: '', accent: '#fbbf24', color: 'linear-gradient(135deg,#fbbf24,#292524)', dynamic: true },
+      { id: 'cult-it-amalfi', langId: 'it', name: 'Amalfi Coast', native: 'Costiera Amalfitana', baseScene: 'marine-dyn', light: false, bg: '#082032', bgCss: '', accent: '#22d3ee', color: 'linear-gradient(135deg,#22d3ee,#0284c7)', dynamic: true },
+      { id: 'cult-it-tuscany', langId: 'it', name: 'Tuscany Olive', native: 'Toscana', baseScene: '', light: true, bg: '#e7ede4', bgCss: '#e7ede4', accent: '#15803d', color: '#e7ede4', dynamic: false },
+      { id: 'cult-it-venice', langId: 'it', name: 'Venetian Dusk', native: 'Venezia', baseScene: 'hanriver-dyn', light: false, bg: '#0f172a', bgCss: '', accent: '#fbbf24', color: 'linear-gradient(135deg,#fbbf24,#0f172a)', dynamic: true }
+    ],
+    pt: [
+      { id: 'cult-pt-rio', langId: 'pt', name: 'Rio Reef', native: 'Praia do Rio', baseScene: 'marine-dyn', light: false, bg: '#071d2c', bgCss: '', accent: '#22d3ee', color: 'linear-gradient(135deg,#22d3ee,#0284c7)', dynamic: true },
+      { id: 'cult-pt-azulejo', langId: 'pt', name: 'Lisbon Azulejo', native: 'Azulejo', baseScene: '', light: false, bg: '#122a4f', bgCss: 'linear-gradient(135deg,#122a4f,#09162b)', accent: '#60a5fa', color: 'linear-gradient(135deg,#122a4f,#09162b)', dynamic: false },
+      { id: 'cult-pt-amazon', langId: 'pt', name: 'Amazon Fireflies', native: 'Amazônia', baseScene: 'firefly-dyn', light: false, bg: '#0b1b10', bgCss: '', accent: '#a3e635', color: 'linear-gradient(135deg,#a3e635,#15803d)', dynamic: true },
+      { id: 'cult-pt-fado', langId: 'pt', name: 'Fado Twilight', native: 'Fado', baseScene: '', light: false, bg: '#1b132b', bgCss: 'linear-gradient(135deg,#2c1e3d,#120c1a)', accent: '#f472b6', color: 'linear-gradient(135deg,#2c1e3d,#120c1a)', dynamic: false }
+    ],
+    en: [
+      { id: 'cult-en-london', langId: 'en', name: 'London Bookshop', native: 'Rainy Café', baseScene: 'cafe-dyn', light: false, bg: '#1a1513', bgCss: '', accent: '#fbbf24', color: 'linear-gradient(135deg,#fbbf24,#292524)', dynamic: true },
+      { id: 'cult-en-meadow', langId: 'en', name: 'English Meadow', native: 'Meadow Wings', baseScene: 'butterfly-dyn', light: false, bg: '#191326', bgCss: '', accent: '#f472b6', color: 'linear-gradient(135deg,#f472b6,#6d28d9)', dynamic: true },
+      { id: 'cult-en-nyc', langId: 'en', name: 'Midnight Skyline', native: 'Neon Night', baseScene: 'rain-dyn', light: false, bg: '#0e101c', bgCss: '', accent: '#25f4ee', color: 'linear-gradient(135deg,#fe2c55,#25f4ee)', dynamic: true },
+      { id: 'cult-en-oxford', langId: 'en', name: 'Oxford Ivory', native: 'Study Paper', baseScene: '', light: true, bg: '#f7f4ec', bgCss: '#f7f4ec', accent: '#1d4ed8', color: '#f7f4ec', dynamic: false }
+    ],
+    ar: [
+      { id: 'cult-ar-sahara', langId: 'ar', name: 'Sahara Stars', native: 'نجوم الصحراء', baseScene: 'cosmos-dyn', light: false, bg: '#0c1228', bgCss: '', accent: '#38bdf8', color: 'linear-gradient(135deg,#38bdf8,#6366f1)', dynamic: true },
+      { id: 'cult-ar-lantern', langId: 'ar', name: 'Fanous Lanterns', native: 'فانوس', baseScene: 'lantern-dyn', light: false, bg: '#1c0f08', bgCss: '', accent: '#fde047', color: 'linear-gradient(135deg,#fde047,#ea580c)', dynamic: true },
+      { id: 'cult-ar-sand', langId: 'ar', name: 'Desert Parchment', native: 'ورق الصحراء', baseScene: '', light: true, bg: '#f1e7d5', bgCss: '#f1e7d5', accent: '#b45309', color: '#f1e7d5', dynamic: false },
+      { id: 'cult-ar-mosaic', langId: 'ar', name: 'Andalusian Tile', native: 'زليج', baseScene: '', light: false, bg: '#102826', bgCss: 'linear-gradient(135deg,#1d443d,#102320)', accent: '#34d399', color: 'linear-gradient(135deg,#1d443d,#102320)', dynamic: false }
+    ],
+    hi: [
+      { id: 'cult-hi-diwali', langId: 'hi', name: 'Diwali Lights', native: 'दीवाली', baseScene: 'lantern-dyn', light: false, bg: '#1e1008', bgCss: '', accent: '#fde047', color: 'linear-gradient(135deg,#fde047,#ea580c)', dynamic: true },
+      { id: 'cult-hi-monsoon', langId: 'hi', name: 'Monsoon Chai', native: 'मानसून चाय', baseScene: 'cafe-dyn', light: false, bg: '#1b1614', bgCss: '', accent: '#fbbf24', color: 'linear-gradient(135deg,#fbbf24,#292524)', dynamic: true },
+      { id: 'cult-hi-himalaya', langId: 'hi', name: 'Himalayan Snow', native: 'हिमालय', baseScene: 'snow-dyn', light: false, bg: '#0a1426', bgCss: '', accent: '#38bdf8', color: 'linear-gradient(135deg,#e0f2fe,#3b82f6)', dynamic: true },
+      { id: 'cult-hi-lotus', langId: 'hi', name: 'Pink Jaipur', native: 'जयपुर', baseScene: '', light: true, bg: '#f5e7ec', bgCss: '#f5e7ec', accent: '#db2777', color: '#f5e7ec', dynamic: false }
+    ],
+    ru: [
+      { id: 'cult-ru-snow', langId: 'ru', name: 'Moscow Snow', native: 'Московский снег', baseScene: 'snow-dyn', light: false, bg: '#0a1426', bgCss: '', accent: '#38bdf8', color: 'linear-gradient(135deg,#e0f2fe,#3b82f6)', dynamic: true },
+      { id: 'cult-ru-aurora', langId: 'ru', name: 'Siberia Aurora', native: 'Северное сияние', baseScene: 'aurora-dyn', light: false, bg: '#0c1b22', bgCss: '', accent: '#34d399', color: 'linear-gradient(135deg,#34d399,#8b5cf6)', dynamic: true },
+      { id: 'cult-ru-birch', langId: 'ru', name: 'Birch Woods', native: 'Берёзовая роща', baseScene: 'dandelion-dyn', light: false, bg: '#131d19', bgCss: '', accent: '#e2e8f0', color: 'linear-gradient(135deg,#e2e8f0,#1d2d26)', dynamic: true },
+      { id: 'cult-ru-cobalt', langId: 'ru', name: 'Imperial Cobalt', native: 'Кобальт', baseScene: '', light: false, bg: '#12223d', bgCss: 'linear-gradient(135deg,#13223d,#090f1c)', accent: '#60a5fa', color: 'linear-gradient(135deg,#13223d,#090f1c)', dynamic: false }
+    ],
+    vi: [
+      { id: 'cult-vi-hoian', langId: 'vi', name: 'Hoi An Lanterns', native: 'Đèn lồng Hội An', baseScene: 'lantern-dyn', light: false, bg: '#1c0f08', bgCss: '', accent: '#fde047', color: 'linear-gradient(135deg,#fde047,#ea580c)', dynamic: true },
+      { id: 'cult-vi-halong', langId: 'vi', name: 'Ha Long Bay', native: 'Vịnh Hạ Long', baseScene: 'marine-dyn', light: false, bg: '#071d2c', bgCss: '', accent: '#22d3ee', color: 'linear-gradient(135deg,#22d3ee,#0284c7)', dynamic: true },
+      { id: 'cult-vi-bamboo', langId: 'vi', name: 'Mekong Bamboo', native: 'Tre xanh', baseScene: 'bamboo-dyn', light: false, bg: '#0b1c17', bgCss: '', accent: '#86efac', color: 'linear-gradient(135deg,#86efac,#0b1c17)', dynamic: true },
+      { id: 'cult-vi-coffee', langId: 'vi', name: 'Saigon Egg Coffee', native: 'Cà phê sữa', baseScene: '', light: true, bg: '#ede1d1', bgCss: '#ede1d1', accent: '#b45309', color: '#ede1d1', dynamic: false }
+    ],
+    th: [
+      { id: 'cult-th-yipeng', langId: 'th', name: 'Yi Peng Lanterns', native: 'โคมลอยยี่เป็ง', baseScene: 'lantern-dyn', light: false, bg: '#1c0f08', bgCss: '', accent: '#fde047', color: 'linear-gradient(135deg,#fde047,#ea580c)', dynamic: true },
+      { id: 'cult-th-andaman', langId: 'th', name: 'Andaman Reef', native: 'ทะเลอันดามัน', baseScene: 'marine-dyn', light: false, bg: '#071d2c', bgCss: '', accent: '#22d3ee', color: 'linear-gradient(135deg,#22d3ee,#0284c7)', dynamic: true },
+      { id: 'cult-th-chaophraya', langId: 'th', name: 'Chao Phraya Night', native: 'แม่น้ำเจ้าพระยา', baseScene: 'hanriver-dyn', light: false, bg: '#0f172a', bgCss: '', accent: '#fbbf24', color: 'linear-gradient(135deg,#fbbf24,#0f172a)', dynamic: true },
+      { id: 'cult-th-lotus', langId: 'th', name: 'Lotus Silk', native: 'ผ้าไหม', baseScene: '', light: true, bg: '#f5e7ec', bgCss: '#f5e7ec', accent: '#db2777', color: '#f5e7ec', dynamic: false }
+    ],
+    tl: [
+      { id: 'cult-tl-palawan', langId: 'tl', name: 'Palawan Lagoon', native: 'Dagat Palawan', baseScene: 'marine-dyn', light: false, bg: '#071d2c', bgCss: '', accent: '#22d3ee', color: 'linear-gradient(135deg,#22d3ee,#0284c7)', dynamic: true },
+      { id: 'cult-tl-parol', langId: 'tl', name: 'Parol Starlight', native: 'Parol', baseScene: 'cosmos-dyn', light: false, bg: '#0d132b', bgCss: '', accent: '#38bdf8', color: 'linear-gradient(135deg,#38bdf8,#6366f1)', dynamic: true },
+      { id: 'cult-tl-biolume', langId: 'tl', name: 'Tropical Biolume', native: 'Dagat Gabi', baseScene: 'jelly-dyn', light: false, bg: '#0c1026', bgCss: '', accent: '#22d3ee', color: 'linear-gradient(135deg,#22d3ee,#7e22ce)', dynamic: true },
+      { id: 'cult-tl-capiz', langId: 'tl', name: 'Capiz Shell', native: 'Kapis', baseScene: '', light: true, bg: '#f4efe6', bgCss: '#f4efe6', accent: '#0284c7', color: '#f4efe6', dynamic: false }
+    ],
+    id: [
+      { id: 'cult-id-bali', langId: 'id', name: 'Bali Coral Reef', native: 'Terumbu Bali', baseScene: 'marine-dyn', light: false, bg: '#071d2c', bgCss: '', accent: '#22d3ee', color: 'linear-gradient(135deg,#22d3ee,#0284c7)', dynamic: true },
+      { id: 'cult-id-ubud', langId: 'id', name: 'Ubud Fireflies', native: 'Kunang-kunang', baseScene: 'firefly-dyn', light: false, bg: '#0c1a10', bgCss: '', accent: '#a3e635', color: 'linear-gradient(135deg,#a3e635,#15803d)', dynamic: true },
+      { id: 'cult-id-batik', langId: 'id', name: 'Batik Cedar', native: 'Batik Kayu', baseScene: '', light: false, bg: '#20150e', bgCss: 'repeating-linear-gradient(90deg,#2c1d13,#18110c 6px)', accent: '#fb923c', color: 'repeating-linear-gradient(90deg,#2c1d13,#18110c 5px)', dynamic: false },
+      { id: 'cult-id-pandan', langId: 'id', name: 'Pandan Leaf', native: 'Daun Pandan', baseScene: '', light: true, bg: '#e7ede4', bgCss: '#e7ede4', accent: '#15803d', color: '#e7ede4', dynamic: false }
+    ],
+    tr: [
+      { id: 'cult-tr-bosphorus', langId: 'tr', name: 'Bosphorus Night', native: 'Boğaz Gecesi', baseScene: 'hanriver-dyn', light: false, bg: '#0f172a', bgCss: '', accent: '#fbbf24', color: 'linear-gradient(135deg,#fbbf24,#0f172a)', dynamic: true },
+      { id: 'cult-tr-cappadocia', langId: 'tr', name: 'Cappadocia Sky', native: 'Kapadokya', baseScene: 'lantern-dyn', light: false, bg: '#1c0f08', bgCss: '', accent: '#fde047', color: 'linear-gradient(135deg,#fde047,#ea580c)', dynamic: true },
+      { id: 'cult-tr-iznik', langId: 'tr', name: 'Iznik Turquoise', native: 'İznik Çini', baseScene: '', light: false, bg: '#0f3652', bgCss: 'linear-gradient(135deg,#0f3652,#05131f)', accent: '#22d3ee', color: 'linear-gradient(135deg,#0f3652,#05131f)', dynamic: false },
+      { id: 'cult-tr-tea', langId: 'tr', name: 'Turkish Tea', native: 'Çay Keyfi', baseScene: 'cafe-dyn', light: false, bg: '#1c1513', bgCss: '', accent: '#fbbf24', color: 'linear-gradient(135deg,#fbbf24,#292524)', dynamic: true }
+    ]
+  };
+
+  function getCulturalThemes(langId) {
+    return CULTURAL_THEMES[langId] || CULTURAL_THEMES.ko;
+  }
+
+  function findCulturalTheme(themeId) {
+    if (!themeId) return null;
+    const keys = Object.keys(CULTURAL_THEMES);
+    for (let i = 0; i < keys.length; i++) {
+      const list = CULTURAL_THEMES[keys[i]];
+      for (let j = 0; j < list.length; j++) {
+        if (list[j].id === themeId) return list[j];
+      }
+    }
+    return null;
+  }
+
   global.SseukLanguages = {
     LEVEL_META: LEVEL_META,
     LANGUAGES: LANGUAGES,
+    CULTURAL_THEMES: CULTURAL_THEMES,
     getLanguage: getLanguage,
     getLevelFeature: getLevelFeature,
     formatLanguageLabel: formatLanguageLabel,
-    generateDrillForCustomCard: generateDrillForCustomCard
+    generateDrillForCustomCard: generateDrillForCustomCard,
+    getCulturalThemes: getCulturalThemes,
+    findCulturalTheme: findCulturalTheme
   };
 })(window);

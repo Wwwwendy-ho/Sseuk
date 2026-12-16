@@ -101,6 +101,7 @@ function startServer() {
         const pill = r('#stage-pill');
         const tabs = r('.mode-tabs');
         const actions = r('.top-actions');
+        const topBar = r('.top-bar');
         const stage = r('.feed-slide[data-slide-idx="0"] .card-stage');
         const eyebrow = r('.feed-slide[data-slide-idx="0"] .stage-eyebrow');
         const hero = r('.feed-slide[data-slide-idx="0"] .ko-hero');
@@ -110,6 +111,7 @@ function startServer() {
         const capTags = r('#caption-tags');
         const capAudio = r('#caption-audio');
         const hairline = r('#goal-hairline');
+        const railLabels = Array.from(document.querySelectorAll('.right-rail .rail-label')).map((el) => el.textContent.trim());
         const pillCs = getComputedStyle(document.querySelector('#stage-pill'));
         const iconCs = getComputedStyle(document.querySelector('.icon-pill'));
         const vw = window.innerWidth;
@@ -124,22 +126,33 @@ function startServer() {
           audioTagsLeftDiff: capTags.width > 0 ? Math.abs(capAudio.left - capTags.left) : 0,
           pillCapLeftDiff: Math.abs(pill.left - cap.left),
           hairlineHeight: hairline ? (hairline.bottom - hairline.top) : 0,
+          railLabels,
           pillBorder: pillCs.borderTopWidth,
           pillBg: pillCs.backgroundColor,
           iconBorder: iconCs.borderTopWidth,
           iconBg: iconCs.backgroundColor,
           pillTabsOverlap: overlaps(pill, tabs),
           tabsActionsOverlap: overlaps(tabs, actions),
+          railTopOverlap: overlaps(topBar, rail),
           stageRailOverlap: overlaps(stage, rail),
+          stageRight: Math.round(stage.right),
+          railLeft: Math.round(rail.left),
           capRailOverlap: overlaps(cap, rail)
         };
       });
       assert.strictEqual(scrollGeom.horizOverflow, false, `${vp.name}: horizontal scroll overflow`);
       assert.strictEqual(scrollGeom.cpTriggerCount, 0, `${vp.name}: cp-trigger should be removed from card stage`);
+      assert.deepStrictEqual(scrollGeom.railLabels, ['Tricky', 'Notes', 'Review', 'Drill', 'Themes'], `${vp.name}: right-rail labels mismatch`);
+      assert.strictEqual(scrollGeom.railTopOverlap, false, `${vp.name}: right-rail overlaps top-bar`);
       assert(scrollGeom.audioHandleLeftDiff <= 0.5, `${vp.name}: caption-audio misaligned vs caption-handle (${scrollGeom.audioHandleLeftDiff})`);
       assert(scrollGeom.audioTagsLeftDiff <= 0.5, `${vp.name}: caption-audio misaligned vs caption-tags (${scrollGeom.audioTagsLeftDiff})`);
       assert(scrollGeom.pillCapLeftDiff <= 1.5, `${vp.name}: stage-pill left misaligned vs bottom-caption (${scrollGeom.pillCapLeftDiff})`);
       assert.strictEqual(scrollGeom.hairlineHeight, 2, `${vp.name}: goal-hairline height should be 2px`);
+      if (vp.name === 'iphone-xs') {
+        await page.screenshot({ path: path.join(SHOTS_DIR, '55-v17-right-rail-mobile.png') });
+      } else if (vp.name === 'iphone-landscape') {
+        await page.screenshot({ path: path.join(SHOTS_DIR, '56-v17-right-rail-landscape.png') });
+      }
       assert.strictEqual(scrollGeom.pillBorder, '0px', `${vp.name}: stage-pill should have 0px border`);
       assert.strictEqual(scrollGeom.pillBg, 'rgba(0, 0, 0, 0)', `${vp.name}: stage-pill should have transparent bg`);
       assert.strictEqual(scrollGeom.iconBorder, '0px', `${vp.name}: icon-pill should have 0px border`);
@@ -150,7 +163,7 @@ function startServer() {
       assert(scrollGeom.heroCxDiff <= 1.5, `${vp.name}: ko-hero not centered (${scrollGeom.heroCxDiff})`);
       assert.strictEqual(scrollGeom.pillTabsOverlap, false, `${vp.name}: stage-pill overlaps mode-tabs`);
       assert.strictEqual(scrollGeom.tabsActionsOverlap, false, `${vp.name}: mode-tabs overlaps top-actions`);
-      assert.strictEqual(scrollGeom.stageRailOverlap, false, `${vp.name}: card-stage overlaps right-rail`);
+      assert.strictEqual(scrollGeom.stageRailOverlap, false, `${vp.name}: card-stage overlaps right-rail (stageRight=${scrollGeom.stageRight}, railLeft=${scrollGeom.railLeft})`);
       assert.strictEqual(scrollGeom.capRailOverlap, false, `${vp.name}: bottom-caption overlaps right-rail`);
 
       await page.click('#tab-anki');
@@ -173,13 +186,15 @@ function startServer() {
           minBtnWidth,
           stageRailOverlap: overlaps(stage, rail),
           dockRailOverlap: overlaps(dock, rail),
+          dockRight: Math.round(dock.right),
+          railLeft: Math.round(rail.left),
           dockCapOverlap: overlaps(dock, cap)
         };
       });
       assert(ankiGeom.dockCxDiff <= 2, `${vp.name}: anki-dock not centered`);
       assert(ankiGeom.minBtnWidth >= 56, `${vp.name}: anki button width too small (${ankiGeom.minBtnWidth})`);
       assert.strictEqual(ankiGeom.stageRailOverlap, false, `${vp.name}: anki stage overlaps right-rail`);
-      assert.strictEqual(ankiGeom.dockRailOverlap, false, `${vp.name}: anki-dock overlaps right-rail`);
+      assert.strictEqual(ankiGeom.dockRailOverlap, false, `${vp.name}: anki-dock overlaps right-rail (dockRight=${ankiGeom.dockRight}, railLeft=${ankiGeom.railLeft})`);
       assert.strictEqual(ankiGeom.dockCapOverlap, false, `${vp.name}: anki-dock overlaps bottom-caption`);
 
       if (vp.name === 'iphone-se') {
@@ -320,10 +335,13 @@ function startServer() {
     await page.click('[data-pick-stage="beg-survival"]');
     await page.waitForSelector('#sheet-root.hidden', { state: 'attached' });
 
-    // Check 36 themes across 3 category tabs + general theme names (with Seoul Snow kept) + scene animation
+    // Check 36 general themes + 18-language Cultural Themes + Fixed-Height Sheet Stability
     const forbiddenRe = /Han |Hanji|Jeju|Namsan|Busan|Onggi|Hinoki|Sumi|Washi/;
     const allThemeNames = [];
+    const sheetHeights = [];
     await page.click('#rail-theme');
+    await page.waitForTimeout(280);
+    sheetHeights.push(await page.evaluate(() => document.querySelector('#sheet-root .sheet-card').getBoundingClientRect().height));
     const scenesCount = await page.locator('#sheet-root [data-pick-theme]').count();
     assert.strictEqual(scenesCount, 18, `Expected 18 animated scenes, got ${scenesCount}`);
     const sceneNames = await page.locator('#sheet-root [data-pick-theme]').allTextContents();
@@ -332,14 +350,43 @@ function startServer() {
     await page.screenshot({ path: path.join(SHOTS_DIR, '27-v8-themes-36.png') });
 
     await page.click('[data-theme-cat="craft"]');
+    sheetHeights.push(await page.evaluate(() => document.querySelector('#sheet-root .sheet-card').getBoundingClientRect().height));
     assert.strictEqual(await page.locator('#sheet-root [data-pick-theme]').count(), 10, 'Expected 10 craft themes');
     allThemeNames.push(...(await page.locator('#sheet-root [data-pick-theme]').allTextContents()));
     await page.click('[data-theme-cat="atmosphere"]');
+    sheetHeights.push(await page.evaluate(() => document.querySelector('#sheet-root .sheet-card').getBoundingClientRect().height));
     assert.strictEqual(await page.locator('#sheet-root [data-pick-theme]').count(), 8, 'Expected 8 mood themes');
     allThemeNames.push(...(await page.locator('#sheet-root [data-pick-theme]').allTextContents()));
     for (const nm of allThemeNames) {
       assert(!forbiddenRe.test(nm), `Theme name should be general, got: ${nm}`);
     }
+
+    // Cultural tab (Korean default + Japanese switcher) & fixed-height verification
+    await page.click('[data-theme-cat="cultural"]');
+    await page.waitForTimeout(280);
+    sheetHeights.push(await page.evaluate(() => document.querySelector('#sheet-root .sheet-card').getBoundingClientRect().height));
+    const maxH = Math.max.apply(null, sheetHeights);
+    const minH = Math.min.apply(null, sheetHeights);
+    assert(maxH - minH <= 2, `Backgrounds sheet height changed across tabs (${minH} vs ${maxH})`);
+
+    const koCultText = await page.textContent('#sheet-root');
+    assert(koCultText.includes('Han River Night') && koCultText.includes('Hanji Paper'), 'Korean cultural themes missing');
+    await page.screenshot({ path: path.join(SHOTS_DIR, '57-v17-themes-cultural-ko.png') });
+
+    await page.selectOption('#cultural-theme-lang', 'ja');
+    await page.waitForTimeout(160);
+    const jaCultText = await page.textContent('#sheet-root');
+    assert(jaCultText.includes('Kyoto Sakura') && jaCultText.includes('Washi Paper') && jaCultText.includes('Hinoki Cedar'), 'Japanese cultural themes missing');
+    await page.click('[data-pick-theme="cult-ja-sakura"]');
+    await page.waitForTimeout(160);
+    const sakuraMeta = await page.getAttribute('meta[name="theme-color"]', 'content');
+    assert.strictEqual(sakuraMeta, '#1c101a', 'Cultural theme should sync theme-color meta');
+    await page.screenshot({ path: path.join(SHOTS_DIR, '58-v17-themes-cultural-ja.png') });
+
+    const cultCountsOk = await page.evaluate(() => {
+      return window.SseukLanguages.LANGUAGES.every((l) => window.SseukLanguages.getCulturalThemes(l.id).length >= 4);
+    });
+    assert.strictEqual(cultCountsOk, true, 'All 18 languages should have >= 4 cultural themes');
 
     await page.click('[data-theme-cat="scenes"]');
     const sceneShots = [
@@ -469,6 +516,13 @@ function startServer() {
     await page.click('#sheet-close');
     await page.click('#tab-scroll');
     await page.screenshot({ path: path.join(SHOTS_DIR, '44-v15-aligned-mobile.png') });
+
+    // 4th Rail Button (#rail-drill) opens active language/level drill directly
+    await page.click('#rail-drill');
+    await page.waitForTimeout(240);
+    const railDrillText = await page.textContent('#sheet-root');
+    assert(railDrillText.includes('Korean') && railDrillText.includes('Beginner'), '#rail-drill should open interactive drill sheet');
+    await page.keyboard.press('Escape');
 
     // Unified Languages Tab (Korean Default, Switch (18) Picker, 18 x 3 = 54 Drills)
     await page.click('#stage-pill');

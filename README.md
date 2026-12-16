@@ -20,7 +20,9 @@ TikTok-style Korean doomscrolling & FSRS-6 Anki PWA — from **Hangul letters & 
 - **54 Level-Tailored Language Drills**: Every one of the 18 languages (labeled in both English and native scripts, including **Chinese (Simplified) · 简体中文** and **Chinese (Traditional) · 繁體中文**) features dedicated interactive drills for **Beginner**, **Intermediate**, and **Advanced** learners (e.g. Hangul/Kana/Devanagari/Affix/Harmony Builders, Measure Words, Particles, Case Slots, Chengyu, Keigo, Spoken vs Formal Bridges).
 - **My Decks + Offline `.apkg` / CSV / JSON**: Create custom language flashcard decks with `{{c1::cloze}}` support, or import & export real **Anki `.apkg` packages** (client-side `sql.js` WASM + `fzstd`), **CSV/TSV**, and **JSON** 100% offline.
 
-## 36 Customizable Themes
+## 36 Core Themes + 18-Language Cultural Themes
+- **Stylized Live-Preview Themes Rail**: Tap the **Themes** painter's palette emblem on the right rail (`Tricky`, `Notes`, `Review`, `Drill`, `Themes`) to open the fixed-height scrollable Backgrounds menu.
+- **Cultural Themes per Language**: Tailored cultural themes for all 18 languages (e.g. Korean `Seoul Snow`, `Han River Night`, `Hanji Paper`, `Jeju Basalt`, `Namsan Dusk`, `Goryeo Celadon`; Japanese `Kyoto Sakura`, `Washi Paper`, `Hinoki Cedar`, `Koi Garden`, `Shibuya Rain`, `Sumi Ink`; and 4+ cultural themes for every other language).
 - **18 Living Animated Scenes**: 60fps Canvas 2D scenes including `Seoul Snow`, `Marine Reef`, `Cherry Wind`, `Koi Pond`, `Sky Lanterns`, `Autumn Leaves`, `Northern Lights`, `Firefly Woods`, `Neon Rain`, `Shooting Stars`, `Pastel Clouds`, `Meadow Wings`, `Rainy Cafe`, `Dandelion`, `Deep Biolume`, `Campfire`, `Night River`, and `Misty Bamboo`.
 - **10 Craft & Paper Textures**: `Warm Paper`, `Cedar Wood`, `Pale Pine`, `Jade Tile`, `Lattice Slate`, `Charcoal Linen`, `Blush Paper`, `Terracotta`, `Sage Paper`, and `Draft Grid`.
 - **8 Mood Palettes**: `Basalt`, `Twilight`, `Deep Cove`, `Oat Latte`, `Lilac Mist`, `Mulberry`, `Forest Moss`, and `5mm Grid`.
