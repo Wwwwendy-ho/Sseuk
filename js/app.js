@@ -469,8 +469,7 @@
           : (tier.badge.replace(' ', '') + ' · ' + (stage.short || stage.title)));
 
     els.stagePill.innerHTML =
-      '<span class="stage-pill-text">' + escapeHtml(labelText) + '</span>' +
-      '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"/></svg>';
+      '<span class="stage-pill-text">' + escapeHtml(labelText) + '</span>';
 
     els.tabScroll.classList.toggle('active', state.mode === 'scroll');
     els.tabAnki.classList.toggle('active', state.mode === 'anki');
@@ -1910,7 +1909,7 @@
             '<span>' + (selLang.id === 'ko' ? 'Default · 11-stage curriculum' : '3-level drills &amp; custom decks') + '</span>' +
           '</div>' +
           '<button type="button" class="btn-secondary" style="padding:6px 11px;font-size:12px" id="toggle-lang-picker">' +
-            (sheetLangPickerOpen ? 'Close ▴' : 'Switch (18) ▾') +
+            (sheetLangPickerOpen ? 'Close' : 'Switch (18)') +
           '</button>' +
         '</div>';
 
