@@ -470,50 +470,84 @@ function startServer() {
     await page.click('#tab-scroll');
     await page.screenshot({ path: path.join(SHOTS_DIR, '44-v15-aligned-mobile.png') });
 
-    // Languages Tab (18 languages + English/Native + Chinese Simplified/Traditional + Interactive Drills)
+    // Unified Languages Tab (Korean Default, Switch (18) Picker, 18 x 3 = 54 Drills)
     await page.click('#stage-pill');
-    await page.click('[data-sheet-sec="languages"]');
+    await page.waitForTimeout(280);
+    const defaultSheetText = await page.textContent('#sheet-root');
+    assert(defaultSheetText.includes('Korean · 한국어'), 'Languages tab should default to Korean · 한국어');
+    assert(!defaultSheetText.includes('General Subject') && !defaultSheetText.includes('Trivia'), 'Non-language UI should stay hidden');
+    await page.screenshot({ path: path.join(SHOTS_DIR, '50-v16-languages-korean-default.png') });
+
+    // Verify all 18 languages have beginner/intermediate/advanced drills (54 total)
+    const drillCoverage = await page.evaluate(() => {
+      const langs = window.SseukLanguages.LANGUAGES;
+      let total = 0;
+      langs.forEach((l) => {
+        ['beginner', 'intermediate', 'advanced'].forEach((k) => {
+          if (l.levels && l.levels[k] && l.levels[k].drill) total += 1;
+        });
+      });
+      return { langCount: langs.length, drillCount: total, firstId: langs[0].id };
+    });
+    assert.strictEqual(drillCoverage.langCount, 18, 'Expected 18 languages');
+    assert.strictEqual(drillCoverage.drillCount, 54, 'Expected 54 level-tailored drills (18 x 3)');
+    assert.strictEqual(drillCoverage.firstId, 'ko', 'Korean should be first');
+
+    // Open Switch (18) picker inside Languages tab
+    await page.click('#toggle-lang-picker');
+    await page.waitForTimeout(280);
     const langCount = await page.locator('#sheet-root .lang-row').count();
-    assert.strictEqual(langCount, 18, `Expected 18 languages, got ${langCount}`);
+    assert.strictEqual(langCount, 18, `Expected 18 languages in picker, got ${langCount}`);
     const langsText = await page.textContent('#sheet-root');
     assert(langsText.includes('Chinese (Simplified)') && langsText.includes('简体中文'), 'Missing Chinese (Simplified) · 简体中文');
     assert(langsText.includes('Chinese (Traditional)') && langsText.includes('繁體中文'), 'Missing Chinese (Traditional) · 繁體中文');
-    await page.waitForTimeout(280);
-    await page.screenshot({ path: path.join(SHOTS_DIR, '47-v15-languages.png') });
+    await page.screenshot({ path: path.join(SHOTS_DIR, '51-v16-language-picker-18.png') });
 
-    // Hindi Devanagari Matra Builder Demo
-    await page.click('[data-try-lang="hi"]');
-    await page.click('[data-demo-l="क"]');
-    await page.click('[data-demo-r="ा"]');
-    const hiPreview = await page.textContent('#sheet-root .builder-preview');
-    assert.strictEqual(hiPreview.trim(), 'का', 'Hindi Matra builder should compose क + ा → का');
+    // Pick Japanese -> verify 3-level switcher -> Intermediate & Advanced drills
+    await page.click('[data-pick-lang="ja"]');
     await page.waitForTimeout(280);
-    await page.screenshot({ path: path.join(SHOTS_DIR, '49-v15-lang-drill-demo.png') });
+    await page.screenshot({ path: path.join(SHOTS_DIR, '52-v16-japanese-3levels.png') });
+    await page.click('[data-sel-lvl="intermediate"]');
+    await page.click('[data-try-lang="ja"][data-try-lvl="intermediate"]');
+    await page.click('[data-demo-opt="で"]');
+    assert((await page.textContent('#sheet-root .drill-explain')).includes('で'), 'Japanese intermediate drill should explain で');
+    await page.click('[data-demo-lvl="advanced"]');
+    await page.click('[data-demo-opt="お帰りになりました"]');
+    assert((await page.textContent('#sheet-root .drill-explain')).includes('sonkeigo') || (await page.textContent('#sheet-root .drill-explain')).includes('elevates'), 'Japanese advanced Keigo drill should explain');
+    await page.waitForTimeout(280);
+    await page.screenshot({ path: path.join(SHOTS_DIR, '53-v16-advanced-drill.png') });
     await page.click('#demo-back-btn');
 
-    // Chinese (Simplified) 4-Tone Contour Demo
+    // Chinese (Simplified) 3-level check (Beginner tone -> Intermediate measure word -> Advanced chengyu)
+    await page.click('#toggle-lang-picker');
+    await page.click('[data-pick-lang="zh-Hans"]');
+    await page.click('[data-sel-lvl="beginner"]');
     await page.click('[data-try-lang="zh-Hans"]');
     await page.click('[data-demo-opt="3rd ˇ"]');
-    const zhExplain = await page.textContent('#sheet-root .drill-explain');
-    assert(zhExplain.includes('mǎ'), 'Chinese tone drill should show mǎ explanation');
+    assert((await page.textContent('#sheet-root .drill-explain')).includes('mǎ'), 'Chinese beginner tone drill failed');
+    await page.click('[data-demo-lvl="intermediate"]');
+    await page.click('[data-demo-opt="本 běn"]');
+    assert((await page.textContent('#sheet-root .drill-explain')).includes('本'), 'Chinese intermediate measure word drill failed');
+    await page.click('[data-demo-lvl="advanced"]');
+    await page.click('[data-demo-opt="Overdoing & ruining it"]');
+    assert((await page.textContent('#sheet-root .drill-explain')).includes('snake'), 'Chinese advanced chengyu drill failed');
     await page.click('#demo-back-btn');
 
-    // My Decks: Sample General Deck + Cloze + .apkg / CSV / JSON Round-Trip
+    // My Decks: Sample Spanish Language Deck + Cloze + .apkg / CSV / JSON Round-Trip
     await page.click('[data-sheet-sec="decks"]');
     await page.click('#sample-deck-btn');
     await page.waitForSelector('#sheet-root.hidden', { state: 'attached' });
     const clozeFront = await page.textContent('.feed-slide[data-slide-idx="0"] .ko-hero');
     assert(clozeFront.includes('[...]'), `Cloze card front should mask answer with [...], got: ${clozeFront}`);
-    await page.screenshot({ path: path.join(SHOTS_DIR, '48-v15-custom-deck-card.png') });
 
     await page.click('.feed-slide[data-slide-idx="0"] .ko-hero');
     await page.waitForTimeout(320);
     const clozeReveal = await page.textContent('.feed-slide[data-slide-idx="0"] .reveal-box');
-    assert(clozeReveal.includes('Mitochondria'), 'Revealed cloze should show Mitochondria');
+    assert(clozeReveal.includes('El café'), 'Revealed cloze should show El café');
 
     await page.click('#stage-pill');
     await page.waitForTimeout(280);
-    await page.screenshot({ path: path.join(SHOTS_DIR, '46-v15-my-decks.png') });
+    await page.screenshot({ path: path.join(SHOTS_DIR, '54-v16-my-decks-lang.png') });
     await page.click('#sheet-close');
 
     // Real sql.js .apkg + CSV + JSON round-trip test
@@ -532,19 +566,20 @@ function startServer() {
         jsonCount: fromJson.cards.length,
         apkgCount: fromApkg.cards.length,
         apkgTitle: fromApkg.title,
-        apkgFirstFront: fromApkg.cards[0].front,
-        apkgBytesLen: apkgBytes.length
+        apkgFirstFront: fromApkg.cards[0].front
       };
     });
     assert.strictEqual(roundTrip.csvCount, roundTrip.origCount, 'CSV round-trip count mismatch');
     assert.strictEqual(roundTrip.jsonCount, roundTrip.origCount, 'JSON round-trip count mismatch');
     assert.strictEqual(roundTrip.apkgCount, roundTrip.origCount, 'APKG round-trip count mismatch');
-    assert.strictEqual(roundTrip.apkgTitle, 'World & Science Trivia', 'APKG deck title mismatch');
-    assert(roundTrip.apkgFirstFront.includes('{{c1::Mitochondria}}'), 'APKG should preserve cloze syntax');
+    assert.strictEqual(roundTrip.apkgTitle, 'Spanish Cafe Starter', 'APKG deck title mismatch');
+    assert(roundTrip.apkgFirstFront.includes('{{c1::El café}}'), 'APKG should preserve cloze syntax');
 
     // Switch back to Korean cleanly
     await page.click('#stage-pill');
-    await page.click('[data-sheet-sec="korean"]');
+    await page.click('[data-sheet-sec="languages"]');
+    await page.click('#toggle-lang-picker');
+    await page.click('[data-pick-lang="ko"]');
     await page.click('[data-stage-tier="complete_beginner"]');
     await page.click('[data-pick-stage="cb-vowels"]');
 

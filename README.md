@@ -15,10 +15,10 @@ TikTok-style Korean doomscrolling & FSRS-6 Anki PWA — from **Hangul letters & 
 - **Native Korean Audio**: 224 pre-generated neural Korean MP3 clips (`ko-KR-SunHiNeural` in `audio/`) with automatic `speechSynthesis` fallback.
 - **Spoken Pronunciation & Reading Checkpoints**: Spoken-Korean pronunciation brackets (e.g. `[감사함니다]`) and a 4-dot **Checkpoints** progress bar (`Guided` → `Hints` → `Hangul` → `Solo`) inside **Progress** so learners transition smoothly to reading pure Korean.
 
-## Generalized Custom Decks & 18 Languages
-- **My Decks (Any Subject or Language)**: Create custom flashcard decks (medicine, coding, trivia, or any language) with full `{{c1::cloze}}` deletion support, vertical Scroll mode, and 4-button FSRS-6 Anki scheduling.
-- **100% Offline Import & Export**: Import and export real **Anki `.apkg` packages** (via client-side `sql.js` WebAssembly + `fzstd` `.anki21b` support), **CSV / TSV / `.txt` spreadsheets**, and **JSON** backups right in your browser.
-- **18 Language Profiles & Tailored Drills**: Labeled in both English and native scripts (including **Chinese (Simplified) · 简体中文** and **Chinese (Traditional) · 繁體中文**), each with bespoke interactive drills (Hangul Block Builder, Devanagari Matra Builder, Chinese 4-Tone Contour Picker, Arabic 3-Letter Root Explorer, Spanish/French/German/Italian Article & Gender Snap, Turkish Vowel Harmony, and more).
+## 18 Languages × 3 Learner Levels & Custom Decks
+- **Unified `Languages` Tab (Korean Default)**: Opens on **Korean · 한국어** with its full 11-stage curriculum and Checkpoint system, with a 1-tap `Switch (18)` picker inside the same tab.
+- **54 Level-Tailored Language Drills**: Every one of the 18 languages (labeled in both English and native scripts, including **Chinese (Simplified) · 简体中文** and **Chinese (Traditional) · 繁體中文**) features dedicated interactive drills for **Beginner**, **Intermediate**, and **Advanced** learners (e.g. Hangul/Kana/Devanagari/Affix/Harmony Builders, Measure Words, Particles, Case Slots, Chengyu, Keigo, Spoken vs Formal Bridges).
+- **My Decks + Offline `.apkg` / CSV / JSON**: Create custom language flashcard decks with `{{c1::cloze}}` support, or import & export real **Anki `.apkg` packages** (client-side `sql.js` WASM + `fzstd`), **CSV/TSV**, and **JSON** 100% offline.
 
 ## 36 Customizable Themes
 - **18 Living Animated Scenes**: 60fps Canvas 2D scenes including `Seoul Snow`, `Marine Reef`, `Cherry Wind`, `Koi Pond`, `Sky Lanterns`, `Autumn Leaves`, `Northern Lights`, `Firefly Woods`, `Neon Rain`, `Shooting Stars`, `Pastel Clouds`, `Meadow Wings`, `Rainy Cafe`, `Dandelion`, `Deep Biolume`, `Campfire`, `Night River`, and `Misty Bamboo`.

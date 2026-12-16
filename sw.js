@@ -1,25 +1,25 @@
-const APP_CACHE = 'sseuk-v15';
+const APP_CACHE = 'sseuk-v16';
 const AUDIO_CACHE = 'sseuk-audio-v1';
 
 const ASSETS = [
   './',
   './index.html',
-  './css/sseuk.css?v=15',
-  './js/fsrs.js?v=15',
-  './js/curriculum.js?v=15',
-  './js/languages.js?v=15',
-  './js/decks.js?v=15',
-  './js/onboarding.js?v=15',
-  './js/scenes.js?v=15',
-  './js/app.js?v=15',
+  './css/sseuk.css?v=16',
+  './js/fsrs.js?v=16',
+  './js/curriculum.js?v=16',
+  './js/languages.js?v=16',
+  './js/decks.js?v=16',
+  './js/onboarding.js?v=16',
+  './js/scenes.js?v=16',
+  './js/app.js?v=16',
   './vendor/sql-wasm.js',
   './vendor/sql-wasm.wasm',
   './vendor/fzstd.umd.js',
   './manifest.webmanifest',
   './audio/manifest.json',
-  './icons/icon-180.png?v=15',
-  './icons/icon-192.png?v=15',
-  './icons/icon-512.png?v=15'
+  './icons/icon-180.png?v=16',
+  './icons/icon-192.png?v=16',
+  './icons/icon-512.png?v=16'
 ];
 
 self.addEventListener('install', (event) => {

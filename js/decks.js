@@ -2,6 +2,56 @@
 (function (global) {
   'use strict';
 
+  const ENABLE_GENERAL_DECKS = false;
+
+  const SAMPLE_LANGUAGE_DECK = {
+    title: 'Spanish Cafe Starter',
+    kind: 'language',
+    langId: 'es',
+    cards: [
+      {
+        front: '{{c1::El café}} está muy caliente.',
+        back: 'The coffee is very hot.',
+        hint: 'el kah-FEH',
+        example: 'Un café con leche, por favor.',
+        notes: 'Cloze cards mask {{c1::...}} on the front and highlight the answer on reveal.',
+        tags: ['spanish', 'cafe', 'cloze']
+      },
+      {
+        front: 'el problema',
+        back: 'the problem',
+        hint: 'el pro-BLEH-ma',
+        example: 'No hay problema.',
+        notes: 'Greek-origin nouns ending in -ma are masculine (el problema, el tema).',
+        tags: ['spanish', 'gender']
+      },
+      {
+        front: 'la cuenta, por favor',
+        back: 'the check, please',
+        hint: 'la KWEN-ta',
+        example: '¿Me trae la cuenta, por favor?',
+        notes: 'Polite way to ask for the bill at any cafe or restaurant.',
+        tags: ['spanish', 'cafe']
+      },
+      {
+        front: 'con leche',
+        back: 'with milk',
+        hint: 'kon LEH-che',
+        example: 'Quiero un té con leche.',
+        notes: 'Use "sin leche" for without milk.',
+        tags: ['spanish', 'cafe']
+      },
+      {
+        front: '¡Qué rico!',
+        back: 'How delicious!',
+        hint: 'keh REE-ko',
+        example: '¡Qué rico está este pan!',
+        notes: 'Natural everyday compliment for food or drinks.',
+        tags: ['spanish', 'phrases']
+      }
+    ]
+  };
+
   const SAMPLE_GENERAL_DECK = {
     title: 'World & Science Trivia',
     kind: 'general',
@@ -114,7 +164,9 @@
   function createDeck(state, opts) {
     opts = opts || {};
     const decks = getDecks(state);
-    const kind = opts.kind === 'language' ? 'language' : 'general';
+    const kind = ENABLE_GENERAL_DECKS
+      ? (opts.kind === 'language' ? 'language' : 'general')
+      : (opts.kind === 'general' && opts.allowGeneral ? 'general' : 'language');
     const deck = {
       id: opts.id || uid('deck'),
       title: String(opts.title || 'Untitled Deck').trim() || 'Untitled Deck',
@@ -359,8 +411,8 @@
     if (!cards.length) throw new Error('No valid cards found');
     return {
       title: fallbackTitle || 'Imported Deck',
-      kind: 'general',
-      langId: '',
+      kind: ENABLE_GENERAL_DECKS ? 'general' : 'language',
+      langId: ENABLE_GENERAL_DECKS ? '' : 'es',
       cards: cards
     };
   }
@@ -707,8 +759,8 @@
     if (!cards.length) throw new Error('No cards found in .apkg');
     return {
       title: deckTitle,
-      kind: 'general',
-      langId: '',
+      kind: ENABLE_GENERAL_DECKS ? 'general' : 'language',
+      langId: ENABLE_GENERAL_DECKS ? '' : 'es',
       cards: cards
     };
   }
@@ -728,6 +780,8 @@
   }
 
   global.SseukDecks = {
+    ENABLE_GENERAL_DECKS: ENABLE_GENERAL_DECKS,
+    SAMPLE_LANGUAGE_DECK: SAMPLE_LANGUAGE_DECK,
     SAMPLE_GENERAL_DECK: SAMPLE_GENERAL_DECK,
     parseCloze: parseCloze,
     getDecks: getDecks,
