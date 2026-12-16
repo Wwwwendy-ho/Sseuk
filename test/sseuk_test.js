@@ -142,7 +142,9 @@ function startServer() {
           stageRailOverlap: overlaps(stage, rail),
           stageRight: Math.round(stage.right),
           railLeft: Math.round(rail.left),
-          capRailOverlap: overlaps(cap, rail)
+          capRailOverlap: overlaps(cap, rail),
+          railCapBottomDiff: Math.abs(rail.bottom - cap.bottom),
+          capBottomGap: Math.round(window.innerHeight - cap.bottom)
         };
       });
       assert.strictEqual(scrollGeom.horizOverflow, false, `${vp.name}: horizontal scroll overflow`);
@@ -172,6 +174,8 @@ function startServer() {
       assert.strictEqual(scrollGeom.tabsActionsOverlap, false, `${vp.name}: mode-tabs overlaps top-actions`);
       assert.strictEqual(scrollGeom.stageRailOverlap, false, `${vp.name}: card-stage overlaps right-rail (stageRight=${scrollGeom.stageRight}, railLeft=${scrollGeom.railLeft})`);
       assert.strictEqual(scrollGeom.capRailOverlap, false, `${vp.name}: bottom-caption overlaps right-rail`);
+      assert(scrollGeom.railCapBottomDiff <= 2, `${vp.name}: bottom-caption not inline with right-rail Themes (${scrollGeom.railCapBottomDiff})`);
+      assert(scrollGeom.capBottomGap <= 24, `${vp.name}: bottom-caption too high from screen bottom (${scrollGeom.capBottomGap}px)`);
 
       await page.click('#tab-anki');
       await page.click('#anki-show-btn');
