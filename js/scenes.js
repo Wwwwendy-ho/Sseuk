@@ -1389,6 +1389,12 @@
 
   function initAurora() {
     const horizonY = h * 0.78;
+    const aw = 180;
+    const ah = 120;
+    const auroraCanvas = document.createElement('canvas');
+    auroraCanvas.width = aw;
+    auroraCanvas.height = ah;
+    const actx = auroraCanvas.getContext('2d');
 
     const skyGlowGrad = ctx.createLinearGradient(0, 0, 0, h * 0.72);
     skyGlowGrad.addColorStop(0, 'rgba(16, 185, 129, 0.04)');
@@ -1404,37 +1410,40 @@
     lakeGrad.addColorStop(0.5, '#04111a');
     lakeGrad.addColorStop(1, '#02080e');
 
-    const rayEmerald = makeAuroraRaySprite('aurora-ray-emerald', [
-      [0.0, 'rgba(139, 92, 246, 0)'],
-      [0.18, 'rgba(168, 85, 247, 0.24)'],
-      [0.45, 'rgba(45, 212, 191, 0.56)'],
-      [0.74, 'rgba(52, 211, 153, 0.88)'],
-      [0.88, 'rgba(110, 231, 183, 0.96)'],
-      [0.96, 'rgba(52, 211, 153, 0.28)'],
-      [1.0, 'rgba(16, 185, 129, 0)']
-    ]);
-    const rayTeal = makeAuroraRaySprite('aurora-ray-teal', [
-      [0.0, 'rgba(99, 102, 241, 0)'],
-      [0.20, 'rgba(99, 102, 241, 0.22)'],
-      [0.50, 'rgba(56, 189, 248, 0.54)'],
-      [0.78, 'rgba(45, 212, 191, 0.86)'],
-      [0.90, 'rgba(165, 243, 252, 0.92)'],
-      [0.97, 'rgba(34, 211, 238, 0.25)'],
-      [1.0, 'rgba(34, 211, 238, 0)']
-    ]);
-    const rayMagenta = makeAuroraRaySprite('aurora-ray-magenta', [
-      [0.0, 'rgba(217, 70, 239, 0)'],
-      [0.22, 'rgba(192, 132, 252, 0.30)'],
-      [0.52, 'rgba(139, 92, 246, 0.52)'],
-      [0.80, 'rgba(52, 211, 153, 0.82)'],
-      [0.90, 'rgba(167, 243, 208, 0.88)'],
-      [0.97, 'rgba(52, 211, 153, 0.20)'],
+    // Pre-built vertical curtain gradients on the 180x120 offscreen buffer
+    const gradBack = actx.createLinearGradient(0, 0, 0, ah);
+    gradBack.addColorStop(0.0, 'rgba(192, 132, 252, 0)');
+    gradBack.addColorStop(0.24, 'rgba(192, 132, 252, 0.34)');
+    gradBack.addColorStop(0.54, 'rgba(45, 212, 191, 0.45)');
+    gradBack.addColorStop(0.76, 'rgba(110, 231, 183, 0.62)');
+    gradBack.addColorStop(1.0, 'rgba(16, 185, 129, 0)');
+
+    const gradMain = actx.createLinearGradient(0, 0, 0, ah);
+    gradMain.addColorStop(0.0, 'rgba(139, 92, 246, 0)');
+    gradMain.addColorStop(0.22, 'rgba(139, 92, 246, 0.28)');
+    gradMain.addColorStop(0.48, 'rgba(34, 211, 238, 0.52)');
+    gradMain.addColorStop(0.70, 'rgba(52, 211, 153, 0.82)');
+    gradMain.addColorStop(0.84, 'rgba(167, 243, 208, 0.88)');
+    gradMain.addColorStop(1.0, 'rgba(16, 185, 129, 0)');
+
+    const gradFront = actx.createLinearGradient(0, 0, 0, ah);
+    gradFront.addColorStop(0.0, 'rgba(99, 102, 241, 0)');
+    gradFront.addColorStop(0.30, 'rgba(99, 102, 241, 0.22)');
+    gradFront.addColorStop(0.62, 'rgba(45, 212, 191, 0.58)');
+    gradFront.addColorStop(0.84, 'rgba(110, 231, 183, 0.72)');
+    gradFront.addColorStop(1.0, 'rgba(16, 185, 129, 0)');
+
+    const veilSprite = makeAuroraRaySprite('aurora-veil-soft', [
+      [0.0, 'rgba(168, 85, 247, 0)'],
+      [0.25, 'rgba(45, 212, 191, 0.20)'],
+      [0.65, 'rgba(52, 211, 153, 0.42)'],
+      [0.86, 'rgba(167, 243, 208, 0.46)'],
       [1.0, 'rgba(16, 185, 129, 0)']
     ]);
 
     const stars = [];
     const starCols = ['#f8fafc', '#e0f2fe', '#fef3c7'];
-    for (let i = 0; i < 72; i++) {
+    for (let i = 0; i < 68; i++) {
       stars.push({
         x: rand(0, w),
         y: rand(0, horizonY - 14),
@@ -1456,9 +1465,9 @@
     };
 
     const curtains = [
-      { baseY: h * 0.28, rayCount: 46, rayW: Math.max(20, w * 0.055), rayH: h * 0.26, speed: 0.42, freq: 5.2, foldAmp: h * 0.055, alpha: 0.24, sprite: rayMagenta, phase: 0.4 },
-      { baseY: h * 0.38, rayCount: 54, rayW: Math.max(22, w * 0.062), rayH: h * 0.30, speed: 0.55, freq: 6.4, foldAmp: h * 0.068, alpha: 0.30, sprite: rayEmerald, phase: 1.9 },
-      { baseY: h * 0.48, rayCount: 44, rayW: Math.max(20, w * 0.058), rayH: h * 0.24, speed: 0.34, freq: 4.6, foldAmp: h * 0.048, alpha: 0.22, sprite: rayTeal, phase: 3.5 }
+      { baseY: ah * 0.44, height: ah * 0.42, speed: 0.18, freq1: 4.2, freq2: 7.5, freq3: 3.1, amp1: ah * 0.08, amp2: ah * 0.04, phase: 0.5, grad: gradBack, hem: 'rgba(192, 132, 252, 0.26)' },
+      { baseY: ah * 0.58, height: ah * 0.46, speed: 0.24, freq1: 5.0, freq2: 8.8, freq3: 3.8, amp1: ah * 0.09, amp2: ah * 0.045, phase: 2.1, grad: gradMain, hem: 'rgba(167, 243, 208, 0.42)' },
+      { baseY: ah * 0.72, height: ah * 0.36, speed: 0.15, freq1: 3.8, freq2: 6.4, freq3: 2.6, amp1: ah * 0.06, amp2: ah * 0.03, phase: 4.0, grad: gradFront, hem: 'rgba(110, 231, 183, 0.32)' }
     ];
 
     // Layered Arctic fjord mountains + shoreline pines
@@ -1506,16 +1515,75 @@
     }
 
     state = {
-      horizonY, skyGlowGrad, horizonRimGrad, lakeGrad,
-      rayEmerald, rayTeal, rayMagenta,
+      horizonY, aw, ah, auroraCanvas, actx,
+      skyGlowGrad, horizonRimGrad, lakeGrad, veilSprite,
       stars, meteor, curtains, farPeaks, nearPeaks, pines, lakeRipples
     };
   }
 
   function drawAurora(dt) {
     const hy = state.horizonY;
+    const aw = state.aw;
+    const ah = state.ah;
+    const actx = state.actx;
 
-    // 1. Deep Arctic Sky Wash & Twinkling Starfield
+    // 1. Render Silky Continuous Aurora Curtains onto 180x120 Offscreen Buffer (<0.4ms)
+    actx.clearRect(0, 0, aw, ah);
+    actx.globalCompositeOperation = 'screen';
+    for (let c = 0; c < state.curtains.length; c++) {
+      const ct = state.curtains[c];
+      const topPts = [];
+      const botPts = [];
+      for (let x = 0; x <= aw; x += 6) {
+        const u = x / aw;
+        const yb = ct.baseY +
+          Math.sin(u * ct.freq1 + elapsed * ct.speed + ct.phase) * ct.amp1 +
+          Math.cos(u * ct.freq2 - elapsed * ct.speed * 0.6 + ct.phase) * ct.amp2;
+        const hMod = ct.height * (0.65 + 0.35 * Math.sin(u * ct.freq3 + elapsed * ct.speed * 0.8 + ct.phase));
+        botPts.push(yb);
+        topPts.push(yb - hMod);
+      }
+
+      actx.fillStyle = ct.grad;
+      actx.beginPath();
+      for (let i = 0; i < topPts.length; i++) {
+        const px = i * 6;
+        if (i === 0) actx.moveTo(px, topPts[i]);
+        else actx.lineTo(px, topPts[i]);
+      }
+      for (let i = botPts.length - 1; i >= 0; i--) {
+        actx.lineTo(i * 6, botPts[i]);
+      }
+      actx.closePath();
+      actx.fill();
+
+      // Luminous lower hem along bottom edge of curtain
+      actx.strokeStyle = ct.hem;
+      actx.lineWidth = 2.4;
+      actx.beginPath();
+      for (let i = 0; i < botPts.length; i++) {
+        const px = i * 6;
+        if (i === 0) actx.moveTo(px, botPts[i]);
+        else actx.lineTo(px, botPts[i]);
+      }
+      actx.stroke();
+    }
+
+    // 8 wide, heavily-overlapping slow shimmer veils for soft organic folds
+    const mainCt = state.curtains[1];
+    for (let v = 0; v < 8; v++) {
+      const u = ((v / 8) + elapsed * 0.018) % 1;
+      const vx = u * aw;
+      const vy = mainCt.baseY + Math.sin(u * mainCt.freq1 + elapsed * mainCt.speed + mainCt.phase) * mainCt.amp1;
+      const vw = 40 + Math.sin(elapsed * 0.4 + v) * 6;
+      const vh = mainCt.height * 0.95;
+      actx.globalAlpha = 0.24 + 0.14 * Math.sin(elapsed * 0.55 + v * 1.3);
+      actx.drawImage(state.veilSprite, vx - vw * 0.5, vy - vh, vw, vh);
+    }
+    actx.globalCompositeOperation = 'source-over';
+    actx.globalAlpha = 1;
+
+    // 2. Deep Arctic Sky Wash & Crisp Full-Res Starfield
     ctx.fillStyle = state.skyGlowGrad;
     ctx.fillRect(0, 0, w, h * 0.72);
 
@@ -1549,34 +1617,17 @@
       ctx.globalAlpha = 1;
     }
 
-    // 2. Billowing Additive Aurora Borealis Light Curtains
+    // 3. Single Bilinear-Smoothed Screen Composite of the Entire Aurora
     ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    for (let c = 0; c < state.curtains.length; c++) {
-      const ct = state.curtains[c];
-      for (let i = 0; i < ct.rayCount; i++) {
-        const u = i / (ct.rayCount - 1);
-        const wave1 = Math.sin(u * ct.freq + elapsed * ct.speed + ct.phase);
-        const wave2 = Math.cos(u * ct.freq * 1.9 - elapsed * ct.speed * 0.72 + ct.phase * 1.3);
-        const rx = (-0.06 + u * 1.12) * w + wave2 * (w * 0.045);
-        const ry = ct.baseY + wave1 * ct.foldAmp + wave2 * (ct.foldAmp * 0.45);
-        const shimmer = 0.48 + 0.52 * Math.sin(u * 14 + elapsed * 1.85 + ct.phase);
-        const rayH = ct.rayH * (0.76 + 0.34 * shimmer);
-        const tilt = (u - 0.5) * 0.16 + wave1 * 0.04;
-
-        ctx.save();
-        ctx.translate(rx, ry);
-        ctx.rotate(tilt);
-        ctx.globalAlpha = ct.alpha * shimmer;
-        ctx.drawImage(ct.sprite, -ct.rayW * 0.5, -rayH, ct.rayW, rayH);
-        ctx.restore();
-      }
-    }
+    ctx.imageSmoothingEnabled = true;
+    ctx.globalCompositeOperation = 'screen';
+    ctx.globalAlpha = 0.92;
+    ctx.drawImage(state.auroraCanvas, 0, 0, w, hy);
     ctx.restore();
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = 1;
 
-    // 3. Arctic Fjord Mountain Range & Shoreline Pines
+    // 4. Arctic Fjord Mountain Range & Shoreline Pines
     ctx.fillStyle = state.horizonRimGrad;
     ctx.fillRect(0, hy - 56, w, 62);
 
@@ -1617,15 +1668,17 @@
       ctx.fill();
     }
 
-    // 4. Glassy Fjord Lake with Live Shimmering Aurora Reflection
+    // 5. Glassy Fjord Lake with 10-Strip Rippled Aurora Reflection
     ctx.fillStyle = state.lakeGrad;
     ctx.fillRect(0, hy, w, h - hy);
 
-    // Inverted mirrored dark mountain reflection
     ctx.save();
     ctx.beginPath();
     ctx.rect(0, hy, w, h - hy);
     ctx.clip();
+
+    // Inverted dark mountain reflection
+    ctx.save();
     ctx.translate(0, hy * 2);
     ctx.scale(1, -0.42);
     ctx.globalAlpha = 0.34;
@@ -1636,18 +1689,20 @@
     ctx.lineTo(w, hy);
     ctx.closePath();
     ctx.fill();
+    ctx.restore();
 
-    // Shimmering inverted aurora light columns on the fjord water
-    ctx.globalCompositeOperation = 'lighter';
-    const refCt = state.curtains[1];
-    for (let i = 0; i < refCt.rayCount; i += 2) {
-      const u = i / (refCt.rayCount - 1);
-      const wave = Math.sin(u * refCt.freq + elapsed * refCt.speed + refCt.phase);
-      const rx = (-0.06 + u * 1.12) * w + Math.sin(elapsed * 2.0 + i * 0.5) * 6;
-      const shimmer = 0.45 + 0.55 * Math.sin(u * 14 + elapsed * 1.85 + refCt.phase);
-      const refH = (h - hy) * 1.9 * (0.65 + 0.35 * Math.abs(wave));
-      ctx.globalAlpha = 0.16 * shimmer;
-      ctx.drawImage(refCt.sprite, rx - refCt.rayW * 0.6, hy - refH, refCt.rayW * 1.2, refH);
+    // Slice auroraCanvas into 10 horizontal wave strips for silky lake reflection
+    ctx.globalCompositeOperation = 'screen';
+    const lakeH = h - hy;
+    const strips = 10;
+    const srcSliceH = ah / strips;
+    const dstSliceH = lakeH / strips;
+    for (let row = 0; row < strips; row++) {
+      const sy = ah - (row + 1) * srcSliceH;
+      const dy = hy + row * dstSliceH;
+      const rippleX = Math.sin(elapsed * 1.4 + row * 0.7) * (2 + row * 0.8);
+      ctx.globalAlpha = 0.28 * (1 - row * 0.075);
+      ctx.drawImage(state.auroraCanvas, 0, sy, aw, srcSliceH, rippleX, dy, w, dstSliceH + 1);
     }
     ctx.restore();
     ctx.globalCompositeOperation = 'source-over';
