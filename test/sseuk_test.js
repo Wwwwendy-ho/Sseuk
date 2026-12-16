@@ -641,6 +641,11 @@ function startServer() {
     const esSnow = await captureScene('snow-dyn', '62-v21-es-sierra-nevada.png');
     const esAutumn = await captureScene('autumn-dyn', '64-v21-es-retiro-autumn.png');
     const esRiver = await captureScene('hanriver-dyn', '66-v21-es-guadalquivir.png');
+    const esBamboo = await captureScene('bamboo-dyn', '71-v23-es-cypress-reed.png');
+    const esCafe = await captureScene('cafe-dyn', '73-v23-es-madrid-cafe.png');
+    await page.click('[data-theme-cat="craft"]');
+    await captureScene('celadon', '72-v23-es-alhambra-tile.png');
+    await page.click('[data-theme-cat="scenes"]');
     await page.click('[data-pick-theme="snow-dyn"]');
     await page.click('#sheet-close');
 
@@ -716,6 +721,9 @@ function startServer() {
     const koSnow = await captureScene('snow-dyn', '61-v21-ko-seoul-snow.png');
     const koAutumn = await captureScene('autumn-dyn', '63-v21-ko-ginkgo.png');
     const koRiver = await captureScene('hanriver-dyn', '65-v21-ko-han-river.png');
+    const koBamboo = await captureScene('bamboo-dyn', '70-v23-ko-bamboo.png');
+    const koCafe = await captureScene('cafe-dyn', '74-v23-ko-hongdae-cafe.png');
+    await captureScene('aurora-dyn', '69-v23-northern-lights.png');
     await page.click('[data-pick-theme="snow-dyn"]');
     await page.click('#sheet-close');
 
@@ -723,6 +731,8 @@ function startServer() {
     assert.notStrictEqual(koSnow.bgGrad, esSnow.bgGrad, 'Seoul Snow and Sierra Nevada gradients must differ');
     assert.notStrictEqual(koAutumn.dataUrl, esAutumn.dataUrl, 'Ginkgo Leaves and Retiro Autumn canvases must render different pixels');
     assert.notStrictEqual(koRiver.dataUrl, esRiver.dataUrl, 'Han River and Guadalquivir canvases must render different pixels');
+    assert.notStrictEqual(koBamboo.dataUrl, esBamboo.dataUrl, 'Damyang Bamboo and Andalusian Reed canvases must render different pixels');
+    assert.notStrictEqual(koCafe.dataUrl, esCafe.dataUrl, 'Hongdae Cafe and Madrid Cafe canvases must render different pixels');
 
     const dayStreakVal = await page.evaluate(() => JSON.parse(localStorage.getItem('sseuk-state-v1')).dayStreak);
     assert(dayStreakVal >= 1, 'Calendar dayStreak should be >= 1');

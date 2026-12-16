@@ -2075,6 +2075,32 @@
     }
   };
 
+  const GROVE_TYPES = {
+    de: 'pines', ru: 'pines', en: 'pines', tr: 'pines',
+    it: 'cypress', es: 'cypress', fr: 'cypress',
+    ar: 'palms', pt: 'palms'
+  };
+  const CAFE_STYLES = {
+    ja: 'kissaten',
+    fr: 'parisian', es: 'parisian', it: 'parisian', de: 'parisian', pt: 'parisian', ru: 'parisian',
+    'zh-Hans': 'teahouse', 'zh-Hant': 'teahouse', vi: 'teahouse', th: 'teahouse', tl: 'teahouse', id: 'teahouse',
+    ar: 'qahwa', tr: 'qahwa', hi: 'qahwa'
+  };
+  const PETAL_SHAPES = {
+    'zh-Hans': 'plum', 'zh-Hant': 'plum', vi: 'plum', th: 'plum', tl: 'plum', id: 'plum',
+    pt: 'jacaranda',
+    tr: 'tulip',
+    es: 'rose', fr: 'rose', it: 'rose', ar: 'rose', hi: 'rose'
+  };
+  const NEON_STYLES = {
+    ko: 'vertical_signs', ja: 'vertical_signs', 'zh-Hans': 'vertical_signs', 'zh-Hant': 'vertical_signs',
+    vi: 'vertical_signs', th: 'vertical_signs', tl: 'vertical_signs', id: 'vertical_signs'
+  };
+  const WATER_STYLES = {
+    ru: 'ice',
+    es: 'med', fr: 'med', it: 'med', tr: 'med'
+  };
+
   function gradSwatch(a, b) {
     return 'linear-gradient(135deg,' + a + ',' + b + ')';
   }
@@ -2122,7 +2148,7 @@
         color: gradSwatch(s.sw[0], s.sw[1]),
         bg: s.sky[2],
         bgGrad: 'linear-gradient(180deg, ' + s.sky[0] + ' 0%, ' + s.sky[1] + ' 55%, ' + s.sky[2] + ' 100%)',
-        sceneStyle: { surfTop: s.surf, rayColor: s.ray, fishColors: s.fish, kelpColor: s.kelp }
+        sceneStyle: { surfTop: s.surf, rayColor: s.ray, fishColors: s.fish, kelpColor: s.kelp, waterStyle: WATER_STYLES[langId] || 'reef' }
       };
     }
     if (themeId === 'sakura-dyn') {
@@ -2132,7 +2158,7 @@
         color: gradSwatch(s.sw[0], s.sw[1]),
         bg: s.sky[2],
         bgGrad: 'radial-gradient(circle at 30% 20%, ' + s.sky[0] + ' 0%, ' + s.sky[1] + ' 55%, ' + s.sky[2] + ' 100%)',
-        sceneStyle: { petals: s.petals, branchColor: s.branch, windBias: s.wind }
+        sceneStyle: { petals: s.petals, branchColor: s.branch, windBias: s.wind, petalShape: PETAL_SHAPES[langId] || 'cherry', torii: langId === 'ja' }
       };
     }
     if (themeId === 'koi-dyn') {
@@ -2152,7 +2178,7 @@
         color: gradSwatch(s.sw[0], s.sw[1]),
         bg: s.sky[1],
         bgGrad: 'linear-gradient(180deg, ' + s.sky[0] + ' 0%, ' + s.sky[1] + ' 65%, ' + s.sky[2] + ' 100%)',
-        sceneStyle: { lanternPalette: s.pal, haloRgb: s.halo, shape: s.shape }
+        sceneStyle: { lanternPalette: s.pal, haloRgb: s.halo, shape: langId === 'ar' ? 'fanous' : s.shape }
       };
     }
     if (themeId === 'autumn-dyn') {
@@ -2182,7 +2208,7 @@
         color: gradSwatch(s.sw[0], s.sw[1]),
         bg: s.sky[1],
         bgGrad: 'linear-gradient(180deg, ' + s.sky[0] + ' 0%, ' + s.sky[1] + ' 65%, ' + s.sky[2] + ' 100%)',
-        sceneStyle: { c1: s.c1, c2: s.c2, glowRgb: s.glow, slant: s.slant }
+        sceneStyle: { c1: s.c1, c2: s.c2, glowRgb: s.glow, slant: s.slant, neonStyle: NEON_STYLES[langId] || 'boulevard' }
       };
     }
     if (themeId === 'butterfly-dyn') {
@@ -2202,7 +2228,7 @@
         color: gradSwatch(s.sw[0], s.sw[1]),
         bg: s.sky[2],
         bgGrad: 'linear-gradient(180deg, ' + s.sky[0] + ' 0%, ' + s.sky[1] + ' 55%, ' + s.sky[2] + ' 100%)',
-        sceneStyle: { frameColor: s.frame, warmBokehRgb: s.warm, accentBokehRgb: s.acc, coolBokehRgb: s.cool, cupColor: s.cup }
+        sceneStyle: { frameColor: s.frame, warmBokehRgb: s.warm, accentBokehRgb: s.acc, coolBokehRgb: s.cool, cupColor: s.cup, cafeStyle: CAFE_STYLES[langId] || 'hongdae' }
       };
     }
     if (themeId === 'dandelion-dyn') {
@@ -2246,13 +2272,27 @@
         color: gradSwatch(s.sw[0], s.sw[1]),
         bg: s.sky[2],
         bgGrad: 'linear-gradient(180deg, ' + s.sky[0] + ' 0%, ' + s.sky[1] + ' 65%, ' + s.sky[2] + ' 100%)',
-        sceneStyle: { mistRgb: s.mist, stalkRgb: s.body, leafRgb: s.leaf, fallingLeafColor: s.fall }
+        sceneStyle: { mistRgb: s.mist, stalkRgb: s.body, leafRgb: s.leaf, fallingLeafColor: s.fall, groveType: GROVE_TYPES[langId] || 'bamboo' }
       };
     }
 
     // 2. Static Craft & Mood Themes (14 cultural)
     if (themeId === 'hanji') {
       const s = p.hanji;
+      if (langId === 'tr') {
+        return {
+          id: themeId, name: name, universal: false, color: '#f3dce6', bg: '#f5e9ee',
+          bgGrad: 'radial-gradient(circle at 22% 28%, rgba(244,114,182,0.16) 0%, transparent 48%), radial-gradient(circle at 78% 70%, rgba(56,189,248,0.14) 0%, transparent 50%), linear-gradient(135deg, #fdf6f9 0%, #efe6f0 100%)',
+          bgSize: null, sceneStyle: null
+        };
+      }
+      if (langId === 'ru') {
+        return {
+          id: themeId, name: name, universal: false, color: '#f2efe7', bg: '#f4f1ea',
+          bgGrad: 'repeating-linear-gradient(2deg, rgba(68,64,60,0.055) 0 1px, transparent 1px 22px), radial-gradient(circle at 50% 30%, #fcfbf7 0%, #eae5da 84%)',
+          bgSize: null, sceneStyle: null
+        };
+      }
       return {
         id: themeId, name: name, universal: false, color: s.sw, bg: s.bg,
         bgGrad: 'radial-gradient(rgba(120,95,65,0.08) 1px, transparent 1px), repeating-linear-gradient(24deg, rgba(140,110,75,0.032) 0 1px, transparent 1px 18px), radial-gradient(circle at 50% 25%, ' + s.hi + ' 0%, ' + s.lo + ' 82%)',
@@ -2279,6 +2319,20 @@
     }
     if (themeId === 'celadon') {
       const s = p.celadon;
+      if (langId === 'es' || langId === 'pt' || langId === 'tr' || langId === 'ar') {
+        return {
+          id: themeId, name: name, universal: false, color: gradSwatch(s.hi, s.lo), bg: s.bg,
+          bgGrad: 'repeating-linear-gradient(45deg, rgba(' + s.cr + ',0.075) 0 1px, transparent 1px 28px), repeating-linear-gradient(-45deg, rgba(' + s.cr + ',0.075) 0 1px, transparent 1px 28px), radial-gradient(circle at 45% 28%, ' + s.hi + ' 0%, ' + s.lo + ' 78%)',
+          bgSize: null, sceneStyle: null
+        };
+      }
+      if (langId === 'ru') {
+        return {
+          id: themeId, name: name, universal: false, color: gradSwatch(s.hi, s.lo), bg: s.bg,
+          bgGrad: 'repeating-linear-gradient(125deg, rgba(' + s.cr + ',0.05) 0 8px, transparent 8px 22px), radial-gradient(circle at 45% 28%, ' + s.hi + ' 0%, ' + s.lo + ' 78%)',
+          bgSize: null, sceneStyle: null
+        };
+      }
       return {
         id: themeId, name: name, universal: false, color: gradSwatch(s.hi, s.lo), bg: s.bg,
         bgGrad: 'linear-gradient(128deg, transparent 48%, rgba(' + s.cr + ',0.045) 49%, transparent 50%), linear-gradient(28deg, transparent 48%, rgba(' + s.cr + ',0.035) 49%, transparent 50%), radial-gradient(circle at 45% 28%, ' + s.hi + ' 0%, ' + s.lo + ' 78%)',
@@ -2287,6 +2341,20 @@
     }
     if (themeId === 'slate') {
       const s = p.slate;
+      if (langId === 'ja') {
+        return {
+          id: themeId, name: name, universal: false, color: gradSwatch(s.hi, s.lo), bg: s.bg,
+          bgGrad: 'repeating-linear-gradient(0deg, rgba(' + s.ln + ',0.07) 0 1px, transparent 1px 64px), repeating-linear-gradient(90deg, rgba(' + s.ln + ',0.07) 0 1px, transparent 1px 32px), radial-gradient(circle at 50% 25%, ' + s.hi + ' 0%, ' + s.lo + ' 78%)',
+          bgSize: null, sceneStyle: null
+        };
+      }
+      if (langId === 'ar') {
+        return {
+          id: themeId, name: name, universal: false, color: gradSwatch('#4a251d', '#1c0d0a'), bg: '#241411',
+          bgGrad: 'repeating-linear-gradient(3deg, rgba(251,191,36,0.045) 0 2px, transparent 2px 18px), radial-gradient(circle at 50% 25%, #4a251d 0%, #1c0d0a 78%)',
+          bgSize: null, sceneStyle: null
+        };
+      }
       return {
         id: themeId, name: name, universal: false, color: gradSwatch(s.hi, s.lo), bg: s.bg,
         bgGrad: 'repeating-linear-gradient(0deg, rgba(' + s.ln + ',0.065) 0 1px, transparent 1px 44px), repeating-linear-gradient(90deg, rgba(' + s.ln + ',0.065) 0 1px, transparent 1px 44px), radial-gradient(circle at 50% 25%, ' + s.hi + ' 0%, ' + s.lo + ' 78%)',
