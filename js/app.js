@@ -74,7 +74,23 @@
     'cream': 'hanji',
     'matcha': 'wood',
     'reef': 'celadon',
-    'midnight': 'slate'
+    'midnight': 'slate',
+    'cult-ko-seoul-snow': 'snow-dyn',
+    'cult-ko-han-river': 'hanriver-dyn',
+    'cult-ko-hanji': 'hanji',
+    'cult-ko-jeju': 'jeju',
+    'cult-ko-namsan': 'seoul-dusk',
+    'cult-ko-celadon': 'celadon',
+    'cult-ja-sakura': 'sakura-dyn',
+    'cult-ja-washi': 'hanji',
+    'cult-ja-hinoki': 'hinoki',
+    'cult-ja-koi': 'koi-dyn',
+    'cult-ja-shibuya': 'rain-dyn',
+    'cult-ja-sumi': 'obsidian',
+    'cult-es-seville': 'ember-dyn',
+    'cult-es-med': 'marine-dyn',
+    'cult-es-terra': 'terracotta',
+    'cult-es-cafe': 'cafe-dyn'
   };
 
   let state = F.loadState();
@@ -164,35 +180,16 @@
   function applyTheme(themeId) {
     const mapped = LEGACY_THEME_MAP[themeId] || themeId || 'snow-dyn';
     state.theme = mapped;
-    const cult = L && L.findCulturalTheme ? L.findCulturalTheme(mapped) : null;
-    const rootStyle = document.documentElement.style;
-    const appEl = document.getElementById('sseuk-app');
-
-    if (cult) {
-      document.documentElement.setAttribute('data-theme', cult.light ? 'hanji' : 'obsidian');
-      document.documentElement.removeAttribute('data-auto-phase');
-      rootStyle.setProperty('--bg', cult.bg);
-      rootStyle.setProperty('--accent', cult.accent);
-      if (appEl) appEl.style.background = cult.dynamic ? '' : (cult.bgCss || cult.bg);
-      const themeMeta = document.querySelector('meta[name="theme-color"]');
-      if (themeMeta && cult.bg) themeMeta.setAttribute('content', cult.bg);
-      if (els.themeEmblemFill && cult.color) els.themeEmblemFill.style.background = cult.color;
-      if (global.SseukScenes) global.SseukScenes.setTheme(cult.baseScene || (cult.light ? 'hanji' : 'obsidian'));
-    } else {
-      rootStyle.removeProperty('--bg');
-      rootStyle.removeProperty('--accent');
-      if (appEl) appEl.style.background = '';
-      document.documentElement.setAttribute('data-theme', state.theme);
-      document.documentElement.removeAttribute('data-auto-phase');
-      const bgHex = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
-      const themeMeta = document.querySelector('meta[name="theme-color"]');
-      if (themeMeta && bgHex) themeMeta.setAttribute('content', bgHex);
-      if (els.themeEmblemFill) {
-        const themeObj = THEMES.find(function (t) { return t.id === state.theme; });
-        if (themeObj && themeObj.color) els.themeEmblemFill.style.background = themeObj.color;
-      }
-      if (global.SseukScenes) global.SseukScenes.setTheme(state.theme);
+    document.documentElement.setAttribute('data-theme', state.theme);
+    document.documentElement.removeAttribute('data-auto-phase');
+    const bgHex = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
+    const themeMeta = document.querySelector('meta[name="theme-color"]');
+    if (themeMeta && bgHex) themeMeta.setAttribute('content', bgHex);
+    if (els.themeEmblemFill) {
+      const themeObj = THEMES.find(function (t) { return t.id === state.theme; });
+      if (themeObj && themeObj.color) els.themeEmblemFill.style.background = themeObj.color;
     }
+    if (global.SseukScenes) global.SseukScenes.setTheme(state.theme);
     F.saveState(state);
   }
 
@@ -1168,6 +1165,15 @@
   }
 
   function openSheet(html) {
+    const existingCard = !els.sheetRoot.classList.contains('hidden')
+      ? els.sheetRoot.querySelector('.sheet-card')
+      : null;
+    if (existingCard) {
+      existingCard.innerHTML = '<div class="sheet-grabber"></div>' + html;
+      existingCard.scrollTop = 0;
+      return;
+    }
+
     els.sheetRoot.innerHTML = '<div class="sheet-card" role="dialog" aria-modal="true"><div class="sheet-grabber"></div>' + html + '</div>';
     els.sheetRoot.classList.remove('hidden');
     const cardEl = els.sheetRoot.querySelector('.sheet-card');
@@ -1325,58 +1331,37 @@
   }
 
   function openThemeSheet(activeCat) {
-    const curCult = L && L.findCulturalTheme ? L.findCulturalTheme(state.theme) : null;
     const curObj = THEMES.find(function (t) { return t.id === state.theme; }) || THEMES[0];
-    const cat = (typeof activeCat === 'string' && activeCat)
-      ? activeCat
-      : (curCult ? 'cultural' : (curObj.cat || 'scenes'));
-    const activeLangId = getActiveStudyLangId();
-    const activeLang = (L && L.getLanguage(activeLangId)) || (L && L.LANGUAGES[0]);
+    const cat = (typeof activeCat === 'string' && activeCat) ? activeCat : (curObj.cat || 'scenes');
+    const langId = getActiveStudyLangId();
     const cats = [
-      { id: 'cultural', label: activeLang ? activeLang.english : 'Cultural' },
-      { id: 'scenes', label: 'Scenes' },
-      { id: 'craft', label: 'Craft' },
-      { id: 'atmosphere', label: 'Mood' }
+      { id: 'scenes', label: 'Scenes (18)' },
+      { id: 'craft', label: 'Craft (10)' },
+      { id: 'atmosphere', label: 'Mood (8)' }
     ];
 
     const tabsHtml = cats.map(function (cItem) {
-      return '<button type="button" class="theme-tab ' + (cat === cItem.id ? 'active' : '') + '" data-theme-cat="' + cItem.id + '">' + escapeHtml(cItem.label) + '</button>';
+      return '<button type="button" class="theme-tab ' + (cat === cItem.id ? 'active' : '') + '" data-theme-cat="' + cItem.id + '">' + cItem.label + '</button>';
     }).join('');
 
-    let scrollInnerHtml = '';
-    if (cat === 'cultural' && L && L.getCulturalThemes) {
-      const cultList = L.getCulturalThemes(activeLangId);
-      const cultGrid = cultList.map(function (t) {
-        return (
-          '<button type="button" class="theme-swatch ' + (state.theme === t.id ? 'active' : '') + '" data-pick-theme="' + escapeHtml(t.id) + '">' +
-            (t.dynamic ? '<span class="theme-live-dot" aria-hidden="true"></span>' : '') +
-            '<span class="swatch-dot" style="background:' + t.color + '"></span>' +
-            '<span>' + escapeHtml(t.name) + '</span>' +
-            (t.native ? '<span class="theme-native-sub">' + escapeHtml(t.native) + '</span>' : '') +
-          '</button>'
-        );
-      }).join('');
-      scrollInnerHtml = '<div class="theme-grid">' + cultGrid + '</div>';
-    } else {
-      const gridHtml = THEMES.filter(function (t) { return t.cat === cat; }).map(function (t) {
-        return (
-          '<button type="button" class="theme-swatch ' + (state.theme === t.id ? 'active' : '') + '" data-pick-theme="' + t.id + '">' +
-            (t.dynamic ? '<span class="theme-live-dot" aria-hidden="true"></span>' : '') +
-            '<span class="swatch-dot" style="background:' + t.color + '"></span>' +
-            '<span>' + t.name + '</span>' +
-          '</button>'
-        );
-      }).join('');
-      scrollInnerHtml = '<div class="theme-grid">' + gridHtml + '</div>';
-    }
+    const gridHtml = THEMES.filter(function (t) { return t.cat === cat; }).map(function (t) {
+      const displayName = (L && L.getLocalizedThemeName) ? L.getLocalizedThemeName(t.id, langId, t.name) : t.name;
+      return (
+        '<button type="button" class="theme-swatch ' + (state.theme === t.id ? 'active' : '') + '" data-pick-theme="' + t.id + '">' +
+          (t.dynamic ? '<span class="theme-live-dot" aria-hidden="true"></span>' : '') +
+          '<span class="swatch-dot" style="background:' + t.color + '"></span>' +
+          '<span>' + escapeHtml(displayName) + '</span>' +
+        '</button>'
+      );
+    }).join('');
 
     openSheet(
       '<div class="modal-head">' +
-        '<h3 class="modal-title">Backgrounds</h3>' +
+        '<h3 class="modal-title">Backgrounds · ' + THEMES.length + '</h3>' +
         '<button type="button" class="btn-secondary" style="padding:5px 11px;font-size:12px" id="sheet-close">Done</button>' +
       '</div>' +
       '<div class="theme-tabs">' + tabsHtml + '</div>' +
-      '<div class="theme-scroll-area">' + scrollInnerHtml + '</div>'
+      '<div class="theme-scroll-area"><div class="theme-grid">' + gridHtml + '</div></div>'
     );
 
     els.sheetRoot.querySelector('#sheet-close').addEventListener('click', closeSheet);
@@ -1388,8 +1373,12 @@
     });
     els.sheetRoot.querySelectorAll('[data-pick-theme]').forEach(function (btn) {
       btn.addEventListener('click', function () {
+        const sc = els.sheetRoot.querySelector('.theme-scroll-area');
+        const prevScroll = sc ? sc.scrollTop : 0;
         applyTheme(btn.getAttribute('data-pick-theme'));
         openThemeSheet(cat);
+        const nextSc = els.sheetRoot.querySelector('.theme-scroll-area');
+        if (nextSc) nextSc.scrollTop = prevScroll;
       });
     });
   }

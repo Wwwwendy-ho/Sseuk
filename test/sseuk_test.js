@@ -342,52 +342,62 @@ function startServer() {
     await page.click('[data-pick-stage="beg-survival"]');
     await page.waitForSelector('#sheet-root.hidden', { state: 'attached' });
 
-    // Check 36 general themes + 18-language Cultural Themes + Fixed-Height Sheet Stability
-    const forbiddenRe = /Han |Hanji|Jeju|Namsan|Busan|Onggi|Hinoki|Sumi|Washi/;
-    const allThemeNames = [];
+    // Check 36 themes across 3 category tabs (anti-twitch, fixed-height, culturally localized per active language)
     const sheetHeights = [];
     await page.click('#rail-theme');
     await page.waitForTimeout(280);
+    const settledTop = await page.evaluate(() => {
+      const sc = document.querySelector('#sheet-root .sheet-card');
+      sc.__sameNode = true;
+      return sc.getBoundingClientRect().top;
+    });
     sheetHeights.push(await page.evaluate(() => document.querySelector('#sheet-root .sheet-card').getBoundingClientRect().height));
+    assert.strictEqual(await page.locator('#sheet-root [data-theme-cat]').count(), 3, 'Backgrounds should have 3 tabs (Scenes, Craft, Mood)');
     const scenesCount = await page.locator('#sheet-root [data-pick-theme]').count();
     assert.strictEqual(scenesCount, 18, `Expected 18 animated scenes, got ${scenesCount}`);
     const sceneNames = await page.locator('#sheet-root [data-pick-theme]').allTextContents();
-    assert(sceneNames.some((n) => n.includes('Seoul Snow')), 'Seoul Snow title should be kept');
-    allThemeNames.push(...sceneNames);
-    await page.screenshot({ path: path.join(SHOTS_DIR, '27-v8-themes-36.png') });
+    assert(sceneNames.some((n) => n.includes('Seoul Snow')), 'Korean should show Seoul Snow');
+    assert(sceneNames.some((n) => n.includes('Han River')), 'Korean should show Han River');
+    assert(sceneNames.some((n) => n.includes('Ginkgo Leaves')), 'Korean should show Ginkgo Leaves');
+    assert(sceneNames.some((n) => n.includes('Damyang Bamboo')), 'Korean should show Damyang Bamboo');
+    await page.screenshot({ path: path.join(SHOTS_DIR, '59-v20-themes-ko-scenes.png') });
 
     await page.click('[data-theme-cat="craft"]');
+    const craftCheck = await page.evaluate(() => {
+      const sc = document.querySelector('#sheet-root .sheet-card');
+      return { same: Boolean(sc.__sameNode), top: sc.getBoundingClientRect().top };
+    });
+    assert.strictEqual(craftCheck.same, true, 'Switching to Craft should reuse .sheet-card without re-animating');
+    assert(Math.abs(craftCheck.top - settledTop) <= 1, `Sheet twitched on Craft tab (${craftCheck.top} vs ${settledTop})`);
     sheetHeights.push(await page.evaluate(() => document.querySelector('#sheet-root .sheet-card').getBoundingClientRect().height));
     assert.strictEqual(await page.locator('#sheet-root [data-pick-theme]').count(), 10, 'Expected 10 craft themes');
-    allThemeNames.push(...(await page.locator('#sheet-root [data-pick-theme]').allTextContents()));
+    const craftNames = await page.locator('#sheet-root [data-pick-theme]').allTextContents();
+    assert(craftNames.some((n) => n.includes('Hanji Paper')) && craftNames.some((n) => n.includes('Goryeo Celadon')), 'Korean craft themes missing');
+
     await page.click('[data-theme-cat="atmosphere"]');
+    const moodCheck = await page.evaluate(() => {
+      const sc = document.querySelector('#sheet-root .sheet-card');
+      return { same: Boolean(sc.__sameNode), top: sc.getBoundingClientRect().top };
+    });
+    assert.strictEqual(moodCheck.same, true, 'Switching to Mood should reuse .sheet-card without re-animating');
+    assert(Math.abs(moodCheck.top - settledTop) <= 1, `Sheet twitched on Mood tab (${moodCheck.top} vs ${settledTop})`);
     sheetHeights.push(await page.evaluate(() => document.querySelector('#sheet-root .sheet-card').getBoundingClientRect().height));
     assert.strictEqual(await page.locator('#sheet-root [data-pick-theme]').count(), 8, 'Expected 8 mood themes');
-    allThemeNames.push(...(await page.locator('#sheet-root [data-pick-theme]').allTextContents()));
-    for (const nm of allThemeNames) {
-      assert(!forbiddenRe.test(nm), `Theme name should be general, got: ${nm}`);
-    }
+    const moodNames = await page.locator('#sheet-root [data-pick-theme]').allTextContents();
+    assert(moodNames.some((n) => n.includes('Jeju Basalt')) && moodNames.some((n) => n.includes('Namsan Dusk')), 'Korean mood themes missing');
 
-    // Cultural tab (strictly tied to active study language: Korean here, no cross-language dropdown)
-    await page.click('[data-theme-cat="cultural"]');
-    await page.waitForTimeout(280);
-    sheetHeights.push(await page.evaluate(() => document.querySelector('#sheet-root .sheet-card').getBoundingClientRect().height));
     const maxH = Math.max.apply(null, sheetHeights);
     const minH = Math.min.apply(null, sheetHeights);
     assert(maxH - minH <= 2, `Backgrounds sheet height changed across tabs (${minH} vs ${maxH})`);
 
-    const cultTabLabel = await page.textContent('#sheet-root [data-theme-cat="cultural"]');
-    assert.strictEqual(cultTabLabel.trim(), 'Korean', `Cultural tab should be Korean when studying Korean, got: ${cultTabLabel}`);
-    assert.strictEqual(await page.locator('#cultural-theme-lang').count(), 0, 'Cross-language dropdown should not appear in Backgrounds');
-    const koCultText = await page.textContent('#sheet-root');
-    assert(koCultText.includes('Han River Night') && koCultText.includes('Hanji Paper'), 'Korean cultural themes missing');
-    assert(!koCultText.includes('Kyoto Sakura'), 'Japanese themes must not appear while studying Korean');
-    await page.screenshot({ path: path.join(SHOTS_DIR, '57-v17-themes-cultural-ko.png') });
-
-    const cultCountsOk = await page.evaluate(() => {
-      return window.SseukLanguages.LANGUAGES.every((l) => window.SseukLanguages.getCulturalThemes(l.id).length >= 4);
+    // Verify all 18 languages have distinct cultural names for hanriver-dyn & autumn-dyn
+    const distinctCultOk = await page.evaluate(() => {
+      const langs = window.SseukLanguages.LANGUAGES;
+      const rivers = new Set(langs.map((l) => window.SseukLanguages.getLocalizedThemeName('hanriver-dyn', l.id, '')));
+      const autumns = new Set(langs.map((l) => window.SseukLanguages.getLocalizedThemeName('autumn-dyn', l.id, '')));
+      return rivers.size === 18 && autumns.size === 18;
     });
-    assert.strictEqual(cultCountsOk, true, 'All 18 languages should have >= 4 cultural themes');
+    assert.strictEqual(distinctCultOk, true, 'All 18 languages should have distinct cultural names for hanriver-dyn & autumn-dyn');
 
     await page.click('[data-theme-cat="scenes"]');
     const sceneShots = [
@@ -605,16 +615,12 @@ function startServer() {
     await page.screenshot({ path: path.join(SHOTS_DIR, '54-v16-my-decks-lang.png') });
     await page.click('#sheet-close');
 
-    // Verify Backgrounds Cultural tab switches to Spanish while studying Spanish Cafe Starter
+    // Verify Backgrounds Scenes tab localizes to Spanish while studying Spanish Cafe Starter
     await page.click('#rail-theme');
-    await page.click('[data-theme-cat="cultural"]');
-    const esTabLabel = await page.textContent('#sheet-root [data-theme-cat="cultural"]');
-    assert.strictEqual(esTabLabel.trim(), 'Spanish', `Cultural tab should be Spanish for Spanish deck, got: ${esTabLabel}`);
-    const esCultText = await page.textContent('#sheet-root');
-    assert(esCultText.includes('Seville Dusk') && esCultText.includes('Mediterranean'), 'Spanish cultural themes missing');
-    await page.click('[data-pick-theme="cult-es-seville"]');
-    assert.strictEqual(await page.getAttribute('meta[name="theme-color"]', 'content'), '#1f100b', 'Spanish cultural theme should sync theme-color');
-    await page.click('[data-theme-cat="scenes"]');
+    await page.waitForTimeout(280);
+    const esSceneText = await page.textContent('#sheet-root');
+    assert(esSceneText.includes('Guadalquivir') && esSceneText.includes('Retiro Autumn') && esSceneText.includes('Madrid Cafe'), 'Spanish cultural scene names missing');
+    await page.screenshot({ path: path.join(SHOTS_DIR, '60-v20-themes-es-scenes.png') });
     await page.click('[data-pick-theme="snow-dyn"]');
     await page.click('#sheet-close');
 
