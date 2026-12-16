@@ -1,8 +1,6 @@
-// Sseuk (쓱) — Generalized Custom Decks + JSON / CSV / Anki .apkg Engine
+// Sseuk (쓱) — Language Custom Decks + JSON / CSV / Anki .apkg Engine
 (function (global) {
   'use strict';
-
-  const ENABLE_GENERAL_DECKS = false;
 
   const SAMPLE_LANGUAGE_DECK = {
     title: 'Spanish Cafe Starter',
@@ -48,62 +46,6 @@
         example: '¡Qué rico está este pan!',
         notes: 'Natural everyday compliment for food or drinks.',
         tags: ['spanish', 'phrases']
-      }
-    ]
-  };
-
-  const SAMPLE_GENERAL_DECK = {
-    title: 'World & Science Trivia',
-    kind: 'general',
-    langId: '',
-    cards: [
-      {
-        front: '{{c1::Mitochondria}} generate most of a cell\'s ATP.',
-        back: 'Mitochondria (the powerhouse of the cell)',
-        hint: 'Cell Biology',
-        example: 'ATP = adenosine triphosphate',
-        notes: 'Cloze cards automatically mask {{c1::...}} on the front and highlight the answer on reveal.',
-        tags: ['biology', 'cloze']
-      },
-      {
-        front: 'What is the HTTP status code for "Not Found"?',
-        back: '404',
-        hint: 'Web Fundamentals',
-        example: '200 OK · 301 Redirect · 404 Not Found · 500 Server Error',
-        notes: '4xx codes indicate client-side request errors.',
-        tags: ['cs', 'web']
-      },
-      {
-        front: 'Which planet has the most moons in our solar system?',
-        back: 'Saturn',
-        hint: 'Astronomy',
-        example: 'Over 140 confirmed moons, including Titan and Enceladus.',
-        notes: 'Titan has a thick nitrogen-rich atmosphere and liquid methane lakes.',
-        tags: ['space']
-      },
-      {
-        front: 'Big-O time complexity of binary search on a sorted array?',
-        back: 'O(log n)',
-        hint: 'Algorithms',
-        example: 'Halves the search interval on each comparison.',
-        notes: 'Requires random access (array) and sorted order.',
-        tags: ['cs', 'algorithms']
-      },
-      {
-        front: 'What chemical element has the symbol Au?',
-        back: 'Gold',
-        hint: 'Chemistry',
-        example: 'From Latin "aurum" (shining dawn).',
-        notes: 'Atomic number 79.',
-        tags: ['chemistry']
-      },
-      {
-        front: 'In music, how many semitones are in a perfect fifth?',
-        back: '7 semitones',
-        hint: 'Music Theory',
-        example: 'For example, C up to G.',
-        notes: 'Frequency ratio is 3:2 in just intonation.',
-        tags: ['music']
       }
     ]
   };
@@ -164,14 +106,11 @@
   function createDeck(state, opts) {
     opts = opts || {};
     const decks = getDecks(state);
-    const kind = ENABLE_GENERAL_DECKS
-      ? (opts.kind === 'language' ? 'language' : 'general')
-      : (opts.kind === 'general' && opts.allowGeneral ? 'general' : 'language');
     const deck = {
       id: opts.id || uid('deck'),
       title: String(opts.title || 'Untitled Deck').trim() || 'Untitled Deck',
-      kind: kind,
-      langId: kind === 'language' ? (opts.langId || 'es') : '',
+      kind: 'language',
+      langId: opts.langId || 'es',
       createdAt: Date.now(),
       cards: []
     };
@@ -202,8 +141,8 @@
     const deck = getDeck(state, deckId);
     if (!deck) return null;
     if (patch.title !== undefined) deck.title = String(patch.title || '').trim() || deck.title;
-    if (patch.kind !== undefined) deck.kind = patch.kind === 'language' ? 'language' : 'general';
-    if (patch.langId !== undefined) deck.langId = deck.kind === 'language' ? patch.langId : '';
+    deck.kind = 'language';
+    if (patch.langId !== undefined) deck.langId = patch.langId || deck.langId || 'es';
     return deck;
   }
 
@@ -284,8 +223,8 @@
       exportedAt: new Date().toISOString(),
       deck: {
         title: deck.title,
-        kind: deck.kind || 'general',
-        langId: deck.langId || '',
+        kind: 'language',
+        langId: deck.langId || 'es',
         cards: deck.cards || []
       }
     }, null, 2);
@@ -299,8 +238,8 @@
     }
     return {
       title: src.title || fallbackTitle || 'Imported Deck',
-      kind: src.kind === 'language' ? 'language' : 'general',
-      langId: src.langId || '',
+      kind: 'language',
+      langId: src.langId || 'es',
       cards: src.cards.map(normalizeCardInput).filter(function (c) { return c.front || c.back; })
     };
   }
@@ -411,8 +350,8 @@
     if (!cards.length) throw new Error('No valid cards found');
     return {
       title: fallbackTitle || 'Imported Deck',
-      kind: ENABLE_GENERAL_DECKS ? 'general' : 'language',
-      langId: ENABLE_GENERAL_DECKS ? '' : 'es',
+      kind: 'language',
+      langId: 'es',
       cards: cards
     };
   }
@@ -759,8 +698,8 @@
     if (!cards.length) throw new Error('No cards found in .apkg');
     return {
       title: deckTitle,
-      kind: ENABLE_GENERAL_DECKS ? 'general' : 'language',
-      langId: ENABLE_GENERAL_DECKS ? '' : 'es',
+      kind: 'language',
+      langId: 'es',
       cards: cards
     };
   }
@@ -780,9 +719,7 @@
   }
 
   global.SseukDecks = {
-    ENABLE_GENERAL_DECKS: ENABLE_GENERAL_DECKS,
     SAMPLE_LANGUAGE_DECK: SAMPLE_LANGUAGE_DECK,
-    SAMPLE_GENERAL_DECK: SAMPLE_GENERAL_DECK,
     parseCloze: parseCloze,
     getDecks: getDecks,
     getDeck: getDeck,

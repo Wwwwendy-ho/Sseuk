@@ -112,6 +112,9 @@ function startServer() {
         const capAudio = r('#caption-audio');
         const hairline = r('#goal-hairline');
         const railLabels = Array.from(document.querySelectorAll('.right-rail .rail-label')).map((el) => el.textContent.trim());
+        const emblemEl = document.querySelector('.theme-emblem');
+        const emblemRect = emblemEl.getBoundingClientRect();
+        const emblemCs = getComputedStyle(emblemEl);
         const pillCs = getComputedStyle(document.querySelector('#stage-pill'));
         const iconCs = getComputedStyle(document.querySelector('.icon-pill'));
         const vw = window.innerWidth;
@@ -127,6 +130,8 @@ function startServer() {
           pillCapLeftDiff: Math.abs(pill.left - cap.left),
           hairlineHeight: hairline ? (hairline.bottom - hairline.top) : 0,
           railLabels,
+          emblemIsCircle: Math.abs(emblemRect.width - emblemRect.height) <= 0.5 && parseFloat(emblemCs.borderTopLeftRadius) >= emblemRect.width / 2 - 1,
+          noGeneralDecks: window.SseukDecks.SAMPLE_GENERAL_DECK === undefined && window.SseukDecks.ENABLE_GENERAL_DECKS === undefined,
           pillBorder: pillCs.borderTopWidth,
           pillBg: pillCs.backgroundColor,
           iconBorder: iconCs.borderTopWidth,
@@ -143,6 +148,8 @@ function startServer() {
       assert.strictEqual(scrollGeom.horizOverflow, false, `${vp.name}: horizontal scroll overflow`);
       assert.strictEqual(scrollGeom.cpTriggerCount, 0, `${vp.name}: cp-trigger should be removed from card stage`);
       assert.deepStrictEqual(scrollGeom.railLabels, ['Tricky', 'Notes', 'Review', 'Drill', 'Themes'], `${vp.name}: right-rail labels mismatch`);
+      assert.strictEqual(scrollGeom.emblemIsCircle, true, `${vp.name}: Themes emblem should be a true circle`);
+      assert.strictEqual(scrollGeom.noGeneralDecks, true, `${vp.name}: non-language decks must be removed from SseukDecks`);
       assert.strictEqual(scrollGeom.railTopOverlap, false, `${vp.name}: right-rail overlaps top-bar`);
       assert(scrollGeom.audioHandleLeftDiff <= 0.5, `${vp.name}: caption-audio misaligned vs caption-handle (${scrollGeom.audioHandleLeftDiff})`);
       assert(scrollGeom.audioTagsLeftDiff <= 0.5, `${vp.name}: caption-audio misaligned vs caption-tags (${scrollGeom.audioTagsLeftDiff})`);

@@ -484,7 +484,7 @@
 
     if (customDeck) {
       const slug = customDeck.title.toLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 14) || 'custom';
-      const tagLabel = customLang ? L.formatLanguageLabel(customLang) : 'General Deck';
+      const tagLabel = customLang ? L.formatLanguageLabel(customLang) : 'Language Deck';
       els.captionHandle.textContent = '@deck.' + slug + ' · ' + pos;
       els.captionTags.textContent = tagLabel + (state.dayStreak > 0 ? ' · ' + state.dayStreak + 'd streak' : '');
       const plainFront = (card && D) ? D.parseCloze(card.ko).plain : (card ? card.ko : '');
@@ -1653,7 +1653,6 @@
 
   function openImportDeckSheet(presetLangId) {
     let parsedDeck = null;
-    const allowGen = Boolean(D && D.ENABLE_GENERAL_DECKS);
     const defaultLang = presetLangId || (sheetSelectedLangId !== 'ko' ? sheetSelectedLangId : 'es');
     const langOptsHtml = (L ? L.LANGUAGES : []).map(function (l) {
       return '<option value="' + escapeHtml(l.id) + '" ' + (l.id === defaultLang ? 'selected' : '') + '>' + escapeHtml(L.formatLanguageLabel(l)) + '</option>';
@@ -1670,11 +1669,8 @@
         '<textarea id="imp-paste" class="deck-input" rows="3" placeholder="Or paste cards (Front<tab>Back or Front,Back,Hint per line)…"></textarea>' +
         '<div class="deck-row-inline">' +
           '<input type="text" id="imp-title" class="deck-input" placeholder="Deck title" />' +
-          (allowGen
-            ? '<select id="imp-kind" class="deck-select"><option value="general">General Subject</option><option value="language">Language</option></select>'
-            : '<select id="imp-lang" class="deck-select">' + langOptsHtml + '</select>') +
+          '<select id="imp-lang" class="deck-select">' + langOptsHtml + '</select>' +
         '</div>' +
-        (allowGen ? '<select id="imp-lang" class="deck-select hidden">' + langOptsHtml + '</select>' : '') +
         '<div class="modal-sub" id="imp-preview">Choose a file or paste cards above.</div>' +
       '</div>' +
       '<button type="button" class="btn-primary" id="imp-save" disabled>Import &amp; Study</button>'
@@ -1683,7 +1679,6 @@
     const fileEl = els.sheetRoot.querySelector('#imp-file');
     const pasteEl = els.sheetRoot.querySelector('#imp-paste');
     const titleEl = els.sheetRoot.querySelector('#imp-title');
-    const kindEl = els.sheetRoot.querySelector('#imp-kind');
     const langEl = els.sheetRoot.querySelector('#imp-lang');
     const prevEl = els.sheetRoot.querySelector('#imp-preview');
     const saveEl = els.sheetRoot.querySelector('#imp-save');
@@ -1691,21 +1686,13 @@
     function syncPreview(res) {
       parsedDeck = res;
       if (res && !titleEl.value.trim()) titleEl.value = res.title || 'Imported Deck';
-      if (kindEl && res && res.kind) kindEl.value = res.kind;
       if (res && res.langId) langEl.value = res.langId;
-      if (kindEl) langEl.classList.toggle('hidden', kindEl.value !== 'language');
       if (res && res.cards && res.cards.length) {
         prevEl.textContent = 'Ready: ' + res.cards.length + ' cards detected.';
         saveEl.disabled = false;
       } else {
         saveEl.disabled = true;
       }
-    }
-
-    if (kindEl) {
-      kindEl.addEventListener('change', function () {
-        langEl.classList.toggle('hidden', kindEl.value !== 'language');
-      });
     }
 
     els.sheetRoot.querySelector('#imp-back').addEventListener('click', function () { openStageSheet('decks'); });
@@ -1747,11 +1734,10 @@
 
     saveEl.addEventListener('click', function () {
       if (!parsedDeck || !parsedDeck.cards.length) return;
-      const chosenKind = kindEl ? kindEl.value : 'language';
       const created = D.createDeck(state, {
         title: titleEl.value.trim() || parsedDeck.title,
-        kind: chosenKind,
-        langId: chosenKind === 'language' ? langEl.value : '',
+        kind: 'language',
+        langId: langEl.value,
         cards: parsedDeck.cards
       });
       state.activeDeckId = created.id;
@@ -1768,7 +1754,6 @@
   function openDeckEditorSheet(deckId, presetLangId) {
     let deck = deckId ? D.getDeck(state, deckId) : null;
     const isNew = !deck;
-    const allowGen = Boolean(D && D.ENABLE_GENERAL_DECKS);
     const fallbackLang = presetLangId || (sheetSelectedLangId !== 'ko' ? sheetSelectedLangId : 'es');
     const draft = deck
       ? JSON.parse(JSON.stringify(deck))
@@ -1777,7 +1762,7 @@
           title: presetLangId && L && L.getLanguage(presetLangId)
             ? (L.getLanguage(presetLangId).english + ' Deck')
             : '',
-          kind: (allowGen && !presetLangId) ? 'general' : 'language',
+          kind: 'language',
           langId: fallbackLang,
           cards: []
         };
@@ -1803,12 +1788,7 @@
         '</div>' +
         '<div class="deck-form">' +
           '<input type="text" id="ed-title" class="deck-input" placeholder="Deck title (e.g. Spanish Cafe or JLPT N4)" value="' + escapeHtml(draft.title) + '" />' +
-          (allowGen
-            ? '<div class="deck-row-inline">' +
-                '<select id="ed-kind" class="deck-select"><option value="general" ' + (draft.kind === 'general' ? 'selected' : '') + '>General Subject</option><option value="language" ' + (draft.kind === 'language' ? 'selected' : '') + '>Language Deck</option></select>' +
-                '<select id="ed-lang" class="deck-select ' + (draft.kind === 'language' ? '' : 'hidden') + '">' + langOptsHtml + '</select>' +
-              '</div>'
-            : '<select id="ed-lang" class="deck-select">' + langOptsHtml + '</select>') +
+          '<select id="ed-lang" class="deck-select">' + langOptsHtml + '</select>' +
           '<div class="deck-add-box">' +
             '<input type="text" id="ed-front" class="deck-input" placeholder="Front (word, phrase, or {{c1::cloze}})" />' +
             '<div class="deck-row-inline">' +
@@ -1826,16 +1806,9 @@
       );
 
       const titleEl = els.sheetRoot.querySelector('#ed-title');
-      const kindEl = els.sheetRoot.querySelector('#ed-kind');
       const langEl = els.sheetRoot.querySelector('#ed-lang');
 
       els.sheetRoot.querySelector('#ed-back').addEventListener('click', function () { openStageSheet('decks'); });
-      if (kindEl) {
-        kindEl.addEventListener('change', function () {
-          draft.kind = kindEl.value;
-          langEl.classList.toggle('hidden', draft.kind !== 'language');
-        });
-      }
       langEl.addEventListener('change', function () { draft.langId = langEl.value; });
       titleEl.addEventListener('input', function () { draft.title = titleEl.value; });
 
@@ -1845,7 +1818,7 @@
         const h = els.sheetRoot.querySelector('#ed-hint').value.trim();
         if (!f || !b) { showToast('Enter both Front and Back'); return; }
         draft.title = titleEl.value;
-        draft.kind = kindEl ? kindEl.value : 'language';
+        draft.kind = 'language';
         draft.langId = langEl.value;
         draft.cards.push({ front: f, back: b, hint: h, example: '', notes: '', tags: [] });
         renderEditor();
@@ -1870,8 +1843,8 @@
 
       els.sheetRoot.querySelector('#ed-save-study').addEventListener('click', function () {
         draft.title = titleEl.value.trim() || 'Custom Deck';
-        draft.kind = kindEl ? kindEl.value : 'language';
-        draft.langId = draft.kind === 'language' ? langEl.value : '';
+        draft.kind = 'language';
+        draft.langId = langEl.value;
         // Include pending typed card if user didn't tap "+ Add Card" yet
         const pf = els.sheetRoot.querySelector('#ed-front').value.trim();
         const pb = els.sheetRoot.querySelector('#ed-back-txt').value.trim();
@@ -2036,9 +2009,8 @@
           (langDecksHtml ? '<div class="stage-list">' + langDecksHtml + '</div>' : '');
       }
     } else {
-      const allowGen = Boolean(D && D.ENABLE_GENERAL_DECKS);
       const decks = (D ? D.getDecks(state) : []).filter(function (d) {
-        return allowGen || d.kind === 'language';
+        return d.kind === 'language';
       });
       const deckRowsHtml = decks.map(function (d) {
         const lang = (d.langId && L) ? L.getLanguage(d.langId) : null;
@@ -2171,8 +2143,7 @@
       const sampleBtn = els.sheetRoot.querySelector('#sample-deck-btn');
       if (sampleBtn) {
         sampleBtn.addEventListener('click', function () {
-          const sample = (D && D.ENABLE_GENERAL_DECKS) ? D.SAMPLE_GENERAL_DECK : D.SAMPLE_LANGUAGE_DECK;
-          const created = D.createDeck(state, sample);
+          const created = D.createDeck(state, D.SAMPLE_LANGUAGE_DECK);
           state.activeDeckId = created.id;
           drillSoonMode = false;
           ankiIdx = 0;
