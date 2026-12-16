@@ -22,7 +22,8 @@ const MIME = {
   '.json': 'application/json; charset=utf-8',
   '.webmanifest': 'application/manifest+json; charset=utf-8',
   '.png': 'image/png',
-  '.mp3': 'audio/mpeg'
+  '.mp3': 'audio/mpeg',
+  '.wasm': 'application/wasm'
 };
 
 function startServer() {
@@ -64,6 +65,11 @@ function startServer() {
       const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height } });
       const page = await ctx.newPage();
       page.on('pageerror', (e) => errors.push(`${vp.name} pageerror: ${e.message}`));
+      page.on('console', (msg) => {
+        if (msg.type() === 'error' || /vibrate/i.test(msg.text())) {
+          errors.push(`${vp.name} console ${msg.type()}: ${msg.text()}`);
+        }
+      });
       await page.goto(baseUrl, { waitUntil: 'networkidle' });
 
       const ob = await page.evaluate(() => {
@@ -89,7 +95,7 @@ function startServer() {
           const el = document.querySelector(sel);
           if (!el) return null;
           const b = el.getBoundingClientRect();
-          return { left: b.left, right: b.right, top: b.top, bottom: b.bottom, cx: b.left + b.width / 2 };
+          return { left: b.left, right: b.right, top: b.top, bottom: b.bottom, width: b.width, cx: b.left + b.width / 2 };
         };
         const overlaps = (a, b) => a && b && !(a.right <= b.left + 1 || a.left >= b.right - 1 || a.bottom <= b.top + 1 || a.top >= b.bottom - 1);
         const pill = r('#stage-pill');
@@ -100,6 +106,10 @@ function startServer() {
         const hero = r('.feed-slide[data-slide-idx="0"] .ko-hero');
         const rail = r('.right-rail');
         const cap = r('.bottom-caption');
+        const capHandle = r('#caption-handle');
+        const capTags = r('#caption-tags');
+        const capAudio = r('#caption-audio');
+        const hairline = r('#goal-hairline');
         const pillCs = getComputedStyle(document.querySelector('#stage-pill'));
         const iconCs = getComputedStyle(document.querySelector('.icon-pill'));
         const vw = window.innerWidth;
@@ -110,6 +120,10 @@ function startServer() {
           eyebrowCxDiff: Math.abs(eyebrow.cx - vw / 2),
           cpTriggerCount: document.querySelectorAll('.cp-trigger').length,
           heroCxDiff: Math.abs(hero.cx - vw / 2),
+          audioHandleLeftDiff: Math.abs(capAudio.left - capHandle.left),
+          audioTagsLeftDiff: capTags.width > 0 ? Math.abs(capAudio.left - capTags.left) : 0,
+          pillCapLeftDiff: Math.abs(pill.left - cap.left),
+          hairlineHeight: hairline ? (hairline.bottom - hairline.top) : 0,
           pillBorder: pillCs.borderTopWidth,
           pillBg: pillCs.backgroundColor,
           iconBorder: iconCs.borderTopWidth,
@@ -122,6 +136,10 @@ function startServer() {
       });
       assert.strictEqual(scrollGeom.horizOverflow, false, `${vp.name}: horizontal scroll overflow`);
       assert.strictEqual(scrollGeom.cpTriggerCount, 0, `${vp.name}: cp-trigger should be removed from card stage`);
+      assert(scrollGeom.audioHandleLeftDiff <= 0.5, `${vp.name}: caption-audio misaligned vs caption-handle (${scrollGeom.audioHandleLeftDiff})`);
+      assert(scrollGeom.audioTagsLeftDiff <= 0.5, `${vp.name}: caption-audio misaligned vs caption-tags (${scrollGeom.audioTagsLeftDiff})`);
+      assert(scrollGeom.pillCapLeftDiff <= 1.5, `${vp.name}: stage-pill left misaligned vs bottom-caption (${scrollGeom.pillCapLeftDiff})`);
+      assert.strictEqual(scrollGeom.hairlineHeight, 2, `${vp.name}: goal-hairline height should be 2px`);
       assert.strictEqual(scrollGeom.pillBorder, '0px', `${vp.name}: stage-pill should have 0px border`);
       assert.strictEqual(scrollGeom.pillBg, 'rgba(0, 0, 0, 0)', `${vp.name}: stage-pill should have transparent bg`);
       assert.strictEqual(scrollGeom.iconBorder, '0px', `${vp.name}: icon-pill should have 0px border`);
@@ -142,7 +160,7 @@ function startServer() {
           const el = document.querySelector(sel);
           if (!el) return null;
           const b = el.getBoundingClientRect();
-          return { left: b.left, right: b.right, top: b.top, bottom: b.bottom, cx: b.left + b.width / 2 };
+          return { left: b.left, right: b.right, top: b.top, bottom: b.bottom, width: b.width, cx: b.left + b.width / 2 };
         };
         const overlaps = (a, b) => a && b && !(a.right <= b.left + 1 || a.left >= b.right - 1 || a.bottom <= b.top + 1 || a.top >= b.bottom - 1);
         const stage = r('#anki-stage-wrap .card-stage');
@@ -428,12 +446,107 @@ function startServer() {
 
     await page.click('#stats-btn');
     await page.click('#sheet-root [data-pick-cp="1"]');
+    await page.waitForTimeout(280);
+    await page.screenshot({ path: path.join(SHOTS_DIR, '45-v15-progress-dots.png') });
     await page.click('[data-stats-tab="details"]');
     await page.click('#export-backup-btn');
     const backupCode = await page.inputValue('#backup-code-input');
     assert(backupCode.startsWith('SSEUK1:'), 'Backup code should start with SSEUK1:');
     await page.screenshot({ path: path.join(SHOTS_DIR, '28-v8-progress-backup.png') });
+    await page.keyboard.press('Escape');
+    assert(await page.locator('#sheet-root.hidden').count() === 1, 'Escape should close open sheet');
+
+    // Theme-color meta sync check
+    await page.click('#rail-theme');
+    await page.click('[data-theme-cat="craft"]');
+    await page.click('[data-pick-theme="hanji"]');
     await page.click('#sheet-close');
+    const themeColorHanji = await page.getAttribute('meta[name="theme-color"]', 'content');
+    assert.strictEqual(themeColorHanji, '#f1e9da', 'theme-color meta should sync to hanji #f1e9da');
+    await page.click('#rail-theme');
+    await page.click('[data-theme-cat="scenes"]');
+    await page.click('[data-pick-theme="snow-dyn"]');
+    await page.click('#sheet-close');
+    await page.click('#tab-scroll');
+    await page.screenshot({ path: path.join(SHOTS_DIR, '44-v15-aligned-mobile.png') });
+
+    // Languages Tab (18 languages + English/Native + Chinese Simplified/Traditional + Interactive Drills)
+    await page.click('#stage-pill');
+    await page.click('[data-sheet-sec="languages"]');
+    const langCount = await page.locator('#sheet-root .lang-row').count();
+    assert.strictEqual(langCount, 18, `Expected 18 languages, got ${langCount}`);
+    const langsText = await page.textContent('#sheet-root');
+    assert(langsText.includes('Chinese (Simplified)') && langsText.includes('简体中文'), 'Missing Chinese (Simplified) · 简体中文');
+    assert(langsText.includes('Chinese (Traditional)') && langsText.includes('繁體中文'), 'Missing Chinese (Traditional) · 繁體中文');
+    await page.waitForTimeout(280);
+    await page.screenshot({ path: path.join(SHOTS_DIR, '47-v15-languages.png') });
+
+    // Hindi Devanagari Matra Builder Demo
+    await page.click('[data-try-lang="hi"]');
+    await page.click('[data-demo-l="क"]');
+    await page.click('[data-demo-r="ा"]');
+    const hiPreview = await page.textContent('#sheet-root .builder-preview');
+    assert.strictEqual(hiPreview.trim(), 'का', 'Hindi Matra builder should compose क + ा → का');
+    await page.waitForTimeout(280);
+    await page.screenshot({ path: path.join(SHOTS_DIR, '49-v15-lang-drill-demo.png') });
+    await page.click('#demo-back-btn');
+
+    // Chinese (Simplified) 4-Tone Contour Demo
+    await page.click('[data-try-lang="zh-Hans"]');
+    await page.click('[data-demo-opt="3rd ˇ"]');
+    const zhExplain = await page.textContent('#sheet-root .drill-explain');
+    assert(zhExplain.includes('mǎ'), 'Chinese tone drill should show mǎ explanation');
+    await page.click('#demo-back-btn');
+
+    // My Decks: Sample General Deck + Cloze + .apkg / CSV / JSON Round-Trip
+    await page.click('[data-sheet-sec="decks"]');
+    await page.click('#sample-deck-btn');
+    await page.waitForSelector('#sheet-root.hidden', { state: 'attached' });
+    const clozeFront = await page.textContent('.feed-slide[data-slide-idx="0"] .ko-hero');
+    assert(clozeFront.includes('[...]'), `Cloze card front should mask answer with [...], got: ${clozeFront}`);
+    await page.screenshot({ path: path.join(SHOTS_DIR, '48-v15-custom-deck-card.png') });
+
+    await page.click('.feed-slide[data-slide-idx="0"] .ko-hero');
+    await page.waitForTimeout(320);
+    const clozeReveal = await page.textContent('.feed-slide[data-slide-idx="0"] .reveal-box');
+    assert(clozeReveal.includes('Mitochondria'), 'Revealed cloze should show Mitochondria');
+
+    await page.click('#stage-pill');
+    await page.waitForTimeout(280);
+    await page.screenshot({ path: path.join(SHOTS_DIR, '46-v15-my-decks.png') });
+    await page.click('#sheet-close');
+
+    // Real sql.js .apkg + CSV + JSON round-trip test
+    const roundTrip = await page.evaluate(async () => {
+      const st = window.SseukFSRS.loadState();
+      const deck = window.SseukDecks.getDeck(st, st.activeDeckId);
+      const csvText = window.SseukDecks.exportCsv(deck);
+      const fromCsv = window.SseukDecks.parseCsvOrTsv(csvText, 'CSV Test');
+      const jsonText = window.SseukDecks.exportJson(deck);
+      const fromJson = window.SseukDecks.importJson(jsonText, 'JSON Test');
+      const apkgBytes = await window.SseukDecks.exportApkgBytes(deck);
+      const fromApkg = await window.SseukDecks.importApkgBytes(apkgBytes, 'sample.apkg');
+      return {
+        origCount: deck.cards.length,
+        csvCount: fromCsv.cards.length,
+        jsonCount: fromJson.cards.length,
+        apkgCount: fromApkg.cards.length,
+        apkgTitle: fromApkg.title,
+        apkgFirstFront: fromApkg.cards[0].front,
+        apkgBytesLen: apkgBytes.length
+      };
+    });
+    assert.strictEqual(roundTrip.csvCount, roundTrip.origCount, 'CSV round-trip count mismatch');
+    assert.strictEqual(roundTrip.jsonCount, roundTrip.origCount, 'JSON round-trip count mismatch');
+    assert.strictEqual(roundTrip.apkgCount, roundTrip.origCount, 'APKG round-trip count mismatch');
+    assert.strictEqual(roundTrip.apkgTitle, 'World & Science Trivia', 'APKG deck title mismatch');
+    assert(roundTrip.apkgFirstFront.includes('{{c1::Mitochondria}}'), 'APKG should preserve cloze syntax');
+
+    // Switch back to Korean cleanly
+    await page.click('#stage-pill');
+    await page.click('[data-sheet-sec="korean"]');
+    await page.click('[data-stage-tier="complete_beginner"]');
+    await page.click('[data-pick-stage="cb-vowels"]');
 
     const dayStreakVal = await page.evaluate(() => JSON.parse(localStorage.getItem('sseuk-state-v1')).dayStreak);
     assert(dayStreakVal >= 1, 'Calendar dayStreak should be >= 1');

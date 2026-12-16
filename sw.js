@@ -1,20 +1,25 @@
-const APP_CACHE = 'sseuk-v14';
+const APP_CACHE = 'sseuk-v15';
 const AUDIO_CACHE = 'sseuk-audio-v1';
 
 const ASSETS = [
   './',
   './index.html',
-  './css/sseuk.css?v=14',
-  './js/fsrs.js?v=14',
-  './js/curriculum.js?v=14',
-  './js/onboarding.js?v=14',
-  './js/scenes.js?v=14',
-  './js/app.js?v=14',
+  './css/sseuk.css?v=15',
+  './js/fsrs.js?v=15',
+  './js/curriculum.js?v=15',
+  './js/languages.js?v=15',
+  './js/decks.js?v=15',
+  './js/onboarding.js?v=15',
+  './js/scenes.js?v=15',
+  './js/app.js?v=15',
+  './vendor/sql-wasm.js',
+  './vendor/sql-wasm.wasm',
+  './vendor/fzstd.umd.js',
   './manifest.webmanifest',
   './audio/manifest.json',
-  './icons/icon-180.png?v=14',
-  './icons/icon-192.png?v=14',
-  './icons/icon-512.png?v=14'
+  './icons/icon-180.png?v=15',
+  './icons/icon-192.png?v=15',
+  './icons/icon-512.png?v=15'
 ];
 
 self.addEventListener('install', (event) => {

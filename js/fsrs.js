@@ -235,6 +235,8 @@
       reviewSoon: {}, // cardId -> timestamp queued
       checkpoints: {}, // stageId -> { level, stepCount, maxReached }
       confusions: {}, // pairKey -> { misses, hits }
+      activeDeckId: '',
+      customDecks: [],
       saved: {}  // legacy alias migrated to reviewSoon
     };
   }
@@ -267,6 +269,8 @@
       merged.pollStats = Object.assign({ right: 0, total: 0 }, merged.pollStats || {});
       merged.recentLog = Array.isArray(merged.recentLog) ? merged.recentLog : [];
       merged.dailyGoal = merged.dailyGoal || 20;
+      merged.activeDeckId = merged.activeDeckId || '';
+      merged.customDecks = Array.isArray(merged.customDecks) ? merged.customDecks : [];
       return merged;
     } catch (_) {
       return defaultState();
@@ -475,23 +479,30 @@
 
   // Native neural MP3 playback (ko-KR-SunHiNeural) with seamless speechSynthesis fallback
   let audioPlayer = null;
-  function speakWithSynth(text, rate) {
+  function speakWithSynth(text, rate, bcp47) {
     try {
       if (!global.speechSynthesis || !text) return false;
       global.speechSynthesis.cancel();
       const clean = String(text).replace(/[()\-~]/g, ' ').trim();
       if (!clean) return false;
+      const targetLang = bcp47 || 'ko-KR';
+      const prefix = targetLang.split('-')[0].toLowerCase();
       const u = new SpeechSynthesisUtterance(clean);
-      u.lang = 'ko-KR';
+      u.lang = targetLang;
       u.rate = rate || 0.95;
       const voices = global.speechSynthesis.getVoices ? global.speechSynthesis.getVoices() : [];
-      const koVoice = voices.find(function (v) { return v.lang && v.lang.toLowerCase().startsWith('ko'); });
-      if (koVoice) u.voice = koVoice;
+      const exact = voices.find(function (v) { return v.lang && v.lang.toLowerCase() === targetLang.toLowerCase(); });
+      const partial = exact || voices.find(function (v) { return v.lang && v.lang.toLowerCase().startsWith(prefix); });
+      if (partial) u.voice = partial;
       global.speechSynthesis.speak(u);
       return true;
     } catch (_) {
       return false;
     }
+  }
+
+  function speakText(text, bcp47, rate) {
+    return speakWithSynth(text, rate, bcp47 || 'en-US');
   }
 
   function speakKo(text, rate, cardId) {
@@ -529,7 +540,7 @@
 
   function playChime(kind, muted, comboStep) {
     try {
-      if (navigator.vibrate) {
+      if (navigator.vibrate && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) {
         navigator.vibrate(kind === 'unlock' ? [10, 20, 14] : (kind === 'tick' ? 5 : 8));
       }
     } catch (_) {}
@@ -699,6 +710,7 @@
     advanceCheckpointProgress: advanceCheckpointProgress,
     maskRomanization: maskRomanization,
     speakKo: speakKo,
+    speakText: speakText,
     playChime: playChime,
     getOfflineAudioStatus: getOfflineAudioStatus,
     downloadAllOfflineAudio: downloadAllOfflineAudio

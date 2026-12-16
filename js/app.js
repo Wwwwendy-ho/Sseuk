@@ -5,6 +5,22 @@
   const F = global.SseukFSRS;
   const C = global.SseukCurriculum;
   const OB = global.SseukOnboarding;
+  const L = global.SseukLanguages;
+  const D = global.SseukDecks;
+
+  function escapeHtml(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function getActiveCustomDeck() {
+    if (drillSoonMode || !D || !state || !state.activeDeckId) return null;
+    const deck = D.getDeck(state, state.activeDeckId);
+    return (deck && deck.cards && deck.cards.length) ? deck : null;
+  }
 
   const THEMES = [
     // 18 Living Animated Canvas Scenes
@@ -116,11 +132,20 @@
     els.modalRoot = document.getElementById('modal-root');
     els.sheetRoot = document.getElementById('sheet-root');
     els.streakToast = document.getElementById('streak-toast');
+    els.goalHairlineFill = document.getElementById('goal-hairline-fill');
   }
 
   function playCardAudio(card, rate) {
     slideReplays += 1;
     if (!card || state.muted) return;
+    if (card.isCustom) {
+      if (card.langId && L && F.speakText) {
+        const lang = L.getLanguage(card.langId);
+        const text = D ? D.parseCloze(card.ko).plain : card.ko;
+        if (lang && text) F.speakText(text, lang.bcp47, rate || 1);
+      }
+      return;
+    }
     F.speakKo(C.getSpeakText(card), rate || 1, card.id);
   }
 
@@ -129,6 +154,9 @@
     state.theme = mapped;
     document.documentElement.setAttribute('data-theme', state.theme);
     document.documentElement.removeAttribute('data-auto-phase');
+    const bgHex = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
+    const themeMeta = document.querySelector('meta[name="theme-color"]');
+    if (themeMeta && bgHex) themeMeta.setAttribute('content', bgHex);
     if (global.SseukScenes) global.SseukScenes.setTheme(state.theme);
     F.saveState(state);
   }
@@ -136,9 +164,17 @@
   function getActiveDeckCards() {
     if (drillSoonMode) {
       const soonIds = Object.keys(state.reviewSoon || {});
-      const soonCards = soonIds.map(function (id) { return C.getCardById(id); }).filter(Boolean);
+      const soonCards = soonIds.map(function (id) {
+        return C.getCardById(id) || (D ? D.findCustomCardById(state, id) : null);
+      }).filter(Boolean);
       if (soonCards.length > 0) return soonCards;
       drillSoonMode = false;
+    }
+
+    const customDeck = getActiveCustomDeck();
+    if (customDeck) {
+      const customCards = D.getPlayableCardsForDeck(customDeck);
+      if (customCards.length > 0) return customCards;
     }
 
     const now = Date.now();
@@ -235,6 +271,16 @@
       added.push({ type: 'card', card: card, revealed: false });
 
       if (waveCursor % CHALLENGE_GAPS[waveCursor % CHALLENGE_GAPS.length] === 0) {
+        const customDeck = getActiveCustomDeck();
+        if (customDeck) {
+          const drill = L ? L.generateDrillForCustomCard(customDeck, card, base) : null;
+          if (drill) {
+            added.push({ type: 'lang_drill', drill: drill, deck: customDeck, pickedL: '', pickedR: '', answered: null });
+          } else if (customDeck.kind === 'language' && base.length >= 3) {
+            added.push(pickListenChallenge(card, base));
+          }
+          continue;
+        }
         // Prioritize unresolved Confusion-Pair Radar items first
         const confMap = state.confusions || {};
         const hotKey = Object.keys(confMap).find(function (k) {
@@ -264,7 +310,8 @@
 
   function buildFeedItems() {
     let base = getActiveDeckCards().slice();
-    if (!drillSoonMode && (state.stageId === 'cb-vowels' || state.stageId === 'cb-consonants')) {
+    const customDeck = getActiveCustomDeck();
+    if (!customDeck && !drillSoonMode && (state.stageId === 'cb-vowels' || state.stageId === 'cb-consonants')) {
       const seen = {};
       base.forEach(function (card) { seen[card.id] = true; });
       const nextStages = state.stageId === 'cb-vowels' ? ['cb-consonants', 'cb-syllables'] : ['cb-syllables'];
@@ -299,6 +346,16 @@
         gapCursor += 1;
         const kind = challengeSeq % 5;
         challengeSeq += 1;
+
+        if (customDeck) {
+          const drill = L ? L.generateDrillForCustomCard(customDeck, card, base) : null;
+          if (drill) {
+            out.push({ type: 'lang_drill', drill: drill, deck: customDeck, pickedL: '', pickedR: '', answered: null });
+          } else if (customDeck.kind === 'language' && base.length >= 3) {
+            out.push(pickListenChallenge(card, base));
+          }
+          return;
+        }
 
         if (!seededWild && idx >= 2) {
           const wild = C.getWildSignForCards([card.id], usedWildIds, state.stageId);
@@ -348,14 +405,18 @@
   }
 
   function updateChrome() {
+    const customDeck = getActiveCustomDeck();
+    const customLang = (customDeck && customDeck.langId && L) ? L.getLanguage(customDeck.langId) : null;
     const stage = C.getStage(state.stageId);
     const tier = C.getTier(stage.tier);
     const labelText = drillSoonMode
       ? 'Review Soon'
-      : (tier.badge.replace(' ', '') + ' · ' + (stage.short || stage.title));
+      : (customDeck
+          ? ((customLang ? customLang.english : 'Deck') + ' · ' + customDeck.title)
+          : (tier.badge.replace(' ', '') + ' · ' + (stage.short || stage.title)));
 
     els.stagePill.innerHTML =
-      '<span class="stage-pill-text">' + labelText + '</span>' +
+      '<span class="stage-pill-text">' + escapeHtml(labelText) + '</span>' +
       '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"/></svg>';
 
     els.tabScroll.classList.toggle('active', state.mode === 'scroll');
@@ -379,7 +440,9 @@
     const trickyTotal = Object.keys(state.cards).filter(function (k) { return state.cards[k].tricky; }).length;
     const soonTotal = Object.keys(state.reviewSoon || {}).length;
     els.railLikeCount.textContent = String(trickyTotal);
-    els.railNotesCount.textContent = card ? String(C.explainCard(card).length) : 'Notes';
+    els.railNotesCount.textContent = card
+      ? (card.isCustom ? 'Info' : String(C.explainCard(card).length))
+      : 'Notes';
     els.railSoonCount.textContent = soonTotal > 0 ? ('Soon ' + soonTotal) : 'Soon';
 
     const deckLen = getActiveDeckCards().length;
@@ -387,9 +450,24 @@
       ? ((ankiIdx % deckLen) + 1) + '/' + deckLen
       : (activeSlideIdx + 1) + '/' + feedItems.length;
 
-    els.captionHandle.textContent = (drillSoonMode ? '@review.soon' : stage.handle) + ' · ' + pos;
-    els.captionTags.textContent = stage.tag + (state.dayStreak > 0 ? ' · ' + state.dayStreak + 'd streak' : '');
-    els.captionAudio.textContent = card ? '♪ ' + card.ko + ' · Tap to hear' : '♪ Active Check';
+    if (customDeck) {
+      const slug = customDeck.title.toLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 14) || 'custom';
+      const tagLabel = customLang ? L.formatLanguageLabel(customLang) : 'General Deck';
+      els.captionHandle.textContent = '@deck.' + slug + ' · ' + pos;
+      els.captionTags.textContent = tagLabel + (state.dayStreak > 0 ? ' · ' + state.dayStreak + 'd streak' : '');
+      const plainFront = (card && D) ? D.parseCloze(card.ko).plain : (card ? card.ko : '');
+      els.captionAudio.textContent = (card && card.langId)
+        ? ('♪ ' + plainFront.slice(0, 22) + ' · Tap to hear')
+        : '♪ Custom Deck · Tap card';
+    } else {
+      els.captionHandle.textContent = (drillSoonMode ? '@review.soon' : stage.handle) + ' · ' + pos;
+      els.captionTags.textContent = stage.tag + (state.dayStreak > 0 ? ' · ' + state.dayStreak + 'd streak' : '');
+      els.captionAudio.textContent = card ? '♪ ' + card.ko + ' · Tap to hear' : '♪ Active Check';
+    }
+    if (els.goalHairlineFill) {
+      const pct = Math.min(100, Math.round(((state.todayCount || 0) / Math.max(1, state.dailyGoal || 20)) * 100));
+      els.goalHairlineFill.style.width = pct + '%';
+    }
   }
 
   function showToast(text) {
@@ -511,6 +589,12 @@
   }
 
   function buildFrontHint(card, cpLevel, isAnki) {
+    if (card && card.isCustom) {
+      return {
+        rom: card.rom || '',
+        prompt: isAnki ? 'Tap card or Show Answer' : 'Tap anywhere to reveal'
+      };
+    }
     if (cpLevel === 1) return { rom: card.rom, prompt: isAnki ? 'Tap card or Show Answer' : 'Tap anywhere to reveal' };
     if (cpLevel === 2) return { rom: F.maskRomanization(card.rom), prompt: isAnki ? 'Tap card or Show Answer' : 'Tap anywhere to reveal' };
     if (cpLevel === 3) return { rom: '', prompt: isAnki ? 'Read aloud, then Show Answer' : 'Read aloud, then tap' };
@@ -518,6 +602,15 @@
   }
 
   function buildRevealHtml(card, cpLevel, stageId) {
+    if (card && card.isCustom) {
+      const cloze = D ? D.parseCloze(card.ko) : { hasCloze: false, revealed: escapeHtml(card.ko) };
+      return (
+        (cloze.hasCloze ? '<div class="ex-ko">' + cloze.revealed + '</div>' : '') +
+        '<div class="en-gloss">' + escapeHtml(card.en) + '</div>' +
+        (card.ex ? '<div class="ex-en">' + escapeHtml(card.ex) + '</div>' : '') +
+        (card.tip ? '<div class="tip-line">' + escapeHtml(card.tip) + '</div>' : '')
+      );
+    }
     // Hangul letters & syllable bits only need sound & assembly — no translation or description clutter
     if (card.stage === 'cb-vowels' || card.stage === 'cb-consonants' || card.stage === 'cb-syllables') {
       return (
@@ -816,20 +909,105 @@
       return slide;
     }
 
-    // Standard Hangul / Vocab Card Slide
+    if (item.type === 'lang_drill') {
+      const dr = item.drill;
+      const deckLang = (item.deck && item.deck.langId && L) ? L.getLanguage(item.deck.langId) : null;
+      if (dr.kind === 'compose') {
+        const preview = (item.pickedL && item.pickedR)
+          ? ((item.pickedL === dr.targetLeft && item.pickedR === dr.targetRight) ? dr.result : (item.pickedL + item.pickedR))
+          : ((item.pickedL || '?') + ' + ' + (item.pickedR || '?'));
+        const leftHtml = dr.leftOptions.map(function (o) {
+          return '<button type="button" class="builder-tile ' + (item.pickedL === o ? 'active' : '') + '" data-ld-l="' + escapeHtml(o) + '">' + escapeHtml(o) + '</button>';
+        }).join('');
+        const rightHtml = dr.rightOptions.map(function (o) {
+          return '<button type="button" class="builder-tile ' + (item.pickedR === o ? 'active' : '') + '" data-ld-r="' + escapeHtml(o) + '">' + escapeHtml(o) + '</button>';
+        }).join('');
+        slide.innerHTML =
+          '<div class="poll-card">' +
+            '<span class="stage-eyebrow">' + escapeHtml(dr.title) + '</span>' +
+            '<div class="poll-prompt">' + escapeHtml(dr.prompt) + '</div>' +
+            '<div class="builder-preview ' + (item.answered === 'good' ? 'ok' : '') + '">' + escapeHtml(preview) + '</div>' +
+            '<div class="builder-row"><span class="builder-label">' + escapeHtml(dr.leftLabel || 'Part 1') + '</span>' + leftHtml + '</div>' +
+            '<div class="builder-row"><span class="builder-label">' + escapeHtml(dr.rightLabel || 'Part 2') + '</span>' + rightHtml + '</div>' +
+            '<div class="drill-explain">' + (item.answered === 'good' ? ('✓ ' + escapeHtml(dr.explain || dr.reading)) : '') + '</div>' +
+          '</div>';
+        const checkCompose = function () {
+          if (item.pickedL && item.pickedR) {
+            const ok = item.pickedL === dr.targetLeft && item.pickedR === dr.targetRight;
+            if (ok) {
+              item.answered = 'good';
+              comboCount += 1;
+              F.playChime('combo', state.muted, comboCount);
+              if (deckLang && dr.speakText && !state.muted && F.speakText) F.speakText(dr.speakText, deckLang.bcp47, 1);
+            } else {
+              F.playChime('tap', state.muted);
+            }
+          }
+          slide.replaceWith(createSlideElement(item, idx));
+        };
+        slide.querySelectorAll('[data-ld-l]').forEach(function (b) {
+          b.addEventListener('click', function () { item.pickedL = b.getAttribute('data-ld-l'); checkCompose(); });
+        });
+        slide.querySelectorAll('[data-ld-r]').forEach(function (b) {
+          b.addEventListener('click', function () { item.pickedR = b.getAttribute('data-ld-r'); checkCompose(); });
+        });
+      } else {
+        const optsHtml = dr.options.map(function (o) {
+          const cls = item.answered ? (o.label === dr.answer ? 'ok' : (item.answered === o.label ? 'bad' : '')) : '';
+          return '<button type="button" class="choice-row ' + cls + '" data-ld-opt="' + escapeHtml(o.label) + '">' +
+            '<span>' + escapeHtml(o.label) + '</span>' +
+            (o.sub ? '<span class="drill-opt-sub">' + escapeHtml(o.sub) + '</span>' : '') +
+          '</button>';
+        }).join('');
+        slide.innerHTML =
+          '<div class="poll-card">' +
+            '<span class="stage-eyebrow">' + escapeHtml(dr.title) + '</span>' +
+            '<div class="poll-prompt">' + escapeHtml(dr.prompt) + '</div>' +
+            '<div class="choice-stack">' + optsHtml + '</div>' +
+            '<div class="drill-explain">' + (item.answered ? escapeHtml(dr.explain || '') : '') + '</div>' +
+          '</div>';
+        slide.querySelectorAll('[data-ld-opt]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            if (item.answered) return;
+            const pick = btn.getAttribute('data-ld-opt');
+            item.answered = pick;
+            const ok = pick === dr.answer;
+            recordPoll(ok);
+            if (ok) {
+              comboCount += 1;
+              F.playChime('combo', state.muted, comboCount);
+            } else {
+              comboCount = 0;
+              F.playChime('tap', state.muted);
+            }
+            if (deckLang && dr.speakText && !state.muted && F.speakText) F.speakText(dr.speakText, deckLang.bcp47, 1);
+            slide.replaceWith(createSlideElement(item, idx));
+          });
+        });
+      }
+      return slide;
+    }
+
+    // Standard Hangul / Vocab / Custom Card Slide
     const card = item.card;
     const cardStageId = card.stage || state.stageId;
     const cp = F.getStageCheckpoint(state, cardStageId);
     const front = buildFrontHint(card, cp.level, false);
-    const isLong = card.ko.length >= 6;
-    const cardStageObj = C.getStage(cardStageId);
+    const cloze = (card.isCustom && D) ? D.parseCloze(card.ko) : null;
+    const plainFront = cloze ? cloze.plain : card.ko;
+    const isLong = plainFront.length >= 6;
+    const isCustomLong = Boolean(card.isCustom && plainFront.length >= 16);
+    const customDeck = card.isCustom && D ? D.getDeck(state, card.deckId) : null;
+    const cardStageObj = card.isCustom ? null : C.getStage(cardStageId);
+    const eyebrowTitle = customDeck ? customDeck.title : (cardStageObj ? cardStageObj.title : stage.title);
+    const frontHtml = cloze ? cloze.masked : escapeHtml(card.ko);
     const showPrompt = idx === 0 && !tapHintShown && !item.revealed && Boolean(front.prompt);
 
     slide.innerHTML =
-      '<div class="card-stage" data-card-id="' + card.id + '">' +
-        renderEyebrowHtml(cardStageObj ? cardStageObj.title : stage.title, cardStageId) +
-        '<div class="ko-hero ' + (isLong ? 'long-phrase' : '') + '">' + card.ko + '</div>' +
-        (front.rom ? '<div class="rom-hint">' + front.rom + '</div>' : '') +
+      '<div class="card-stage" data-card-id="' + escapeHtml(card.id) + '">' +
+        renderEyebrowHtml(eyebrowTitle, cardStageId) +
+        '<div class="ko-hero ' + (isLong ? 'long-phrase ' : '') + (isCustomLong ? 'custom-long' : '') + '">' + frontHtml + '</div>' +
+        (front.rom ? '<div class="rom-hint">' + escapeHtml(front.rom) + '</div>' : '') +
         (showPrompt ? '<div class="tap-prompt">' + front.prompt + '</div>' : '') +
         '<div class="reveal-box ' + (item.revealed ? '' : 'hidden') + '">' +
           buildRevealHtml(card, cp.level, cardStageId) +
@@ -881,17 +1059,22 @@
     const rec = state.cards[card.id] || {};
     const ivls = F.previewIntervals(rec, Date.now());
     const cardStageId = card.stage || state.stageId;
-    const stage = C.getStage(cardStageId);
+    const customDeck = card.isCustom && D ? D.getDeck(state, card.deckId) : null;
+    const stage = customDeck ? { title: customDeck.title } : C.getStage(cardStageId);
     const cp = F.getStageCheckpoint(state, cardStageId);
     const front = buildFrontHint(card, cp.level, true);
-    const isLong = card.ko.length >= 6;
+    const cloze = (card.isCustom && D) ? D.parseCloze(card.ko) : null;
+    const plainFront = cloze ? cloze.plain : card.ko;
+    const isLong = plainFront.length >= 6;
+    const isCustomLong = Boolean(card.isCustom && plainFront.length >= 16);
+    const frontHtml = cloze ? cloze.masked : escapeHtml(card.ko);
     const showAnkiPrompt = ankiIdx === 0 && !tapHintShown && !ankiRevealed && Boolean(front.prompt);
 
     els.ankiWrap.innerHTML =
       '<div class="card-stage" id="anki-card-tap">' +
         renderEyebrowHtml(stage.title, cardStageId) +
-        '<div class="ko-hero ' + (isLong ? 'long-phrase' : '') + '">' + card.ko + '</div>' +
-        ((!ankiRevealed && front.rom) ? '<div class="rom-hint">' + front.rom + '</div>' : '') +
+        '<div class="ko-hero ' + (isLong ? 'long-phrase ' : '') + (isCustomLong ? 'custom-long' : '') + '">' + frontHtml + '</div>' +
+        ((!ankiRevealed && front.rom) ? '<div class="rom-hint">' + escapeHtml(front.rom) + '</div>' : '') +
         (showAnkiPrompt ? '<div class="tap-prompt">' + front.prompt + '</div>' : '') +
         (ankiRevealed
           ? '<div class="reveal-box">' + buildRevealHtml(card, cp.level, cardStageId) + '</div>'
@@ -955,6 +1138,41 @@
   function openSheet(html) {
     els.sheetRoot.innerHTML = '<div class="sheet-card" role="dialog" aria-modal="true"><div class="sheet-grabber"></div>' + html + '</div>';
     els.sheetRoot.classList.remove('hidden');
+    const cardEl = els.sheetRoot.querySelector('.sheet-card');
+    if (cardEl) {
+      let dragStartY = 0;
+      let dragDelta = 0;
+      let dragging = false;
+      cardEl.addEventListener('touchstart', function (e) {
+        if (cardEl.scrollTop <= 0 && e.touches.length === 1) {
+          dragStartY = e.touches[0].clientY;
+          dragDelta = 0;
+          dragging = true;
+          cardEl.style.transition = 'none';
+        }
+      }, { passive: true });
+      cardEl.addEventListener('touchmove', function (e) {
+        if (!dragging) return;
+        const dy = e.touches[0].clientY - dragStartY;
+        if (dy > 0 && cardEl.scrollTop <= 0) {
+          dragDelta = dy;
+          cardEl.style.transform = 'translateY(' + Math.min(dy, 260) + 'px)';
+        } else if (dy < -8) {
+          dragging = false;
+          cardEl.style.transform = '';
+        }
+      }, { passive: true });
+      cardEl.addEventListener('touchend', function () {
+        if (!dragging) return;
+        dragging = false;
+        cardEl.style.transition = 'transform 0.2s cubic-bezier(0.22, 1, 0.36, 1)';
+        if (dragDelta > 88) {
+          closeSheet();
+        } else {
+          cardEl.style.transform = '';
+        }
+      }, { passive: true });
+    }
   }
 
   function closeSheet() {
@@ -965,6 +1183,45 @@
   function openBreakdownSheet() {
     const card = currentCard();
     if (!card) return;
+
+    if (card.isCustom) {
+      const lang = (card.langId && L) ? L.getLanguage(card.langId) : null;
+      const cloze = D ? D.parseCloze(card.ko) : { plain: card.ko };
+      const subLine = [card.en, card.rom].filter(Boolean).join(' · ');
+      const tagsHtml = (card.tags && card.tags.length)
+        ? '<div class="notes-section"><div class="notes-label">Tags</div><div class="comment-body">' + escapeHtml(card.tags.join(', ')) + '</div></div>'
+        : '';
+      const langTipHtml = lang
+        ? '<div class="notes-section"><div class="notes-label">' + escapeHtml(L.formatLanguageLabel(lang)) + ' · ' + escapeHtml(lang.featureName) + '</div><div class="comment-body">' + escapeHtml(lang.featureShort) + '</div></div>'
+        : '';
+      openSheet(
+        '<div class="modal-head">' +
+          '<h3 class="modal-title">Card Notes</h3>' +
+          '<button type="button" class="btn-secondary" style="padding:5px 11px;font-size:12px" id="sheet-close">Done</button>' +
+        '</div>' +
+        '<div class="notes-hero">' +
+          '<div>' +
+            '<div class="notes-ko" style="font-size:22px">' + escapeHtml(cloze.plain) + '</div>' +
+            '<div class="notes-sub">' + escapeHtml(subLine) + '</div>' +
+          '</div>' +
+          (lang ? '<button type="button" class="notes-play-btn" id="custom-notes-play" aria-label="Listen">' +
+            '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>' +
+          '</button>' : '') +
+        '</div>' +
+        (card.ex ? '<div class="notes-section"><div class="notes-label">Example</div><div class="comment-body">' + escapeHtml(card.ex) + '</div></div>' : '') +
+        (card.tip ? '<div class="notes-section"><div class="notes-label">Notes</div><div class="comment-body">' + escapeHtml(card.tip) + '</div></div>' : '') +
+        tagsHtml +
+        langTipHtml +
+        '<button type="button" class="btn-secondary" id="edit-custom-deck-btn">Edit Deck &amp; Cards</button>'
+      );
+      els.sheetRoot.querySelector('#sheet-close').addEventListener('click', closeSheet);
+      const playBtn = els.sheetRoot.querySelector('#custom-notes-play');
+      if (playBtn) playBtn.addEventListener('click', function () { playCardAudio(card, 1); });
+      const editBtn = els.sheetRoot.querySelector('#edit-custom-deck-btn');
+      if (editBtn) editBtn.addEventListener('click', function () { openDeckEditorSheet(card.deckId); });
+      return;
+    }
+
     const parts = C.decomposeHangul(card.ko);
     const hasBlocks = parts.some(function (p) { return p.isBlock; });
     const pronSub = card.pron ? '[' + card.pron + ']' : (card.rom || '');
@@ -1136,71 +1393,599 @@
     });
   }
 
-  function openStageSheet(activeTierId) {
-    const curStageObj = C.getStage(state.stageId);
-    const tierId = (typeof activeTierId === 'string' && activeTierId)
-      ? activeTierId
-      : ((curStageObj && curStageObj.tier) || 'complete_beginner');
-    const tierTabs = [
-      { id: 'complete_beginner', label: 'Hangul' },
-      { id: 'beginner', label: 'Basics' },
-      { id: 'medium', label: 'Medium' },
-      { id: 'advanced', label: 'Advanced' }
-    ];
+  function openLanguageDrillDemo(langId) {
+    const lang = L && L.getLanguage(langId);
+    if (!lang || !lang.sampleDrill) return;
+    const dr = lang.sampleDrill;
+    let pickedL = '';
+    let pickedR = '';
+    let pickedChoice = '';
 
-    const tabsHtml = tierTabs.map(function (t) {
-      return '<button type="button" class="theme-tab ' + (tierId === t.id ? 'active' : '') + '" data-stage-tier="' + t.id + '">' + t.label + '</button>';
-    }).join('');
-
-    const rowsHtml = C.STAGES.filter(function (s) { return s.tier === tierId; }).map(function (s) {
-      const count = C.getCardsForStage(s.id).length;
-      const cp = F.getStageCheckpoint(state, s.id);
-      const isCur = !drillSoonMode && s.id === state.stageId;
-      return (
-        '<button type="button" class="stage-row ' + (isCur ? 'active' : '') + '" data-pick-stage="' + s.id + '">' +
-          '<div class="stage-row-main">' +
-            '<strong>' + s.title + '</strong>' +
-            '<span>' + count + ' cards · Checkpoint ' + cp.level + '/4</span>' +
+    function renderDemo() {
+      let bodyHtml = '';
+      if (dr.kind === 'compose') {
+        const solved = pickedL === dr.targetLeft && pickedR === dr.targetRight;
+        const preview = (pickedL && pickedR)
+          ? (solved ? dr.result : (pickedL + pickedR))
+          : ((pickedL || '?') + ' + ' + (pickedR || '?'));
+        bodyHtml =
+          '<div class="poll-prompt">' + escapeHtml(dr.prompt) + '</div>' +
+          '<div class="builder-preview ' + (solved ? 'ok' : '') + '">' + escapeHtml(preview) + '</div>' +
+          '<div class="builder-row"><span class="builder-label">' + escapeHtml(dr.leftLabel) + '</span>' +
+            dr.leftOptions.map(function (o) {
+              return '<button type="button" class="builder-tile ' + (pickedL === o ? 'active' : '') + '" data-demo-l="' + escapeHtml(o) + '">' + escapeHtml(o) + '</button>';
+            }).join('') +
           '</div>' +
-          '<span class="stage-row-check">' + (isCur ? '✓' : '') + '</span>' +
-        '</button>'
+          '<div class="builder-row"><span class="builder-label">' + escapeHtml(dr.rightLabel) + '</span>' +
+            dr.rightOptions.map(function (o) {
+              return '<button type="button" class="builder-tile ' + (pickedR === o ? 'active' : '') + '" data-demo-r="' + escapeHtml(o) + '">' + escapeHtml(o) + '</button>';
+            }).join('') +
+          '</div>' +
+          '<div class="drill-explain">' + (solved ? ('✓ ' + escapeHtml(dr.explain)) : '') + '</div>';
+      } else {
+        bodyHtml =
+          '<div class="poll-prompt">' + escapeHtml(dr.prompt) + '</div>' +
+          '<div class="choice-stack">' +
+            dr.options.map(function (o) {
+              const cls = pickedChoice ? (o.label === dr.answer ? 'ok' : (pickedChoice === o.label ? 'bad' : '')) : '';
+              return '<button type="button" class="choice-row ' + cls + '" data-demo-opt="' + escapeHtml(o.label) + '">' +
+                '<span>' + escapeHtml(o.label) + '</span>' +
+                (o.sub ? '<span class="drill-opt-sub">' + escapeHtml(o.sub) + '</span>' : '') +
+              '</button>';
+            }).join('') +
+          '</div>' +
+          '<div class="drill-explain">' + (pickedChoice ? escapeHtml(dr.explain) : '') + '</div>';
+      }
+
+      openSheet(
+        '<div class="modal-head">' +
+          '<h3 class="modal-title">' + escapeHtml(L.formatLanguageLabel(lang)) + '</h3>' +
+          '<button type="button" class="btn-secondary" style="padding:5px 11px;font-size:12px" id="demo-back-btn">Back</button>' +
+        '</div>' +
+        '<div class="modal-sub" style="margin-top:-4px">' + escapeHtml(dr.title) + ' · ' + escapeHtml(lang.featureShort) + '</div>' +
+        bodyHtml +
+        '<div class="cta-row">' +
+          '<button type="button" class="btn-secondary" id="demo-listen-btn">Listen</button>' +
+          (lang.id === 'ko'
+            ? '<button type="button" class="btn-primary" id="demo-study-ko">Study Korean</button>'
+            : '<button type="button" class="btn-primary" id="demo-create-deck">+ ' + escapeHtml(lang.english) + ' Deck</button>') +
+        '</div>'
       );
+
+      els.sheetRoot.querySelector('#demo-back-btn').addEventListener('click', function () { openStageSheet('languages'); });
+      els.sheetRoot.querySelector('#demo-listen-btn').addEventListener('click', function () {
+        if (lang.id === 'ko') F.speakKo(dr.speakText, 1);
+        else if (F.speakText) F.speakText(dr.speakText, lang.bcp47, 1);
+      });
+      const koBtn = els.sheetRoot.querySelector('#demo-study-ko');
+      if (koBtn) {
+        koBtn.addEventListener('click', function () {
+          state.activeDeckId = '';
+          drillSoonMode = false;
+          F.saveState(state);
+          closeSheet();
+          refreshCurrentMode();
+        });
+      }
+      const mkBtn = els.sheetRoot.querySelector('#demo-create-deck');
+      if (mkBtn) {
+        mkBtn.addEventListener('click', function () { openDeckEditorSheet('', lang.id); });
+      }
+      els.sheetRoot.querySelectorAll('[data-demo-l]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          pickedL = b.getAttribute('data-demo-l');
+          if (pickedL === dr.targetLeft && pickedR === dr.targetRight) {
+            F.playChime('combo', state.muted, 2);
+            if (!state.muted && F.speakText) F.speakText(dr.speakText, lang.bcp47, 1);
+          } else {
+            F.playChime('tap', state.muted);
+          }
+          renderDemo();
+        });
+      });
+      els.sheetRoot.querySelectorAll('[data-demo-r]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          pickedR = b.getAttribute('data-demo-r');
+          if (pickedL === dr.targetLeft && pickedR === dr.targetRight) {
+            F.playChime('combo', state.muted, 2);
+            if (!state.muted && F.speakText) F.speakText(dr.speakText, lang.bcp47, 1);
+          } else {
+            F.playChime('tap', state.muted);
+          }
+          renderDemo();
+        });
+      });
+      els.sheetRoot.querySelectorAll('[data-demo-opt]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          if (pickedChoice) return;
+          pickedChoice = b.getAttribute('data-demo-opt');
+          F.playChime(pickedChoice === dr.answer ? 'combo' : 'tap', state.muted, 2);
+          if (!state.muted && F.speakText) F.speakText(dr.speakText, lang.bcp47, 1);
+          renderDemo();
+        });
+      });
+    }
+    renderDemo();
+  }
+
+  function openExportDeckSheet(deckId) {
+    const deck = D && D.getDeck(state, deckId);
+    if (!deck) return;
+    const slug = deck.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'sseuk-deck';
+    openSheet(
+      '<div class="modal-head">' +
+        '<h3 class="modal-title">Export · ' + escapeHtml(deck.title) + '</h3>' +
+        '<button type="button" class="btn-secondary" style="padding:5px 11px;font-size:12px" id="exp-back">Back</button>' +
+      '</div>' +
+      '<div class="modal-sub" style="margin-top:-4px">' + deck.cards.length + ' cards · Works offline in Anki Desktop, AnkiMobile, Excel, or Sseuk.</div>' +
+      '<div class="stage-list">' +
+        '<button type="button" class="stage-row" id="exp-apkg"><div class="stage-row-main"><strong>Anki Package (.apkg)</strong><span>Full SQLite collection — open directly in Anki</span></div><span class="stage-row-check">↓</span></button>' +
+        '<button type="button" class="stage-row" id="exp-csv"><div class="stage-row-main"><strong>Spreadsheet / Anki Text (.csv)</strong><span>UTF-8 CSV (Front, Back, Hint, Example, Notes, Tags)</span></div><span class="stage-row-check">↓</span></button>' +
+        '<button type="button" class="stage-row" id="exp-json"><div class="stage-row-main"><strong>Sseuk Deck Backup (.json)</strong><span>Preserves deck kind, language &amp; all card fields</span></div><span class="stage-row-check">↓</span></button>' +
+      '</div>' +
+      '<div class="modal-sub" id="exp-status"></div>'
+    );
+    els.sheetRoot.querySelector('#exp-back').addEventListener('click', function () { openStageSheet('decks'); });
+    els.sheetRoot.querySelector('#exp-csv').addEventListener('click', function () {
+      D.triggerDownload(D.exportCsv(deck), slug + '.csv', 'text/csv;charset=utf-8');
+      showToast('Exported ' + slug + '.csv');
+    });
+    els.sheetRoot.querySelector('#exp-json').addEventListener('click', function () {
+      D.triggerDownload(D.exportJson(deck), slug + '.sseuk.json', 'application/json');
+      showToast('Exported ' + slug + '.sseuk.json');
+    });
+    els.sheetRoot.querySelector('#exp-apkg').addEventListener('click', async function () {
+      const st = els.sheetRoot.querySelector('#exp-status');
+      if (st) st.textContent = 'Building .apkg archive…';
+      try {
+        const bytes = await D.exportApkgBytes(deck);
+        D.triggerDownload(bytes, slug + '.apkg', 'application/apkg');
+        if (st) st.textContent = 'Exported ' + slug + '.apkg (' + Math.round(bytes.length / 1024) + ' KB)';
+        showToast('Exported ' + slug + '.apkg');
+      } catch (err) {
+        if (st) st.textContent = 'Export failed: ' + (err && err.message ? err.message : 'Error');
+      }
+    });
+  }
+
+  function openImportDeckSheet() {
+    let parsedDeck = null;
+    const langOptsHtml = (L ? L.LANGUAGES : []).map(function (l) {
+      return '<option value="' + escapeHtml(l.id) + '">' + escapeHtml(L.formatLanguageLabel(l)) + '</option>';
     }).join('');
 
     openSheet(
       '<div class="modal-head">' +
-        '<h3 class="modal-title">Stages</h3>' +
-        '<button type="button" class="btn-secondary" style="padding:5px 11px;font-size:12px" id="sheet-close">Done</button>' +
+        '<h3 class="modal-title">Import Deck</h3>' +
+        '<button type="button" class="btn-secondary" style="padding:5px 11px;font-size:12px" id="imp-back">Back</button>' +
       '</div>' +
-      '<div class="theme-tabs">' + tabsHtml + '</div>' +
-      '<div class="stage-list">' + rowsHtml + '</div>' +
-      '<button type="button" class="btn-secondary" id="retake-quiz-btn">Find my level</button>'
+      '<div class="modal-sub" style="margin-top:-4px">Supports Anki <code>.apkg</code>, <code>.csv</code> / <code>.tsv</code> / <code>.txt</code>, and <code>.json</code> — 100% offline on your device.</div>' +
+      '<div class="deck-form">' +
+        '<input type="file" id="imp-file" class="deck-input" accept=".apkg,.csv,.tsv,.txt,.json" />' +
+        '<textarea id="imp-paste" class="deck-input" rows="3" placeholder="Or paste cards (Front<tab>Back or Front,Back,Hint per line)…"></textarea>' +
+        '<div class="deck-row-inline">' +
+          '<input type="text" id="imp-title" class="deck-input" placeholder="Deck title" />' +
+          '<select id="imp-kind" class="deck-select"><option value="general">General Subject</option><option value="language">Language</option></select>' +
+        '</div>' +
+        '<select id="imp-lang" class="deck-select hidden">' + langOptsHtml + '</select>' +
+        '<div class="modal-sub" id="imp-preview">Choose a file or paste cards above.</div>' +
+      '</div>' +
+      '<button type="button" class="btn-primary" id="imp-save" disabled>Import &amp; Study</button>'
     );
 
-    els.sheetRoot.querySelector('#sheet-close').addEventListener('click', closeSheet);
-    els.sheetRoot.querySelectorAll('[data-stage-tier]').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        openStageSheet(btn.getAttribute('data-stage-tier'));
+    const fileEl = els.sheetRoot.querySelector('#imp-file');
+    const pasteEl = els.sheetRoot.querySelector('#imp-paste');
+    const titleEl = els.sheetRoot.querySelector('#imp-title');
+    const kindEl = els.sheetRoot.querySelector('#imp-kind');
+    const langEl = els.sheetRoot.querySelector('#imp-lang');
+    const prevEl = els.sheetRoot.querySelector('#imp-preview');
+    const saveEl = els.sheetRoot.querySelector('#imp-save');
+
+    function syncPreview(res) {
+      parsedDeck = res;
+      if (res && !titleEl.value.trim()) titleEl.value = res.title || 'Imported Deck';
+      if (res && res.kind) kindEl.value = res.kind;
+      if (res && res.langId) langEl.value = res.langId;
+      langEl.classList.toggle('hidden', kindEl.value !== 'language');
+      if (res && res.cards && res.cards.length) {
+        prevEl.textContent = 'Ready: ' + res.cards.length + ' cards detected.';
+        saveEl.disabled = false;
+      } else {
+        saveEl.disabled = true;
+      }
+    }
+
+    kindEl.addEventListener('change', function () {
+      langEl.classList.toggle('hidden', kindEl.value !== 'language');
+    });
+
+    els.sheetRoot.querySelector('#imp-back').addEventListener('click', function () { openStageSheet('decks'); });
+
+    pasteEl.addEventListener('input', function () {
+      const txt = pasteEl.value.trim();
+      if (!txt) { saveEl.disabled = true; prevEl.textContent = 'Choose a file or paste cards above.'; return; }
+      try {
+        const res = txt.charAt(0) === '{' || txt.charAt(0) === '['
+          ? D.importJson(txt, 'Pasted Deck')
+          : D.parseCsvOrTsv(txt, 'Pasted Deck');
+        syncPreview(res);
+      } catch (err) {
+        prevEl.textContent = err.message || 'Could not parse pasted text';
+        saveEl.disabled = true;
+      }
+    });
+
+    fileEl.addEventListener('change', async function () {
+      const f = fileEl.files && fileEl.files[0];
+      if (!f) return;
+      prevEl.textContent = 'Reading ' + f.name + '…';
+      try {
+        const nameNoExt = f.name.replace(/\.[^.]+$/, '');
+        if (/\.apkg$/i.test(f.name)) {
+          const buf = new Uint8Array(await f.arrayBuffer());
+          const res = await D.importApkgBytes(buf, f.name);
+          syncPreview(res);
+        } else {
+          const txt = await f.text();
+          const res = /\.json$/i.test(f.name) ? D.importJson(txt, nameNoExt) : D.parseCsvOrTsv(txt, nameNoExt);
+          syncPreview(res);
+        }
+      } catch (err) {
+        prevEl.textContent = 'Import error: ' + (err && err.message ? err.message : 'Invalid file');
+        saveEl.disabled = true;
+      }
+    });
+
+    saveEl.addEventListener('click', function () {
+      if (!parsedDeck || !parsedDeck.cards.length) return;
+      const created = D.createDeck(state, {
+        title: titleEl.value.trim() || parsedDeck.title,
+        kind: kindEl.value,
+        langId: kindEl.value === 'language' ? langEl.value : '',
+        cards: parsedDeck.cards
       });
-    });
-    els.sheetRoot.querySelector('#retake-quiz-btn').addEventListener('click', function () {
+      state.activeDeckId = created.id;
+      drillSoonMode = false;
+      ankiIdx = 0;
+      ankiRevealed = false;
+      F.saveState(state);
       closeSheet();
-      launchOnboarding();
+      showToast('Imported ' + created.cards.length + ' cards');
+      refreshCurrentMode();
     });
-    els.sheetRoot.querySelectorAll('[data-pick-stage]').forEach(function (btn) {
-      btn.addEventListener('click', function () {
+  }
+
+  function openDeckEditorSheet(deckId, presetLangId) {
+    let deck = deckId ? D.getDeck(state, deckId) : null;
+    const isNew = !deck;
+    const draft = deck
+      ? JSON.parse(JSON.stringify(deck))
+      : {
+          id: '',
+          title: presetLangId && L && L.getLanguage(presetLangId)
+            ? (L.getLanguage(presetLangId).english + ' Deck')
+            : '',
+          kind: presetLangId ? 'language' : 'general',
+          langId: presetLangId || 'es',
+          cards: []
+        };
+
+    const langOptsHtml = (L ? L.LANGUAGES : []).map(function (l) {
+      return '<option value="' + escapeHtml(l.id) + '" ' + (draft.langId === l.id ? 'selected' : '') + '>' + escapeHtml(L.formatLanguageLabel(l)) + '</option>';
+    }).join('');
+
+    function renderEditor() {
+      const cardsHtml = draft.cards.map(function (c, i) {
+        return (
+          '<div class="deck-card-mini">' +
+            '<div class="deck-card-mini-text"><strong>' + escapeHtml(c.front) + '</strong><span>' + escapeHtml(c.back) + (c.hint ? ' · ' + escapeHtml(c.hint) : '') + '</span></div>' +
+            '<button type="button" class="btn-secondary" style="padding:4px 9px;font-size:11px" data-del-card="' + i + '">✕</button>' +
+          '</div>'
+        );
+      }).join('');
+
+      openSheet(
+        '<div class="modal-head">' +
+          '<h3 class="modal-title">' + (isNew ? 'New Deck' : 'Edit Deck') + '</h3>' +
+          '<button type="button" class="btn-secondary" style="padding:5px 11px;font-size:12px" id="ed-back">Back</button>' +
+        '</div>' +
+        '<div class="deck-form">' +
+          '<input type="text" id="ed-title" class="deck-input" placeholder="Deck title (e.g. Biology 101 or Spanish Cafe)" value="' + escapeHtml(draft.title) + '" />' +
+          '<div class="deck-row-inline">' +
+            '<select id="ed-kind" class="deck-select"><option value="general" ' + (draft.kind === 'general' ? 'selected' : '') + '>General Subject</option><option value="language" ' + (draft.kind === 'language' ? 'selected' : '') + '>Language Deck</option></select>' +
+            '<select id="ed-lang" class="deck-select ' + (draft.kind === 'language' ? '' : 'hidden') + '">' + langOptsHtml + '</select>' +
+          '</div>' +
+          '<div class="deck-add-box">' +
+            '<input type="text" id="ed-front" class="deck-input" placeholder="Front (question, {{c1::cloze}}, or word)" />' +
+            '<div class="deck-row-inline">' +
+              '<input type="text" id="ed-back-txt" class="deck-input" placeholder="Back (answer / meaning)" />' +
+              '<input type="text" id="ed-hint" class="deck-input" placeholder="Hint / reading (opt)" />' +
+            '</div>' +
+            '<button type="button" class="btn-secondary" id="ed-add-card" style="padding:8px 12px;font-size:12.5px">+ Add Card (' + draft.cards.length + ')</button>' +
+          '</div>' +
+          '<div class="deck-cards-list">' + (cardsHtml || '<div class="modal-sub">Add at least 1 card to study.</div>') + '</div>' +
+        '</div>' +
+        '<div class="cta-row">' +
+          (!isNew ? '<button type="button" class="btn-secondary" id="ed-delete-deck" style="color:var(--again)">Delete</button>' : '') +
+          '<button type="button" class="btn-primary" id="ed-save-study">Save &amp; Study</button>' +
+        '</div>'
+      );
+
+      const titleEl = els.sheetRoot.querySelector('#ed-title');
+      const kindEl = els.sheetRoot.querySelector('#ed-kind');
+      const langEl = els.sheetRoot.querySelector('#ed-lang');
+
+      els.sheetRoot.querySelector('#ed-back').addEventListener('click', function () { openStageSheet('decks'); });
+      kindEl.addEventListener('change', function () {
+        draft.kind = kindEl.value;
+        langEl.classList.toggle('hidden', draft.kind !== 'language');
+      });
+      langEl.addEventListener('change', function () { draft.langId = langEl.value; });
+      titleEl.addEventListener('input', function () { draft.title = titleEl.value; });
+
+      els.sheetRoot.querySelector('#ed-add-card').addEventListener('click', function () {
+        const f = els.sheetRoot.querySelector('#ed-front').value.trim();
+        const b = els.sheetRoot.querySelector('#ed-back-txt').value.trim();
+        const h = els.sheetRoot.querySelector('#ed-hint').value.trim();
+        if (!f || !b) { showToast('Enter both Front and Back'); return; }
+        draft.title = titleEl.value;
+        draft.kind = kindEl.value;
+        draft.langId = langEl.value;
+        draft.cards.push({ front: f, back: b, hint: h, example: '', notes: '', tags: [] });
+        renderEditor();
+      });
+
+      els.sheetRoot.querySelectorAll('[data-del-card]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          draft.cards.splice(Number(btn.getAttribute('data-del-card')), 1);
+          renderEditor();
+        });
+      });
+
+      const delDeckBtn = els.sheetRoot.querySelector('#ed-delete-deck');
+      if (delDeckBtn) {
+        delDeckBtn.addEventListener('click', function () {
+          D.deleteDeck(state, deck.id);
+          F.saveState(state);
+          openStageSheet('decks');
+          refreshCurrentMode();
+        });
+      }
+
+      els.sheetRoot.querySelector('#ed-save-study').addEventListener('click', function () {
+        draft.title = titleEl.value.trim() || 'Custom Deck';
+        draft.kind = kindEl.value;
+        draft.langId = draft.kind === 'language' ? langEl.value : '';
+        // Include pending typed card if user didn't tap "+ Add Card" yet
+        const pf = els.sheetRoot.querySelector('#ed-front').value.trim();
+        const pb = els.sheetRoot.querySelector('#ed-back-txt').value.trim();
+        const ph = els.sheetRoot.querySelector('#ed-hint').value.trim();
+        if (pf && pb) draft.cards.push({ front: pf, back: pb, hint: ph, example: '', notes: '', tags: [] });
+
+        if (!draft.cards.length) { showToast('Add at least 1 card first'); return; }
+
+        let targetId = deck ? deck.id : '';
+        if (deck) {
+          D.updateDeck(state, deck.id, { title: draft.title, kind: draft.kind, langId: draft.langId });
+          deck.cards = [];
+          draft.cards.forEach(function (c) { D.addCard(state, deck.id, c); });
+        } else {
+          const created = D.createDeck(state, draft);
+          targetId = created.id;
+        }
+        state.activeDeckId = targetId;
         drillSoonMode = false;
-        const sid = btn.getAttribute('data-pick-stage');
-        const st = C.getStage(sid);
-        state.stageId = sid;
-        state.tier = st.tier;
         ankiIdx = 0;
         ankiRevealed = false;
         F.saveState(state);
         closeSheet();
         refreshCurrentMode();
       });
+    }
+
+    renderEditor();
+  }
+
+  function openStageSheet(sectionOrTier, subTab) {
+    const knownTiers = { complete_beginner: 1, beginner: 1, medium: 1, advanced: 1 };
+    let section = 'korean';
+    let tierId = subTab || '';
+    if (sectionOrTier === 'decks' || sectionOrTier === 'languages' || sectionOrTier === 'korean') {
+      section = sectionOrTier;
+    } else if (knownTiers[sectionOrTier]) {
+      section = 'korean';
+      tierId = sectionOrTier;
+    } else if (getActiveCustomDeck()) {
+      section = 'decks';
+    }
+
+    const sectionTabs = [
+      { id: 'korean', label: 'Korean' },
+      { id: 'decks', label: 'My Decks' },
+      { id: 'languages', label: 'Languages' }
+    ];
+    const sectionTabsHtml = '<div class="section-switch">' + sectionTabs.map(function (st) {
+      return '<button type="button" class="theme-tab ' + (section === st.id ? 'active' : '') + '" data-sheet-sec="' + st.id + '">' + st.label + '</button>';
+    }).join('') + '</div>';
+
+    let bodyHtml = '';
+    if (section === 'korean') {
+      const curStageObj = C.getStage(state.stageId);
+      const activeTier = tierId || (curStageObj && curStageObj.tier) || 'complete_beginner';
+      const tierTabs = [
+        { id: 'complete_beginner', label: 'Hangul' },
+        { id: 'beginner', label: 'Basics' },
+        { id: 'medium', label: 'Medium' },
+        { id: 'advanced', label: 'Advanced' }
+      ];
+      const tabsHtml = tierTabs.map(function (t) {
+        return '<button type="button" class="theme-tab ' + (activeTier === t.id ? 'active' : '') + '" data-stage-tier="' + t.id + '">' + t.label + '</button>';
+      }).join('');
+      const rowsHtml = C.STAGES.filter(function (s) { return s.tier === activeTier; }).map(function (s) {
+        const count = C.getCardsForStage(s.id).length;
+        const cp = F.getStageCheckpoint(state, s.id);
+        const isCur = !drillSoonMode && !state.activeDeckId && s.id === state.stageId;
+        return (
+          '<button type="button" class="stage-row ' + (isCur ? 'active' : '') + '" data-pick-stage="' + s.id + '">' +
+            '<div class="stage-row-main">' +
+              '<strong>' + s.title + '</strong>' +
+              '<span>' + count + ' cards · Checkpoint ' + cp.level + '/4</span>' +
+            '</div>' +
+            '<span class="stage-row-check">' + (isCur ? '✓' : '') + '</span>' +
+          '</button>'
+        );
+      }).join('');
+
+      bodyHtml =
+        '<div class="theme-tabs">' + tabsHtml + '</div>' +
+        '<div class="stage-list">' + rowsHtml + '</div>' +
+        '<button type="button" class="btn-secondary" id="retake-quiz-btn">Find my level</button>';
+    } else if (section === 'decks') {
+      const decks = D ? D.getDecks(state) : [];
+      const deckRowsHtml = decks.map(function (d) {
+        const lang = (d.langId && L) ? L.getLanguage(d.langId) : null;
+        const sub = (lang ? L.formatLanguageLabel(lang) : 'General Subject') + ' · ' + d.cards.length + ' cards';
+        const isActive = !drillSoonMode && state.activeDeckId === d.id;
+        return (
+          '<div class="deck-row ' + (isActive ? 'active' : '') + '">' +
+            '<button type="button" class="deck-row-main" data-study-deck="' + escapeHtml(d.id) + '">' +
+              '<strong>' + escapeHtml(d.title) + (isActive ? ' ✓' : '') + '</strong>' +
+              '<span>' + escapeHtml(sub) + '</span>' +
+            '</button>' +
+            '<div class="deck-row-btns">' +
+              '<button type="button" class="btn-secondary" style="padding:5px 9px;font-size:11.5px" data-edit-deck="' + escapeHtml(d.id) + '">Edit</button>' +
+              '<button type="button" class="btn-secondary" style="padding:5px 9px;font-size:11.5px" data-export-deck="' + escapeHtml(d.id) + '">Export</button>' +
+            '</div>' +
+          '</div>'
+        );
+      }).join('');
+
+      bodyHtml =
+        '<div class="deck-actions-row">' +
+          '<button type="button" class="btn-primary" id="new-deck-btn" style="padding:9px 12px;font-size:13px">+ New Deck</button>' +
+          '<button type="button" class="btn-secondary" id="import-deck-btn" style="padding:9px 12px;font-size:13px">Import .apkg / CSV</button>' +
+        '</div>' +
+        '<div class="stage-list">' +
+          (deckRowsHtml ||
+            '<div class="modal-sub" style="padding:6px 2px">Create a deck for any subject (biology, coding, trivia) or any language — or import an Anki <code>.apkg</code> / CSV file.</div>' +
+            '<button type="button" class="btn-secondary" id="sample-deck-btn">Try Sample Trivia Deck (6 cards)</button>'
+          ) +
+        '</div>';
+    } else {
+      const langs = L ? L.LANGUAGES : [];
+      const langRowsHtml = langs.map(function (lang) {
+        const isKo = lang.id === 'ko';
+        return (
+          '<div class="lang-row">' +
+            '<div class="lang-row-main">' +
+              '<div class="lang-title-line"><strong>' + escapeHtml(lang.english) + '</strong> <span class="lang-native">' + escapeHtml(lang.native) + '</span></div>' +
+              '<div class="lang-feature">' + escapeHtml(lang.featureName) + '</div>' +
+            '</div>' +
+            '<div class="deck-row-btns">' +
+              '<button type="button" class="btn-secondary" style="padding:5px 9px;font-size:11.5px" data-try-lang="' + escapeHtml(lang.id) + '">Try Drill</button>' +
+              (isKo
+                ? '<button type="button" class="btn-secondary" style="padding:5px 9px;font-size:11.5px" data-study-ko-lang="1">Study</button>'
+                : '<button type="button" class="btn-secondary" style="padding:5px 9px;font-size:11.5px" data-new-lang-deck="' + escapeHtml(lang.id) + '">+ Deck</button>') +
+            '</div>' +
+          '</div>'
+        );
+      }).join('');
+
+      bodyHtml =
+        '<div class="modal-sub" style="margin-top:-2px">Korean has the full 11-stage curriculum. Every other language includes tailored drills + custom decks.</div>' +
+        '<div class="lang-list">' + langRowsHtml + '</div>';
+    }
+
+    openSheet(
+      '<div class="modal-head">' +
+        '<h3 class="modal-title">' + (section === 'korean' ? 'Stages' : (section === 'decks' ? 'My Decks' : 'Languages')) + '</h3>' +
+        '<button type="button" class="btn-secondary" style="padding:5px 11px;font-size:12px" id="sheet-close">Done</button>' +
+      '</div>' +
+      sectionTabsHtml +
+      bodyHtml
+    );
+
+    els.sheetRoot.querySelector('#sheet-close').addEventListener('click', closeSheet);
+    els.sheetRoot.querySelectorAll('[data-sheet-sec]').forEach(function (btn) {
+      btn.addEventListener('click', function () { openStageSheet(btn.getAttribute('data-sheet-sec')); });
     });
+
+    if (section === 'korean') {
+      els.sheetRoot.querySelectorAll('[data-stage-tier]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          openStageSheet('korean', btn.getAttribute('data-stage-tier'));
+        });
+      });
+      els.sheetRoot.querySelector('#retake-quiz-btn').addEventListener('click', function () {
+        closeSheet();
+        launchOnboarding();
+      });
+      els.sheetRoot.querySelectorAll('[data-pick-stage]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          drillSoonMode = false;
+          state.activeDeckId = '';
+          const sid = btn.getAttribute('data-pick-stage');
+          const st = C.getStage(sid);
+          state.stageId = sid;
+          state.tier = st.tier;
+          ankiIdx = 0;
+          ankiRevealed = false;
+          F.saveState(state);
+          closeSheet();
+          refreshCurrentMode();
+        });
+      });
+    } else if (section === 'decks') {
+      els.sheetRoot.querySelector('#new-deck-btn').addEventListener('click', function () { openDeckEditorSheet(''); });
+      els.sheetRoot.querySelector('#import-deck-btn').addEventListener('click', openImportDeckSheet);
+      const sampleBtn = els.sheetRoot.querySelector('#sample-deck-btn');
+      if (sampleBtn) {
+        sampleBtn.addEventListener('click', function () {
+          const created = D.createDeck(state, D.SAMPLE_GENERAL_DECK);
+          state.activeDeckId = created.id;
+          drillSoonMode = false;
+          ankiIdx = 0;
+          ankiRevealed = false;
+          F.saveState(state);
+          closeSheet();
+          showToast('Added ' + created.title);
+          refreshCurrentMode();
+        });
+      }
+      els.sheetRoot.querySelectorAll('[data-study-deck]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          state.activeDeckId = b.getAttribute('data-study-deck');
+          drillSoonMode = false;
+          ankiIdx = 0;
+          ankiRevealed = false;
+          F.saveState(state);
+          closeSheet();
+          refreshCurrentMode();
+        });
+      });
+      els.sheetRoot.querySelectorAll('[data-edit-deck]').forEach(function (b) {
+        b.addEventListener('click', function () { openDeckEditorSheet(b.getAttribute('data-edit-deck')); });
+      });
+      els.sheetRoot.querySelectorAll('[data-export-deck]').forEach(function (b) {
+        b.addEventListener('click', function () { openExportDeckSheet(b.getAttribute('data-export-deck')); });
+      });
+    } else {
+      els.sheetRoot.querySelectorAll('[data-try-lang]').forEach(function (b) {
+        b.addEventListener('click', function () { openLanguageDrillDemo(b.getAttribute('data-try-lang')); });
+      });
+      els.sheetRoot.querySelectorAll('[data-study-ko-lang]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          state.activeDeckId = '';
+          drillSoonMode = false;
+          F.saveState(state);
+          closeSheet();
+          refreshCurrentMode();
+        });
+      });
+      els.sheetRoot.querySelectorAll('[data-new-lang-deck]').forEach(function (b) {
+        b.addEventListener('click', function () { openDeckEditorSheet('', b.getAttribute('data-new-lang-deck')); });
+      });
+    }
   }
 
   function openStatsSheet(activeTab) {
@@ -1543,17 +2328,19 @@
               comboCount = 0;
               state.cards[cId] = Object.assign({}, prevRec, F.gradeCardFSRS6(prevRec, 'hard', Date.now()));
               logReview(prevItem.card, 'hard');
-              // Schedule micro-echo 3 slides ahead
-              const deckPool = getActiveDeckCards();
-              insertUpcomingSlide(3, pickListenChallenge(prevItem.card, deckPool));
-              // Confusion-Pair Radar
-              const confPair = C.getConfusionForCard(cId);
-              if (confPair) {
-                state.confusions = state.confusions || {};
-                const curConf = state.confusions[confPair.key] || { misses: 0, hits: 0 };
-                curConf.misses += 1;
-                state.confusions[confPair.key] = curConf;
-                insertUpcomingSlide(4, { type: 'poll', poll: confPair, confusionKey: confPair.key, answered: null });
+              if (!getActiveCustomDeck()) {
+                // Schedule micro-echo 3 slides ahead
+                const deckPool = getActiveDeckCards();
+                insertUpcomingSlide(3, pickListenChallenge(prevItem.card, deckPool));
+                // Confusion-Pair Radar
+                const confPair = C.getConfusionForCard(cId);
+                if (confPair) {
+                  state.confusions = state.confusions || {};
+                  const curConf = state.confusions[confPair.key] || { misses: 0, hits: 0 };
+                  curConf.misses += 1;
+                  state.confusions[confPair.key] = curConf;
+                  insertUpcomingSlide(4, { type: 'poll', poll: confPair, confusionKey: confPair.key, answered: null });
+                }
               }
             } else {
               const autoRating = (confident && (prevRec.reps || 0) >= 2 && !prevRec.tricky) ? 'easy' : 'good';
@@ -1563,11 +2350,13 @@
               F.playChime('combo', state.muted, comboCount);
               if (global.SseukScenes) global.SseukScenes.pulse('good', confident ? 0.65 : 0.35);
 
-              // Short-Term Memory Callback -> Wild Read unlock
-              const wild = C.getWildSignForCards(recentCardIds, usedWildIds, state.stageId);
-              if (wild && (comboCount % 4 === 0 || recentCardIds.length >= 3)) {
-                usedWildIds[wild.id] = true;
-                insertUpcomingSlide(2, { type: 'wild', sign: wild, revealed: false });
+              if (!getActiveCustomDeck()) {
+                // Short-Term Memory Callback -> Wild Read unlock
+                const wild = C.getWildSignForCards(recentCardIds, usedWildIds, state.stageId);
+                if (wild && (comboCount % 4 === 0 || recentCardIds.length >= 3)) {
+                  usedWildIds[wild.id] = true;
+                  insertUpcomingSlide(2, { type: 'wild', sign: wild, revealed: false });
+                }
               }
             }
           }
@@ -1585,6 +2374,57 @@
         updateChrome();
       }, 90);
     }, { passive: true });
+
+    document.addEventListener('keydown', function (e) {
+      const tag = e.target && e.target.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (e.key === 'Escape') {
+        if (!els.sheetRoot.classList.contains('hidden')) {
+          closeSheet();
+          return;
+        }
+        if (!els.modalRoot.classList.contains('hidden') && state.onboarded) {
+          els.modalRoot.classList.add('hidden');
+          els.modalRoot.innerHTML = '';
+        }
+        return;
+      }
+      if (!els.sheetRoot.classList.contains('hidden') || !els.modalRoot.classList.contains('hidden')) return;
+
+      if (e.key === 'r' || e.key === 'R') {
+        const c = currentCard();
+        if (c) playCardAudio(c, 1);
+        return;
+      }
+
+      if (state.mode === 'scroll') {
+        if (e.key === 'ArrowDown' || e.key === 'j') {
+          e.preventDefault();
+          els.feed.scrollBy({ top: els.feed.clientHeight, behavior: 'smooth' });
+        } else if (e.key === 'ArrowUp' || e.key === 'k') {
+          e.preventDefault();
+          els.feed.scrollBy({ top: -els.feed.clientHeight, behavior: 'smooth' });
+        } else if (e.key === ' ' || e.key === 'Enter') {
+          const activeSlide = els.feed.querySelector('[data-slide-idx="' + activeSlideIdx + '"] .card-stage');
+          if (activeSlide) {
+            e.preventDefault();
+            activeSlide.click();
+          }
+        }
+      } else if (state.mode === 'anki') {
+        if (e.key === ' ' || e.key === 'Enter') {
+          const showBtn = document.getElementById('anki-show-btn');
+          if (showBtn) {
+            e.preventDefault();
+            showBtn.click();
+          }
+        } else if (e.key >= '1' && e.key <= '4') {
+          const ratings = ['again', 'hard', 'good', 'easy'];
+          const btn = document.querySelector('.anki-btn[data-rating="' + ratings[Number(e.key) - 1] + '"]');
+          if (btn) btn.click();
+        }
+      }
+    });
   }
 
   function init() {
