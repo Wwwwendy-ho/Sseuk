@@ -1936,30 +1936,101 @@
     ctx.globalAlpha = 1;
   }
 
-  // Reworked Scene 4: Culturally Distinct Night Rivers (Landmarks, Bridges & Watercraft)
+  // Reworked Scene 4: Cinematic Night River with Skyline, Bridge Traffic, Rainbow Fountain & Realistic Water Reflections
   function initHanRiver() {
     const st = activeStyle || {};
-    const horizonY = h * 0.46;
+    const horizonY = h * 0.45;
     const waterGrad = ctx.createLinearGradient(0, horizonY, 0, h);
-    waterGrad.addColorStop(0, st.waterTop || '#0f233b');
-    waterGrad.addColorStop(0.45, st.waterMid || '#0b1b30');
-    waterGrad.addColorStop(1, st.waterBot || '#06101e');
+    waterGrad.addColorStop(0, st.waterTop || '#0f2540');
+    waterGrad.addColorStop(0.45, st.waterMid || '#0a192e');
+    waterGrad.addColorStop(1, st.waterBot || '#050d1a');
+
+    const horizonGlowGrad = ctx.createLinearGradient(0, horizonY - 84, 0, horizonY + 6);
+    horizonGlowGrad.addColorStop(0, 'rgba(30, 58, 138, 0)');
+    horizonGlowGrad.addColorStop(0.65, 'rgba(251, 191, 36, 0.06)');
+    horizonGlowGrad.addColorStop(1, 'rgba(251, 146, 60, 0.14)');
+
+    const waterMistGrad = ctx.createLinearGradient(0, horizonY - 4, 0, horizonY + 28);
+    waterMistGrad.addColorStop(0, 'rgba(148, 163, 184, 0.12)');
+    waterMistGrad.addColorStop(0.45, 'rgba(56, 189, 248, 0.06)');
+    waterMistGrad.addColorStop(1, 'rgba(15, 23, 42, 0)');
 
     const moonHalo = getGlowSprite('river-moon-halo', [
-      [0, 'rgba(254, 249, 195, 0.45)'],
-      [0.45, 'rgba(186, 230, 253, 0.16)'],
+      [0, 'rgba(254, 249, 195, 0.50)'],
+      [0.42, 'rgba(186, 230, 253, 0.18)'],
       [1, 'rgba(186, 230, 253, 0)']
+    ]);
+    const warmSprite = getGlowSprite('river-warm-glow', [
+      [0, 'rgba(251, 191, 36, 0.55)'],
+      [0.45, 'rgba(245, 158, 11, 0.20)'],
+      [1, 'rgba(245, 158, 11, 0)']
+    ]);
+    const coolSprite = getGlowSprite('river-cool-glow', [
+      [0, 'rgba(56, 189, 248, 0.52)'],
+      [0.45, 'rgba(56, 189, 248, 0.18)'],
+      [1, 'rgba(56, 189, 248, 0)']
+    ]);
+    const roseSprite = getGlowSprite('river-rose-glow', [
+      [0, 'rgba(251, 113, 133, 0.50)'],
+      [0.45, 'rgba(244, 63, 94, 0.16)'],
+      [1, 'rgba(244, 63, 94, 0)']
     ]);
 
     const stars = [];
-    for (let i = 0; i < 28; i++) {
-      stars.push({ x: rand(0, w), y: rand(h * 0.04, horizonY - 24), r: rand(0.6, 1.5), phase: rand(0, 6.28) });
+    for (let i = 0; i < 34; i++) {
+      stars.push({ x: rand(0, w), y: rand(h * 0.03, horizonY - 36), r: rand(0.6, 1.5), phase: rand(0, 6.28) });
+    }
+
+    const clouds = [];
+    for (let i = 0; i < 4; i++) {
+      clouds.push({
+        x: rand(-60, w + 60),
+        y: rand(h * 0.09, h * 0.30),
+        w: rand(70, 135),
+        h: rand(14, 24),
+        vx: rand(4, 9),
+        alpha: rand(0.04, 0.08)
+      });
+    }
+
+    // Layered distant & midground skyline with tiny twinkling windows
+    const farTowers = [];
+    let fx = 0;
+    while (fx < w) {
+      const bw = rand(14, 30);
+      const bh = rand(18, 48);
+      farTowers.push({ x: fx, w: bw, h: bh });
+      fx += bw + rand(2, 8);
+    }
+
+    const nearTowers = [];
+    let nx = 0;
+    while (nx < w) {
+      const bw = rand(12, 24);
+      const bh = rand(12, 34);
+      const wins = [];
+      const cols = Math.max(1, Math.floor((bw - 4) / 5));
+      const rows = Math.max(1, Math.floor((bh - 6) / 6));
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          if ((r + c) % 2 === 0 && Math.random() < 0.58) {
+            wins.push({
+              x: nx + 3 + c * 5,
+              y: horizonY - bh + 4 + r * 6,
+              warm: (r * 3 + c) % 4 !== 0,
+              phase: rand(0, 6.28)
+            });
+          }
+        }
+      }
+      nearTowers.push({ x: nx, w: bw, h: bh, wins: wins });
+      nx += bw + rand(3, 10);
     }
 
     const bridgeLights = [];
-    const lightCount = 13;
+    const lightCount = 15;
     for (let i = 0; i < lightCount; i++) {
-      const lx = w * (0.14 + (i / (lightCount - 1)) * 0.72);
+      const lx = w * (0.10 + (i / (lightCount - 1)) * 0.80);
       bridgeLights.push({
         x: lx,
         warm: i % 3 !== 0,
@@ -1967,27 +2038,96 @@
       });
     }
 
-    const ripples = [];
-    for (let i = 0; i < 36; i++) {
-      const depth = rand(0.05, 0.96);
-      ripples.push({
+    // Moving tiny cars across the bridge deck (headlights right, taillights left)
+    const cars = [];
+    for (let i = 0; i < 8; i++) {
+      const dir = i % 2 === 0 ? 1 : -1;
+      cars.push({
+        x: rand(w * 0.10, w * 0.90),
+        dir: dir,
+        vx: dir * rand(22, 38),
+        warm: dir > 0
+      });
+    }
+
+    // Banpo Moonlight Rainbow Fountain jets (enabled for Korean 'namsan')
+    const fountainJets = [];
+    const jetCols = ['#38bdf8', '#a78bfa', '#f472b6', '#fde047', '#34d399'];
+    for (let i = 0; i < 14; i++) {
+      const side = i < 7 ? 0 : 1;
+      const u = (i % 7) / 6;
+      const jx = side === 0 ? w * (0.16 + u * 0.14) : w * (0.70 + u * 0.14);
+      fountainJets.push({
+        x: jx,
+        color: jetCols[i % jetCols.length],
+        phase: i * 0.45,
+        spread: (i % 3 - 1) * 4
+      });
+    }
+
+    // Continuous perspective moonlight glitter slices (38 organic lens glints)
+    const moonBands = [];
+    for (let i = 0; i < 38; i++) {
+      const t = i / 37;
+      const curvedT = Math.pow(t, 1.35);
+      moonBands.push({
+        t: curvedT,
+        y: horizonY + 4 + curvedT * (h - horizonY - 18),
+        baseW: 6 + curvedT * 42,
+        freq: 1.5 + t * 2.1,
+        phase: rand(0, 6.28),
+        jitter: rand(-3, 3)
+      });
+    }
+
+    // Soft vertical city-light reflection columns
+    const cityCols = [];
+    for (let i = 0; i < 14; i++) {
+      const cx = w * (0.06 + (i / 13) * 0.88);
+      const kind = i % 3;
+      cityCols.push({
+        x: cx,
+        len: rand(h * 0.14, h * 0.34),
+        w: rand(12, 24),
+        sprite: kind === 0 ? warmSprite : (kind === 1 ? coolSprite : roseSprite),
+        color: kind === 0 ? (st.lightWarm || '#fbbf24') : (kind === 1 ? (st.lightCool || '#38bdf8') : '#fb7185'),
+        phase: rand(0, 6.28),
+        alpha: rand(0.20, 0.38)
+      });
+    }
+
+    // Subtle horizontal perspective wave-crest contours
+    const waves = [];
+    for (let i = 0; i < 26; i++) {
+      const depth = rand(0.06, 0.96);
+      waves.push({
         x: rand(0, w),
         y: horizonY + depth * (h - horizonY),
-        w: (14 + depth * 48),
-        vx: (12 + depth * 22) * (i % 2 === 0 ? 1 : 0.75),
-        alpha: 0.07 + depth * 0.12,
+        w: 18 + depth * 56,
+        vx: (10 + depth * 18) * (i % 2 === 0 ? 1 : 0.72),
+        alpha: 0.05 + depth * 0.09,
         phase: rand(0, 6.28)
       });
     }
 
     const boat = {
       x: w * 0.25,
-      y: h * 0.60,
-      vx: 18
+      y: h * 0.64,
+      vx: 16
+    };
+
+    const plane = {
+      x: w * 0.12,
+      y: h * 0.11,
+      vx: 14,
+      blink: 0
     };
 
     state = {
-      horizonY, waterGrad, moonHalo, stars, bridgeLights, ripples, boat,
+      horizonY, waterGrad, horizonGlowGrad, waterMistGrad,
+      moonHalo, warmSprite, coolSprite, roseSprite,
+      stars, clouds, farTowers, nearTowers, bridgeLights, cars, fountainJets,
+      moonBands, cityCols, waves, boat, plane,
       landmark: st.landmark || 'namsan',
       bridge: st.bridge || 'arch',
       boatType: st.boat || 'ferry',
@@ -2000,26 +2140,58 @@
 
   function drawRiverLandmark(hy) {
     const lm = state.landmark || 'namsan';
-    ctx.fillStyle = '#0c1629';
-    const bXs = [0.06, 0.11, 0.17, 0.72, 0.79, 0.86, 0.92];
-    const bHs = [16, 24, 14, 18, 28, 15, 20];
-    for (let i = 0; i < bXs.length; i++) {
-      ctx.fillRect(w * bXs[i], hy - bHs[i], Math.max(10, w * 0.032), bHs[i]);
-    }
     const lx = w * 0.22;
-    if (lm === 'namsan' || lm === 'skytree' || lm === 'taipei101') {
-      const th = lm === 'skytree' ? 54 : (lm === 'taipei101' ? 50 : 42);
+
+    if (lm === 'namsan') {
+      // Left-mid: Namsan Mountain + N Seoul Tower with glowing observation ring & beacon
+      ctx.fillStyle = '#09111f';
+      ctx.beginPath();
+      ctx.moveTo(lx - 44, hy);
+      ctx.quadraticCurveTo(lx, hy - 22, lx + 44, hy);
+      ctx.closePath();
+      ctx.fill();
+
+      const ty = hy - 14;
+      ctx.fillStyle = '#0e182d';
+      ctx.fillRect(lx - 2.5, ty - 34, 5, 36);
+      ctx.fillRect(lx - 7, ty - 29, 14, 7);
+      ctx.fillRect(lx - 0.9, ty - 50, 1.8, 17);
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.72)';
+      ctx.fillRect(lx - 6, ty - 27, 12, 2);
+      ctx.fillStyle = 'rgba(248, 113, 113, ' + (0.4 + 0.55 * Math.abs(Math.sin(elapsed * 2.4))) + ')';
+      ctx.beginPath(); ctx.arc(lx, ty - 51, 1.8, 0, Math.PI * 2); ctx.fill();
+
+      // Right-mid: Lotte World Tower sleek tapered supertall spire
+      const rx = w * 0.84;
+      ctx.fillStyle = '#0c1629';
+      ctx.beginPath();
+      ctx.moveTo(rx - 9, hy);
+      ctx.lineTo(rx - 2, hy - 68);
+      ctx.lineTo(rx + 2, hy - 68);
+      ctx.lineTo(rx + 9, hy);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = 'rgba(253, 224, 71, 0.45)';
+      ctx.fillRect(rx - 0.8, hy - 58, 1.6, 36);
+      ctx.fillStyle = 'rgba(248, 113, 113, ' + (0.35 + 0.55 * Math.abs(Math.cos(elapsed * 2.1))) + ')';
+      ctx.beginPath(); ctx.arc(rx, hy - 70, 1.5, 0, Math.PI * 2); ctx.fill();
+      return;
+    }
+
+    ctx.fillStyle = '#0c1629';
+    if (lm === 'skytree' || lm === 'taipei101') {
+      const th = lm === 'skytree' ? 56 : 52;
       ctx.fillRect(lx - 2.5, hy - th, 5, th);
       ctx.fillRect(lx - 6, hy - th * 0.65, 12, 6);
       ctx.fillRect(lx - 1, hy - th - 14, 2, 14);
       ctx.fillStyle = state.lightCool || '#38bdf8';
       ctx.beginPath(); ctx.arc(lx, hy - th - 15, 1.6, 0, Math.PI * 2); ctx.fill();
     } else if (lm === 'pearl_tower') {
-      ctx.fillRect(lx - 1.5, hy - 54, 3, 54);
+      ctx.fillRect(lx - 1.5, hy - 56, 3, 56);
       ctx.beginPath(); ctx.arc(lx, hy - 22, 6, 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath(); ctx.arc(lx, hy - 40, 4.5, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(lx, hy - 42, 4.5, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#f43f5e';
-      ctx.beginPath(); ctx.arc(lx, hy - 56, 2, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(lx, hy - 58, 2, 0, Math.PI * 2); ctx.fill();
     } else if (lm === 'eiffel') {
       ctx.beginPath();
       ctx.moveTo(lx - 12, hy);
@@ -2061,7 +2233,7 @@
   function drawHanRiver(dt) {
     const hy = state.horizonY;
 
-    // 1. Twinkling stars & glowing moon
+    // 1. Sky Atmosphere: Twinkling stars, drifting night clouds, high-altitude plane & glowing moon
     ctx.fillStyle = '#e2e8f0';
     for (const s of state.stars) {
       s.phase += dt * 1.5;
@@ -2070,16 +2242,45 @@
     }
     ctx.globalAlpha = 1;
 
+    ctx.fillStyle = '#94a3b8';
+    for (const cl of state.clouds) {
+      cl.x += cl.vx * dt;
+      if (cl.x > w + cl.w) cl.x = -cl.w;
+      ctx.globalAlpha = cl.alpha;
+      ctx.beginPath();
+      ctx.ellipse(cl.x, cl.y, cl.w * 0.5, cl.h * 0.5, 0, 0, Math.PI * 2);
+      ctx.ellipse(cl.x - cl.w * 0.24, cl.y + 3, cl.w * 0.32, cl.h * 0.42, 0, 0, Math.PI * 2);
+      ctx.ellipse(cl.x + cl.w * 0.24, cl.y + 3, cl.w * 0.30, cl.h * 0.40, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // Distant airplane with blinking beacon
+    const pl = state.plane;
+    pl.x += pl.vx * dt;
+    pl.blink += dt * 4.2;
+    if (pl.x > w + 30) pl.x = -30;
+    ctx.fillStyle = 'rgba(226, 232, 240, 0.55)';
+    ctx.beginPath(); ctx.arc(pl.x, pl.y, 1.0, 0, Math.PI * 2); ctx.fill();
+    if (Math.sin(pl.blink) > 0.65) {
+      ctx.fillStyle = '#fb7185';
+      ctx.beginPath(); ctx.arc(pl.x - 3, pl.y, 1.3, 0, Math.PI * 2); ctx.fill();
+    }
+
     const moonX = w * 0.76;
-    const moonY = h * 0.18;
-    ctx.drawImage(state.moonHalo, moonX - 48, moonY - 48, 96, 96);
+    const moonY = h * 0.17;
+    ctx.drawImage(state.moonHalo, moonX - 54, moonY - 54, 108, 108);
     ctx.fillStyle = state.moonColor || '#fef9c3';
     ctx.beginPath();
-    ctx.arc(moonX, moonY, 12, 0, Math.PI * 2);
+    ctx.arc(moonX, moonY, 12.5, 0, Math.PI * 2);
     ctx.fill();
 
-    // 2. Distant hills & cultural landmark silhouette
-    ctx.fillStyle = '#09111f';
+    // Soft city-light atmospheric glow along the horizon sky
+    ctx.fillStyle = state.horizonGlowGrad;
+    ctx.fillRect(0, hy - 84, w, 90);
+
+    // 2. Layered Distant Hills, Far Skyline, Near Illuminated Skyline & Cultural Landmarks
+    ctx.fillStyle = '#080f1d';
     ctx.beginPath();
     ctx.moveTo(0, hy);
     ctx.quadraticCurveTo(w * 0.16, hy - 22, w * 0.34, hy - 6);
@@ -2090,38 +2291,179 @@
     ctx.closePath();
     ctx.fill();
 
+    ctx.fillStyle = '#091224';
+    for (const ft of state.farTowers) {
+      ctx.fillRect(ft.x, hy - ft.h, ft.w, ft.h);
+    }
+
+    for (const nt of state.nearTowers) {
+      ctx.fillStyle = '#0c162b';
+      ctx.fillRect(nt.x, hy - nt.h, nt.w, nt.h);
+      for (const wn of nt.wins) {
+        wn.phase += dt * 0.9;
+        ctx.globalAlpha = 0.25 + 0.25 * Math.sin(wn.phase);
+        ctx.fillStyle = wn.warm ? (state.lightWarm || '#fbbf24') : (state.lightCool || '#7dd3fc');
+        ctx.fillRect(wn.x, wn.y, 2.2, 2.6);
+      }
+    }
+    ctx.globalAlpha = 1;
+
     drawRiverLandmark(hy);
 
-    // 3. Perspective river channel
+    // 3. River Plane & Multi-Layer Water Reflections
     ctx.fillStyle = state.waterGrad;
     ctx.fillRect(0, hy, w, h - hy);
 
-    // Subtle dark curving left/right shoreline banks near the horizon
-    ctx.fillStyle = '#060c17';
+    // 3a. Soft Mirrored Skyline Reflection on upper water
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, hy, w, (h - hy) * 0.36);
+    ctx.clip();
+    ctx.translate(0, hy * 2);
+    ctx.scale(1, -0.45);
+    ctx.globalAlpha = 0.24;
+    ctx.fillStyle = '#050a14';
+    for (const nt of state.nearTowers) {
+      ctx.fillRect(nt.x, hy - nt.h, nt.w, nt.h);
+    }
+    ctx.restore();
+    ctx.globalAlpha = 1;
+
+    // 3b. Soft Vertical City-Light & Bridge Bokeh Reflection Columns + Wavy Specular Glints
+    for (const col of state.cityCols) {
+      col.phase += dt * 1.4;
+      const pulse = 0.8 + 0.2 * Math.sin(col.phase);
+      ctx.globalAlpha = col.alpha * 0.65 * pulse;
+      ctx.drawImage(col.sprite, col.x - col.w * 0.7, hy - 6, col.w * 1.4, col.len);
+
+      ctx.fillStyle = col.color;
+      const steps = 9;
+      for (let s = 0; s < steps; s++) {
+        const stT = s / (steps - 1);
+        const gy = hy + 6 + stT * (col.len * 0.82);
+        const waveShift = Math.sin(elapsed * 2.2 + gy * 0.14 + col.x * 0.04) * (2.5 + stT * 4.5);
+        const gw = (3 + stT * 7) * (0.7 + 0.3 * Math.cos(elapsed * 1.8 + s));
+        ctx.globalAlpha = col.alpha * (1 - stT * 0.82) * pulse;
+        ctx.beginPath();
+        ctx.ellipse(col.x + waveShift, gy, gw, 1.0 + stT * 0.6, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.globalAlpha = 1;
+
+    // 3c. Soft Stretched Moonlight Sheen + Continuous Undulating Glitter Path
+    ctx.globalAlpha = 0.22;
+    ctx.drawImage(state.moonHalo, moonX - 36, hy - 8, 72, (h - hy) * 0.88);
+    ctx.fillStyle = state.moonColor || '#fef9c3';
+    for (let i = 0; i < state.moonBands.length; i++) {
+      const mb = state.moonBands[i];
+      const sway = Math.sin(elapsed * mb.freq + mb.phase + mb.y * 0.09) * (3 + mb.t * 9);
+      const breath = 0.78 + 0.22 * Math.sin(elapsed * 2.6 + mb.phase);
+      const rw = mb.baseW * breath;
+      const rh = 1.1 + mb.t * 1.15;
+      ctx.globalAlpha = (0.34 - mb.t * 0.24) * breath;
+      ctx.beginPath();
+      ctx.ellipse(moonX + sway + mb.jitter, mb.y, rw * 0.5, rh, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // 3d. Banpo Bridge Moonlight Rainbow Fountain (Korean 'namsan')
+    if (state.landmark === 'namsan') {
+      const bDeckY = hy - 7;
+      for (const jet of state.fountainJets) {
+        const sway = Math.sin(elapsed * 2.2 + jet.phase) * 3;
+        ctx.strokeStyle = jet.color;
+        ctx.lineWidth = 1.4;
+        ctx.globalAlpha = 0.26;
+        ctx.beginPath();
+        ctx.moveTo(jet.x, bDeckY);
+        ctx.quadraticCurveTo(jet.x + jet.spread + sway * 0.4, hy + 2, jet.x + jet.spread * 2 + sway, hy + 16);
+        ctx.stroke();
+
+        // Colorful water reflection shimmering below fountain splash
+        ctx.fillStyle = jet.color;
+        for (let r = 0; r < 3; r++) {
+          const ry = hy + 18 + r * 8;
+          const rx = jet.x + jet.spread * 2 + Math.sin(elapsed * 2.6 + jet.phase + r) * 3;
+          ctx.globalAlpha = 0.16 - r * 0.04;
+          ctx.beginPath();
+          ctx.ellipse(rx, ry, 3.5 + r * 1.5, 1.1, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    // 3e. Moving Bridge Traffic Water Reflections + Perspective Wave Contours
+    const bDeckY = hy - 7;
+    for (const car of state.cars) {
+      car.x += car.vx * dt;
+      if (car.dir > 0 && car.x > w * 0.90) car.x = w * 0.10;
+      if (car.dir < 0 && car.x < w * 0.10) car.x = w * 0.90;
+      ctx.fillStyle = car.warm ? '#fef08a' : '#fb7185';
+      for (let r = 0; r < 3; r++) {
+        const ry = hy + 5 + r * 7;
+        const rx = car.x + Math.sin(elapsed * 3.1 + r + car.x * 0.05) * 2;
+        ctx.globalAlpha = 0.22 - r * 0.06;
+        ctx.beginPath();
+        ctx.ellipse(rx, ry, 2.4 + r * 0.8, 0.9, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    ctx.strokeStyle = state.rippleColor || '#93c5fd';
+    ctx.lineWidth = 1.05;
+    for (const wv of state.waves) {
+      wv.x += wv.vx * dt;
+      wv.phase += dt * 1.5;
+      if (wv.x > w + wv.w) wv.x = -wv.w;
+      ctx.globalAlpha = wv.alpha * (0.7 + 0.3 * Math.sin(wv.phase));
+      ctx.beginPath();
+      ctx.moveTo(wv.x, wv.y);
+      ctx.quadraticCurveTo(wv.x + wv.w * 0.5, wv.y + Math.sin(wv.phase) * 2.0, wv.x + wv.w, wv.y);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+
+    // 3f. Horizon Mist Band & Hangang Riverside Park Shorelines
+    ctx.fillStyle = state.waterMistGrad;
+    ctx.fillRect(0, hy - 4, w, 32);
+
+    ctx.fillStyle = '#050a14';
     ctx.beginPath();
     ctx.moveTo(0, hy);
-    ctx.lineTo(w * 0.18, hy);
-    ctx.quadraticCurveTo(w * 0.08, hy + (h - hy) * 0.14, 0, hy + (h - hy) * 0.24);
+    ctx.lineTo(w * 0.19, hy);
+    ctx.quadraticCurveTo(w * 0.09, hy + (h - hy) * 0.15, 0, hy + (h - hy) * 0.25);
     ctx.closePath();
     ctx.fill();
 
     ctx.beginPath();
     ctx.moveTo(w, hy);
-    ctx.lineTo(w * 0.82, hy);
-    ctx.quadraticCurveTo(w * 0.92, hy + (h - hy) * 0.14, w, hy + (h - hy) * 0.24);
+    ctx.lineTo(w * 0.81, hy);
+    ctx.quadraticCurveTo(w * 0.91, hy + (h - hy) * 0.15, w, hy + (h - hy) * 0.25);
     ctx.closePath();
     ctx.fill();
 
-    // 4. Culturally tailored river bridge + pinpoint lights
-    const bLeft = w * 0.12;
-    const bRight = w * 0.88;
-    const bDeckY = hy - 7;
+    // 4. Illuminated Bridge Structure, Piers, Lamps & Traffic
+    const bLeft = w * 0.08;
+    const bRight = w * 0.92;
     ctx.strokeStyle = 'rgba(30, 41, 59, 0.95)';
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 2.2;
     ctx.beginPath();
     ctx.moveTo(bLeft, bDeckY);
     ctx.lineTo(bRight, bDeckY);
     ctx.stroke();
+
+    // Bridge piers extending to water + dark mirrored pier reflections
+    ctx.fillStyle = '#0f172a';
+    for (let p = 0; p < 5; p++) {
+      const px = bLeft + ((p + 0.5) / 5) * (bRight - bLeft);
+      ctx.fillRect(px - 2, bDeckY, 4, hy - bDeckY + 1);
+      ctx.globalAlpha = 0.26;
+      ctx.fillRect(px - 2, hy + 1, 4, 14);
+      ctx.globalAlpha = 1;
+    }
 
     const br = state.bridge || 'arch';
     ctx.lineWidth = 1.6;
@@ -2147,68 +2489,63 @@
       }
     } else {
       ctx.beginPath();
-      ctx.moveTo(w * 0.30, bDeckY);
-      ctx.quadraticCurveTo(w * 0.50, bDeckY - 22, w * 0.70, bDeckY);
+      ctx.moveTo(w * 0.28, bDeckY);
+      ctx.quadraticCurveTo(w * 0.50, bDeckY - 24, w * 0.72, bDeckY);
       ctx.stroke();
       ctx.fillStyle = '#1e293b';
-      ctx.fillRect(w * 0.30 - 2, bDeckY - 14, 4, 16);
-      ctx.fillRect(w * 0.70 - 2, bDeckY - 14, 4, 16);
+      ctx.fillRect(w * 0.28 - 2, bDeckY - 14, 4, 16);
+      ctx.fillRect(w * 0.72 - 2, bDeckY - 14, 4, 16);
     }
 
-    // Bridge lights + broken reflection columns on water
     for (const bl of state.bridgeLights) {
       bl.phase += dt * 2.1;
-      const pulse = 0.55 + 0.35 * Math.sin(bl.phase);
+      const pulse = 0.60 + 0.35 * Math.sin(bl.phase);
       ctx.globalAlpha = pulse;
       ctx.fillStyle = bl.warm ? (state.lightWarm || '#fbbf24') : (state.lightCool || '#38bdf8');
       ctx.beginPath();
       ctx.arc(bl.x, bDeckY - 1, 1.8, 0, Math.PI * 2);
       ctx.fill();
-
-      for (let row = 0; row < 5; row++) {
-        const ry = hy + 6 + row * 12;
-        const rw = 4 + row * 2.2;
-        const rx = bl.x + Math.sin(elapsed * 2.2 + row + bl.phase) * 3;
-        ctx.globalAlpha = (0.28 - row * 0.045) * pulse;
-        ctx.fillRect(rx - rw * 0.5, ry, rw, 1.6);
-      }
     }
 
-    // 5. Broken moonlight reflection column across the river
-    ctx.fillStyle = state.moonColor || '#fef9c3';
-    for (let row = 0; row < 16; row++) {
-      const t = row / 15;
-      const ry = hy + 8 + t * (h - hy) * 0.78;
-      const rw = 8 + t * 44 + Math.sin(elapsed * 2.4 + row) * 5;
-      const rx = moonX + Math.sin(elapsed * 1.9 + row * 0.8) * (4 + t * 8);
-      ctx.globalAlpha = 0.32 - t * 0.22;
-      ctx.fillRect(rx - rw * 0.5, ry, rw, 2 + t * 1.4);
+    // Moving cars on bridge deck
+    ctx.globalAlpha = 0.92;
+    for (const car of state.cars) {
+      ctx.fillStyle = car.warm ? '#fef08a' : '#fb7185';
+      ctx.beginPath();
+      ctx.arc(car.x, bDeckY - 2.2, 1.3, 0, Math.PI * 2);
+      ctx.fill();
     }
+    ctx.globalAlpha = 1;
 
-    // 6. Flowing horizontal current ripples
-    ctx.fillStyle = state.rippleColor || '#93c5fd';
-    for (const rp of state.ripples) {
-      rp.x += rp.vx * dt;
-      rp.phase += dt * 1.6;
-      if (rp.x > w + rp.w) rp.x = -rp.w;
-      ctx.globalAlpha = rp.alpha * (0.7 + 0.3 * Math.sin(rp.phase));
-      ctx.fillRect(rp.x, rp.y, rp.w, 1.5);
-    }
-
-    // 7. Cultural river watercraft with wake
+    // 5. Upgraded Watercraft + Rippling Golden Water Reflection + Wake
     const bt = state.boat;
     bt.x += bt.vx * dt;
     if (bt.x > w + 90) bt.x = -90;
     const by = bt.y + Math.sin(elapsed * 1.8) * 1.5;
 
+    // Rippling reflection directly below watercraft
     ctx.globalAlpha = 0.26;
+    ctx.drawImage(state.warmSprite, bt.x - 26, by + 4, 52, 26);
+    ctx.fillStyle = state.lightWarm || '#fde047';
+    for (let r = 0; r < 6; r++) {
+      const ry = by + 9 + r * 3.8;
+      const rx = bt.x + Math.sin(elapsed * 3.0 + r) * (2.5 + r * 0.6);
+      const rw = (18 - r * 1.8) * (0.8 + 0.2 * Math.cos(elapsed * 2.4 + r));
+      ctx.globalAlpha = 0.24 - r * 0.032;
+      ctx.beginPath();
+      ctx.ellipse(rx, ry, rw * 0.5, 1.0, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Curved twin V-wake foam lines behind stern
+    ctx.globalAlpha = 0.28;
     ctx.strokeStyle = state.rippleColor || '#bae6fd';
     ctx.lineWidth = 1.4;
     ctx.beginPath();
-    ctx.moveTo(bt.x - 16, by + 2);
-    ctx.lineTo(bt.x - 68, by - 9);
-    ctx.moveTo(bt.x - 16, by + 3);
-    ctx.lineTo(bt.x - 72, by + 13);
+    ctx.moveTo(bt.x - 18, by + 3);
+    ctx.quadraticCurveTo(bt.x - 44, by - 2, bt.x - 74, by - 10);
+    ctx.moveTo(bt.x - 18, by + 4);
+    ctx.quadraticCurveTo(bt.x - 44, by + 9, bt.x - 78, by + 15);
     ctx.stroke();
 
     ctx.globalAlpha = 1;
@@ -2234,22 +2571,29 @@
       ctx.fillStyle = '#fde047';
       ctx.beginPath(); ctx.arc(bt.x, by - 1, 2.8, 0, Math.PI * 2); ctx.fill();
     } else {
+      // Sleek 2-deck Hangang Cruise Ferry
       ctx.beginPath();
-      ctx.moveTo(bt.x - 20, by);
-      ctx.lineTo(bt.x + 22, by);
-      ctx.lineTo(bt.x + 15, by + 7);
-      ctx.lineTo(bt.x - 17, by + 7);
+      ctx.moveTo(bt.x - 24, by);
+      ctx.lineTo(bt.x + 26, by);
+      ctx.lineTo(bt.x + 18, by + 7);
+      ctx.lineTo(bt.x - 20, by + 7);
       ctx.closePath();
       ctx.fill();
 
       ctx.fillStyle = '#1e293b';
-      ctx.fillRect(bt.x - 11, by - 7, 20, 7);
+      ctx.fillRect(bt.x - 14, by - 6, 26, 6);
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(bt.x - 9, by - 10, 16, 4);
       ctx.fillStyle = state.lightWarm || '#fde047';
-      ctx.fillRect(bt.x - 8, by - 5, 4, 3);
-      ctx.fillRect(bt.x - 1, by - 5, 4, 3);
-      ctx.fillRect(bt.x + 5, by - 5, 3, 3);
+      ctx.fillRect(bt.x - 11, by - 4.5, 4, 2.6);
+      ctx.fillRect(bt.x - 4, by - 4.5, 4, 2.6);
+      ctx.fillRect(bt.x + 3, by - 4.5, 4, 2.6);
+      ctx.fillRect(bt.x - 6, by - 8.8, 3.5, 2.0);
+      ctx.fillRect(bt.x + 1, by - 8.8, 3.5, 2.0);
       ctx.fillStyle = '#fb7185';
-      ctx.beginPath(); ctx.arc(bt.x - 14, by - 2, 1.4, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(bt.x - 17, by - 2, 1.4, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath(); ctx.arc(bt.x + 21, by - 2, 1.3, 0, Math.PI * 2); ctx.fill();
     }
   }
 
