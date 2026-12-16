@@ -177,19 +177,40 @@
       (L && L.findCulturalTheme ? L.findCulturalTheme(themeId) : null);
   }
 
+  let lastAppliedThemeLang = '';
+
   function applyTheme(themeId) {
     const mapped = LEGACY_THEME_MAP[themeId] || themeId || 'snow-dyn';
     state.theme = mapped;
+    const langId = getActiveStudyLangId();
+    lastAppliedThemeLang = langId;
+
     document.documentElement.setAttribute('data-theme', state.theme);
     document.documentElement.removeAttribute('data-auto-phase');
-    const bgHex = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
+
+    const themeObj = THEMES.find(function (t) { return t.id === state.theme; });
+    const spec = (L && L.getThemeVisualSpec) ? L.getThemeVisualSpec(state.theme, langId, themeObj) : null;
+
+    if (spec && !spec.universal && spec.bg && spec.bgGrad) {
+      document.documentElement.style.setProperty('--bg', spec.bg);
+      document.documentElement.style.setProperty('--bg-grad', spec.bgGrad);
+      if (els.app) els.app.style.backgroundSize = spec.bgSize || '';
+    } else {
+      document.documentElement.style.removeProperty('--bg');
+      document.documentElement.style.removeProperty('--bg-grad');
+      if (els.app) els.app.style.backgroundSize = '';
+    }
+
+    const bgHex = (spec && !spec.universal && spec.bg)
+      ? spec.bg
+      : getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
     const themeMeta = document.querySelector('meta[name="theme-color"]');
     if (themeMeta && bgHex) themeMeta.setAttribute('content', bgHex);
     if (els.themeEmblemFill) {
-      const themeObj = THEMES.find(function (t) { return t.id === state.theme; });
-      if (themeObj && themeObj.color) els.themeEmblemFill.style.background = themeObj.color;
+      const fillCol = (spec && spec.color) || (themeObj && themeObj.color);
+      if (fillCol) els.themeEmblemFill.style.background = fillCol;
     }
-    if (global.SseukScenes) global.SseukScenes.setTheme(state.theme);
+    if (global.SseukScenes) global.SseukScenes.setTheme(state.theme, spec ? spec.sceneStyle : null);
     F.saveState(state);
   }
 
@@ -1345,11 +1366,13 @@
     }).join('');
 
     const gridHtml = THEMES.filter(function (t) { return t.cat === cat; }).map(function (t) {
-      const displayName = (L && L.getLocalizedThemeName) ? L.getLocalizedThemeName(t.id, langId, t.name) : t.name;
+      const spec = (L && L.getThemeVisualSpec) ? L.getThemeVisualSpec(t.id, langId, t) : null;
+      const displayName = spec ? spec.name : ((L && L.getLocalizedThemeName) ? L.getLocalizedThemeName(t.id, langId, t.name) : t.name);
+      const swatchColor = (spec && spec.color) ? spec.color : t.color;
       return (
         '<button type="button" class="theme-swatch ' + (state.theme === t.id ? 'active' : '') + '" data-pick-theme="' + t.id + '">' +
           (t.dynamic ? '<span class="theme-live-dot" aria-hidden="true"></span>' : '') +
-          '<span class="swatch-dot" style="background:' + t.color + '"></span>' +
+          '<span class="swatch-dot" style="background:' + swatchColor + '"></span>' +
           '<span>' + escapeHtml(displayName) + '</span>' +
         '</button>'
       );
@@ -2399,6 +2422,9 @@
   }
 
   function refreshCurrentMode() {
+    if (getActiveStudyLangId() !== lastAppliedThemeLang) {
+      applyTheme(state.theme);
+    }
     if (state.mode === 'anki') {
       renderAnkiCard();
     } else {

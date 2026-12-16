@@ -620,9 +620,61 @@ function startServer() {
     await page.waitForTimeout(280);
     const esSceneText = await page.textContent('#sheet-root');
     assert(esSceneText.includes('Guadalquivir') && esSceneText.includes('Retiro Autumn') && esSceneText.includes('Madrid Cafe'), 'Spanish cultural scene names missing');
-    await page.screenshot({ path: path.join(SHOTS_DIR, '60-v20-themes-es-scenes.png') });
+    assert(esSceneText.includes('Northern Lights') && esSceneText.includes('Shooting Stars'), 'Universal themes must keep consistent names');
+    await page.screenshot({ path: path.join(SHOTS_DIR, '68-v21-themes-es-swatches.png') });
+
+    // Capture Spanish rendered scenes & canvas data URLs for pixel-diff verification
+    const captureScene = async (themeId, shotName) => {
+      await page.click(`[data-pick-theme="${themeId}"]`);
+      await page.click('#sheet-close');
+      await page.waitForTimeout(220);
+      if (shotName) await page.screenshot({ path: path.join(SHOTS_DIR, shotName) });
+      const data = await page.evaluate(() => {
+        const c = document.getElementById('scene-canvas');
+        const bgGrad = getComputedStyle(document.documentElement).getPropertyValue('--bg-grad').trim();
+        return { dataUrl: c ? c.toDataURL() : '', bgGrad };
+      });
+      await page.click('#rail-theme');
+      await page.waitForTimeout(160);
+      return data;
+    };
+    const esSnow = await captureScene('snow-dyn', '62-v21-es-sierra-nevada.png');
+    const esAutumn = await captureScene('autumn-dyn', '64-v21-es-retiro-autumn.png');
+    const esRiver = await captureScene('hanriver-dyn', '66-v21-es-guadalquivir.png');
     await page.click('[data-pick-theme="snow-dyn"]');
     await page.click('#sheet-close');
+
+    // Verify 8 universal themes + 28 culturally distinct visual specs across ko / ja / es
+    const themeSpecAudit = await page.evaluate(() => {
+      const L = window.SseukLanguages;
+      const univ = L.UNIVERSAL_THEME_IDS || [];
+      const allIds = [
+        'snow-dyn','marine-dyn','sakura-dyn','koi-dyn','lantern-dyn','autumn-dyn','firefly-dyn','rain-dyn','cosmos-dyn',
+        'aurora-dyn','clouds-dyn','butterfly-dyn','cafe-dyn','dandelion-dyn','jelly-dyn','ember-dyn','hanriver-dyn','bamboo-dyn',
+        'hanji','wood','hinoki','celadon','slate','obsidian','rose','terracotta','sagepaper','blueprint',
+        'jeju','seoul-dusk','busan','milk-tea','lavender','plum','moss','ivory-grid'
+      ];
+      let univSame = true;
+      univ.forEach((id) => {
+        const ko = L.getThemeVisualSpec(id, 'ko', { name: id, color: '#111' });
+        const ja = L.getThemeVisualSpec(id, 'ja', { name: id, color: '#111' });
+        const es = L.getThemeVisualSpec(id, 'es', { name: id, color: '#111' });
+        if (!ko.universal || !ja.universal || !es.universal || ko.name !== ja.name || ko.color !== es.color) univSame = false;
+      });
+      let cultDiffCount = 0;
+      allIds.filter((id) => univ.indexOf(id) === -1).forEach((id) => {
+        const ko = L.getThemeVisualSpec(id, 'ko', { name: id, color: '#111' });
+        const ja = L.getThemeVisualSpec(id, 'ja', { name: id, color: '#111' });
+        const es = L.getThemeVisualSpec(id, 'es', { name: id, color: '#111' });
+        if (!ko.universal && ko.name !== es.name && ko.bgGrad !== ja.bgGrad && ko.bgGrad !== es.bgGrad) {
+          cultDiffCount += 1;
+        }
+      });
+      return { univCount: univ.length, univSame, cultDiffCount };
+    });
+    assert.strictEqual(themeSpecAudit.univCount, 8, 'Expected 8 universal themes (~22%)');
+    assert.strictEqual(themeSpecAudit.univSame, true, 'Universal themes must stay identical across languages');
+    assert.strictEqual(themeSpecAudit.cultDiffCount, 28, `Expected all 28 cultural themes to differ visually, got ${themeSpecAudit.cultDiffCount}`);
 
     // Real sql.js .apkg + CSV + JSON round-trip test
     const roundTrip = await page.evaluate(async () => {
@@ -656,6 +708,21 @@ function startServer() {
     await page.click('[data-pick-lang="ko"]');
     await page.click('[data-stage-tier="complete_beginner"]');
     await page.click('[data-pick-stage="cb-vowels"]');
+
+    // Capture Korean rendered scenes & assert real canvas pixel + bgGrad differences vs Spanish
+    await page.click('#rail-theme');
+    await page.waitForTimeout(240);
+    await page.screenshot({ path: path.join(SHOTS_DIR, '67-v21-themes-ko-swatches.png') });
+    const koSnow = await captureScene('snow-dyn', '61-v21-ko-seoul-snow.png');
+    const koAutumn = await captureScene('autumn-dyn', '63-v21-ko-ginkgo.png');
+    const koRiver = await captureScene('hanriver-dyn', '65-v21-ko-han-river.png');
+    await page.click('[data-pick-theme="snow-dyn"]');
+    await page.click('#sheet-close');
+
+    assert.notStrictEqual(koSnow.dataUrl, esSnow.dataUrl, 'Seoul Snow and Sierra Nevada canvases must render different pixels');
+    assert.notStrictEqual(koSnow.bgGrad, esSnow.bgGrad, 'Seoul Snow and Sierra Nevada gradients must differ');
+    assert.notStrictEqual(koAutumn.dataUrl, esAutumn.dataUrl, 'Ginkgo Leaves and Retiro Autumn canvases must render different pixels');
+    assert.notStrictEqual(koRiver.dataUrl, esRiver.dataUrl, 'Han River and Guadalquivir canvases must render different pixels');
 
     const dayStreakVal = await page.evaluate(() => JSON.parse(localStorage.getItem('sseuk-state-v1')).dayStreak);
     assert(dayStreakVal >= 1, 'Calendar dayStreak should be >= 1');
