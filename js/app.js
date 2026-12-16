@@ -1324,16 +1324,16 @@
     });
   }
 
-  function openThemeSheet(activeCat, culturalLangId) {
+  function openThemeSheet(activeCat) {
     const curCult = L && L.findCulturalTheme ? L.findCulturalTheme(state.theme) : null;
     const curObj = THEMES.find(function (t) { return t.id === state.theme; }) || THEMES[0];
     const cat = (typeof activeCat === 'string' && activeCat)
       ? activeCat
       : (curCult ? 'cultural' : (curObj.cat || 'scenes'));
-    const selCultLangId = culturalLangId || (curCult ? curCult.langId : getActiveStudyLangId());
-    const selCultLang = (L && L.getLanguage(selCultLangId)) || (L && L.LANGUAGES[0]);
+    const activeLangId = getActiveStudyLangId();
+    const activeLang = (L && L.getLanguage(activeLangId)) || (L && L.LANGUAGES[0]);
     const cats = [
-      { id: 'cultural', label: selCultLang ? selCultLang.english : 'Cultural' },
+      { id: 'cultural', label: activeLang ? activeLang.english : 'Cultural' },
       { id: 'scenes', label: 'Scenes' },
       { id: 'craft', label: 'Craft' },
       { id: 'atmosphere', label: 'Mood' }
@@ -1345,10 +1345,7 @@
 
     let scrollInnerHtml = '';
     if (cat === 'cultural' && L && L.getCulturalThemes) {
-      const langOpts = L.LANGUAGES.map(function (l) {
-        return '<option value="' + escapeHtml(l.id) + '" ' + (l.id === selCultLangId ? 'selected' : '') + '>' + escapeHtml(L.formatLanguageLabel(l)) + '</option>';
-      }).join('');
-      const cultList = L.getCulturalThemes(selCultLangId);
+      const cultList = L.getCulturalThemes(activeLangId);
       const cultGrid = cultList.map(function (t) {
         return (
           '<button type="button" class="theme-swatch ' + (state.theme === t.id ? 'active' : '') + '" data-pick-theme="' + escapeHtml(t.id) + '">' +
@@ -1359,9 +1356,7 @@
           '</button>'
         );
       }).join('');
-      scrollInnerHtml =
-        '<select id="cultural-theme-lang" class="deck-select" aria-label="Theme language">' + langOpts + '</select>' +
-        '<div class="theme-grid">' + cultGrid + '</div>';
+      scrollInnerHtml = '<div class="theme-grid">' + cultGrid + '</div>';
     } else {
       const gridHtml = THEMES.filter(function (t) { return t.cat === cat; }).map(function (t) {
         return (
@@ -1386,22 +1381,15 @@
 
     els.sheetRoot.querySelector('#sheet-close').addEventListener('click', closeSheet);
 
-    const cultSel = els.sheetRoot.querySelector('#cultural-theme-lang');
-    if (cultSel) {
-      cultSel.addEventListener('change', function () {
-        openThemeSheet('cultural', cultSel.value);
-      });
-    }
-
     els.sheetRoot.querySelectorAll('[data-theme-cat]').forEach(function (btn) {
       btn.addEventListener('click', function () {
-        openThemeSheet(btn.getAttribute('data-theme-cat'), selCultLangId);
+        openThemeSheet(btn.getAttribute('data-theme-cat'));
       });
     });
     els.sheetRoot.querySelectorAll('[data-pick-theme]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         applyTheme(btn.getAttribute('data-pick-theme'));
-        openThemeSheet(cat, selCultLangId);
+        openThemeSheet(cat);
       });
     });
   }

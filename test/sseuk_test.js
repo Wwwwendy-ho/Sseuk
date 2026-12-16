@@ -368,7 +368,7 @@ function startServer() {
       assert(!forbiddenRe.test(nm), `Theme name should be general, got: ${nm}`);
     }
 
-    // Cultural tab (Korean default + Japanese switcher) & fixed-height verification
+    // Cultural tab (strictly tied to active study language: Korean here, no cross-language dropdown)
     await page.click('[data-theme-cat="cultural"]');
     await page.waitForTimeout(280);
     sheetHeights.push(await page.evaluate(() => document.querySelector('#sheet-root .sheet-card').getBoundingClientRect().height));
@@ -376,19 +376,13 @@ function startServer() {
     const minH = Math.min.apply(null, sheetHeights);
     assert(maxH - minH <= 2, `Backgrounds sheet height changed across tabs (${minH} vs ${maxH})`);
 
+    const cultTabLabel = await page.textContent('#sheet-root [data-theme-cat="cultural"]');
+    assert.strictEqual(cultTabLabel.trim(), 'Korean', `Cultural tab should be Korean when studying Korean, got: ${cultTabLabel}`);
+    assert.strictEqual(await page.locator('#cultural-theme-lang').count(), 0, 'Cross-language dropdown should not appear in Backgrounds');
     const koCultText = await page.textContent('#sheet-root');
     assert(koCultText.includes('Han River Night') && koCultText.includes('Hanji Paper'), 'Korean cultural themes missing');
+    assert(!koCultText.includes('Kyoto Sakura'), 'Japanese themes must not appear while studying Korean');
     await page.screenshot({ path: path.join(SHOTS_DIR, '57-v17-themes-cultural-ko.png') });
-
-    await page.selectOption('#cultural-theme-lang', 'ja');
-    await page.waitForTimeout(160);
-    const jaCultText = await page.textContent('#sheet-root');
-    assert(jaCultText.includes('Kyoto Sakura') && jaCultText.includes('Washi Paper') && jaCultText.includes('Hinoki Cedar'), 'Japanese cultural themes missing');
-    await page.click('[data-pick-theme="cult-ja-sakura"]');
-    await page.waitForTimeout(160);
-    const sakuraMeta = await page.getAttribute('meta[name="theme-color"]', 'content');
-    assert.strictEqual(sakuraMeta, '#1c101a', 'Cultural theme should sync theme-color meta');
-    await page.screenshot({ path: path.join(SHOTS_DIR, '58-v17-themes-cultural-ja.png') });
 
     const cultCountsOk = await page.evaluate(() => {
       return window.SseukLanguages.LANGUAGES.every((l) => window.SseukLanguages.getCulturalThemes(l.id).length >= 4);
@@ -609,6 +603,19 @@ function startServer() {
     await page.click('#stage-pill');
     await page.waitForTimeout(280);
     await page.screenshot({ path: path.join(SHOTS_DIR, '54-v16-my-decks-lang.png') });
+    await page.click('#sheet-close');
+
+    // Verify Backgrounds Cultural tab switches to Spanish while studying Spanish Cafe Starter
+    await page.click('#rail-theme');
+    await page.click('[data-theme-cat="cultural"]');
+    const esTabLabel = await page.textContent('#sheet-root [data-theme-cat="cultural"]');
+    assert.strictEqual(esTabLabel.trim(), 'Spanish', `Cultural tab should be Spanish for Spanish deck, got: ${esTabLabel}`);
+    const esCultText = await page.textContent('#sheet-root');
+    assert(esCultText.includes('Seville Dusk') && esCultText.includes('Mediterranean'), 'Spanish cultural themes missing');
+    await page.click('[data-pick-theme="cult-es-seville"]');
+    assert.strictEqual(await page.getAttribute('meta[name="theme-color"]', 'content'), '#1f100b', 'Spanish cultural theme should sync theme-color');
+    await page.click('[data-theme-cat="scenes"]');
+    await page.click('[data-pick-theme="snow-dyn"]');
     await page.click('#sheet-close');
 
     // Real sql.js .apkg + CSV + JSON round-trip test
