@@ -98,6 +98,7 @@
   let activeSlideIdx = 0;
   let ankiIdx = 0;
   let ankiRevealed = false;
+  let ankiReverse = false;
   let drillSoonMode = false;
   let consecutiveMisses = 0;
   let lastTapTime = 0;
@@ -105,12 +106,111 @@
   let tapHintShown = false;
   let tapHintTimer = null;
   let slideEnteredAt = Date.now();
+  let dwellPausedAt = 0;
+  let dwellPausedAccum = 0;
   let slideReplays = 0;
   let recentCardIds = [];
+  let recentMissedIds = [];
   let usedWildIds = {};
   let waveCursor = 0;
   let comboCount = 0;
+  let audioUnlocked = false;
+  let pendingAutoplaySlide = null;
+  let autoAdvanceTimer = null;
+  let flowWindow = []; // rolling last 10 quiz results (true/false)
+  let sessionMissStreak = 0;
+  let sessionSlidesViewed = 0;
+  let sessionQueue = []; // [{ cardId, dueAtSlide, step }]
+  let sessionDueIds = {};
+  let dueClearedShown = false;
+  let justOnboarded = false;
+  let lastQuizType = '';
+  let libSubTab = 'vocab'; // 'vocab' | 'chart'
+  let libFilter = 'all'; // 'all' | 'mastered' | 'learning' | 'flagged'
+  let libQuery = '';
+  let chartPickC = 'ㄱ';
+  let chartPickV = 'ㅏ';
   const CHALLENGE_GAPS = [3, 5, 4, 6];
+  const RESCUE_OFFSETS = [3, 9, 20];
+
+  function pauseDwell() {
+    if (!dwellPausedAt) dwellPausedAt = Date.now();
+  }
+
+  function resumeDwell() {
+    if (dwellPausedAt) {
+      dwellPausedAccum += Math.max(0, Date.now() - dwellPausedAt);
+      dwellPausedAt = 0;
+    }
+  }
+
+  function resetDwell() {
+    slideEnteredAt = Date.now();
+    dwellPausedAt = 0;
+    dwellPausedAccum = 0;
+  }
+
+  function getActiveDwellMs() {
+    const pausedExtra = dwellPausedAt ? Math.max(0, Date.now() - dwellPausedAt) : 0;
+    return Math.max(0, Date.now() - slideEnteredAt - dwellPausedAccum - pausedExtra);
+  }
+
+  function cancelAutoAdvance() {
+    if (autoAdvanceTimer) {
+      clearTimeout(autoAdvanceTimer);
+      autoAdvanceTimer = null;
+    }
+  }
+
+  function scheduleAutoAdvance(fromIdx) {
+    cancelAutoAdvance();
+    if (state.mode !== 'scroll' || activeSlideIdx !== fromIdx) return;
+    autoAdvanceTimer = setTimeout(function () {
+      autoAdvanceTimer = null;
+      if (state.mode === 'scroll' && activeSlideIdx === fromIdx && els.feed) {
+        els.feed.scrollBy({ top: els.feed.clientHeight, behavior: 'smooth' });
+      }
+    }, 650);
+  }
+
+  function markCardSeen(card) {
+    if (!card || !card.id) return;
+    state.seenCards = state.seenCards || {};
+    if (!state.seenCards[card.id]) {
+      state.seenCards[card.id] = Date.now();
+      F.saveState(state);
+    }
+  }
+
+  function getFlowMode() {
+    if (sessionMissStreak >= 2) return 'ease';
+    if (flowWindow.length >= 4) {
+      const hits = flowWindow.filter(Boolean).length;
+      const ratio = hits / flowWindow.length;
+      if (ratio < 0.70) return 'ease';
+      if (ratio >= 0.90 && comboCount >= 4) return 'push';
+    }
+    return 'steady';
+  }
+
+  function recordFlowResult(ok) {
+    flowWindow.push(Boolean(ok));
+    if (flowWindow.length > 10) flowWindow.shift();
+    sessionMissStreak = ok ? 0 : (sessionMissStreak + 1);
+  }
+
+  function queueIntraSessionCard(cardId, step) {
+    if (!cardId) return;
+    const s = Math.max(0, Math.min(RESCUE_OFFSETS.length - 1, step || 0));
+    const dueAt = activeSlideIdx + RESCUE_OFFSETS[s];
+    const existing = sessionQueue.find(function (q) { return q.cardId === cardId; });
+    if (existing) {
+      existing.step = s;
+      existing.dueAtSlide = dueAt;
+    } else {
+      sessionQueue.push({ cardId: cardId, dueAtSlide: dueAt, step: s });
+    }
+  }
 
   function scheduleTapHintFade(el) {
     if (!el) return;
@@ -153,18 +253,75 @@
     els.goalHairlineFill = document.getElementById('goal-hairline-fill');
   }
 
-  function playCardAudio(card, rate) {
-    slideReplays += 1;
-    if (!card || state.muted) return;
+  function getAudioUrlForCard(card) {
+    if (!card) return '';
+    if (card.id && card.id.indexOf('st-') === 0) return './audio/extra/' + encodeURIComponent(card.id) + '.mp3';
+    if (!card.isCustom && card.id) return './audio/' + encodeURIComponent(card.id) + '.mp3';
+    return '';
+  }
+
+  function playCardAudio(card, rate, isAuto, onBlocked) {
+    if (!isAuto) slideReplays += 1;
+    if (!card || state.muted) return false;
+    const opts = { isAuto: Boolean(isAuto), onBlocked: onBlocked };
+    if (card.id && card.id.indexOf('st-') === 0 && F.speakExtra) {
+      const lang = (card.langId && L) ? L.getLanguage(card.langId) : null;
+      const plain = D ? D.parseCloze(card.ko).plain : card.ko;
+      return F.speakExtra(card.id, plain, lang ? lang.bcp47 : 'en-US', rate || 1, opts);
+    }
     if (card.isCustom) {
       if (card.langId && L && F.speakText) {
         const lang = L.getLanguage(card.langId);
         const text = D ? D.parseCloze(card.ko).plain : card.ko;
-        if (lang && text) F.speakText(text, lang.bcp47, rate || 1);
+        if (lang && text) return F.speakText(text, lang.bcp47, rate || 1, opts);
       }
-      return;
+      return false;
     }
-    F.speakKo(C.getSpeakText(card), rate || 1, card.id);
+    return F.speakKo(C.getSpeakText(card), rate || 1, card.id, opts);
+  }
+
+  function prebufferUpcomingSlides(idx) {
+    if (!F.prebufferAudioUrls || !feedItems.length) return;
+    const urls = [];
+    for (let offset = 1; offset <= 2; offset++) {
+      const it = feedItems[idx + offset];
+      if (!it) continue;
+      const targetCard = it.card || (it.sign && it.sign.speakId ? C.getCardById(it.sign.speakId) : null);
+      const u = getAudioUrlForCard(targetCard);
+      if (u) urls.push(u);
+    }
+    if (urls.length) F.prebufferAudioUrls(urls);
+  }
+
+  function autoPlaySlide(idx) {
+    prebufferUpcomingSlides(idx);
+    if (state.mode !== 'scroll' || state.muted || !state.onboarded) return;
+    if (els.sheetRoot && !els.sheetRoot.classList.contains('hidden')) return;
+    if (els.modalRoot && !els.modalRoot.classList.contains('hidden')) return;
+    const item = feedItems[idx];
+    if (!item) return;
+
+    const onBlocked = function () {
+      pendingAutoplaySlide = idx;
+    };
+
+    if (item.type === 'card' && item.card) {
+      markCardSeen(item.card);
+      const rec = state.cards[item.card.id] || {};
+      const rate = (rec.rescueRemaining > 0) ? 0.75 : 1;
+      playCardAudio(item.card, rate, true, onBlocked);
+    } else if (item.type === 'listen' && item.card) {
+      const rec = state.cards[item.card.id] || {};
+      const rate = ((rec.listenStrength || 0) >= 3) ? 1.15 : 1;
+      playCardAudio(item.card, rate, true, onBlocked);
+    } else if (item.type === 'wild' && item.sign) {
+      F.speakKo(item.sign.ko, 1, item.sign.speakId, { isAuto: true, onBlocked: onBlocked });
+    } else if (item.type === 'builder' && item.drill) {
+      F.speakKo(item.drill.target, 1, '', { isAuto: true, onBlocked: onBlocked });
+    } else if (item.type === 'lang_drill' && item.drill && item.drill.speakText && item.deck && L) {
+      const dl = L.getLanguage(item.deck.langId);
+      if (dl && F.speakText) F.speakText(item.drill.speakText, dl.bcp47, 1, { isAuto: true, onBlocked: onBlocked });
+    }
   }
 
   function getActiveStudyLangId() {
@@ -235,7 +392,7 @@
     const stageIdx = C.STAGES.findIndex(function (s) { return s.id === state.stageId; });
     const unlockedStageIds = C.STAGES.slice(0, Math.max(1, stageIdx + 1)).map(function (s) { return s.id; });
 
-    // Smart "For You" blend: Review Soon + FSRS due across unlocked stages + current stage cards
+    // Smart "For You" blend: Review Soon + FSRS due + cooling-down pre-warm + current stage cards
     const seenIds = {};
     const blended = [];
 
@@ -248,7 +405,7 @@
       if (seenIds[card.id]) return;
       if (unlockedStageIds.indexOf(card.stage) === -1) return;
       const rec = state.cards[card.id];
-      if (rec && rec.due && rec.due <= now) {
+      if (rec && ((rec.due && rec.due <= now) || (F.isCoolingDown && F.isCoolingDown(rec, now)))) {
         seenIds[card.id] = true;
         blended.push(card);
       }
@@ -258,37 +415,148 @@
       if (!seenIds[card.id]) { seenIds[card.id] = true; blended.push(card); }
     });
 
-    blended.sort(function (a, b) {
-      const sa = soonMap[a.id] ? 1 : 0;
-      const sb = soonMap[b.id] ? 1 : 0;
-      if (sa !== sb) return sb - sa;
-      const ca = state.cards[a.id] || {};
-      const cb = state.cards[b.id] || {};
-      const ta = ca.tricky ? 1 : 0;
-      const tb = cb.tricky ? 1 : 0;
-      if (ta !== tb) return tb - ta;
-      const currA = a.stage === state.stageId ? 0 : 1;
-      const currB = b.stage === state.stageId ? 0 : 1;
-      if (currA !== currB) return currA - currB;
-      return (ca.due || 0) - (cb.due || 0);
+    return F.rankDeckByRetrievability ? F.rankDeckByRetrievability(blended, state, now) : blended;
+  }
+
+  function shuffleArray(arr) {
+    const copy = arr.slice();
+    for (let i = copy.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = copy[i];
+      copy[i] = copy[j];
+      copy[j] = tmp;
+    }
+    return copy;
+  }
+
+  function pickSmartDistractors(card, pool, count) {
+    const n = count || 2;
+    const candidates = (pool || []).filter(function (x) {
+      return x && x.id !== card.id && x.ko !== card.ko;
+    });
+    if (candidates.length <= n) return candidates;
+
+    const confPair = !card.isCustom ? C.getConfusionForCard(card.id) : null;
+    const scored = candidates.map(function (cand) {
+      let score = Math.random() * 0.6;
+      if (confPair && confPair.ids.indexOf(cand.id) !== -1) score += 8;
+      if (!card.isCustom && !cand.isCustom && C.hangulSimilarity) {
+        score += C.hangulSimilarity(card.ko, cand.ko);
+      } else {
+        const lenDiff = Math.abs((card.ko || '').length - (cand.ko || '').length);
+        if (lenDiff <= 2) score += (2 - lenDiff);
+      }
+      if (cand.stage === card.stage) score += 1.5;
+      return { card: cand, score: score };
     });
 
-    return blended;
+    scored.sort(function (a, b) { return b.score - a.score; });
+    const topPool = scored.slice(0, Math.min(scored.length, n + 4)).map(function (s) { return s.card; });
+    return shuffleArray(topPool).slice(0, n);
   }
 
   function pickListenChallenge(card, pool) {
-    const distractors = pool.filter(function (x) { return x.id !== card.id && x.ko !== card.ko; }).slice(0, 2);
-    const options = [card].concat(distractors).sort(function (a, b) { return a.ko.localeCompare(b.ko); });
-    return { type: 'listen', card: card, options: options, answered: null };
+    const distractors = pickSmartDistractors(card, pool, 2);
+    const options = shuffleArray([card].concat(distractors));
+    const rec = state.cards[card.id] || {};
+    return {
+      type: 'listen',
+      card: card,
+      options: options,
+      fastNative: (rec.listenStrength || 0) >= 3,
+      answered: null
+    };
   }
 
   function pickClozeChallenge(card, pool) {
     if (!card.ex || card.ex.indexOf(card.ko) === -1) return null;
     const masked = card.ex.replace(card.ko, '____');
-    const distractors = pool.filter(function (x) { return x.id !== card.id && x.ko !== card.ko; }).slice(0, 2);
+    const distractors = pickSmartDistractors(card, pool, 2);
     if (distractors.length < 2) return null;
-    const options = [card].concat(distractors).sort(function (a, b) { return a.ko.localeCompare(b.ko); });
+    const options = shuffleArray([card].concat(distractors));
     return { type: 'cloze', card: card, sentence: masked, hint: card.exEn, options: options, answered: null };
+  }
+
+  function pickReverseChallenge(card, pool) {
+    const distractors = pickSmartDistractors(card, pool, 2);
+    if (distractors.length < 2) return null;
+    const options = shuffleArray([card].concat(distractors));
+    return { type: 'reverse', card: card, options: options, answered: null };
+  }
+
+  function spaceSiblingCards(cards) {
+    if (!C.areConfusableSiblings || cards.length < 4) return cards;
+    const arr = cards.slice();
+    for (let i = 0; i < arr.length - 1; i++) {
+      const a = arr[i];
+      const b = arr[i + 1];
+      const ra = state.cards[a.id] || {};
+      const rb = state.cards[b.id] || {};
+      if ((!ra.reps || !rb.reps) && C.areConfusableSiblings(a.id, b.id)) {
+        const swapIdx = Math.min(arr.length - 1, i + 4);
+        if (swapIdx > i + 1) {
+          arr.splice(i + 1, 1);
+          arr.splice(swapIdx, 0, b);
+        }
+      }
+    }
+    return arr;
+  }
+
+  function applyQuizOutcome(card, ok, skillKind) {
+    recordFlowResult(ok);
+    if (!card || !card.id) {
+      if (ok) logReview(null, 'good');
+      else F.saveState(state);
+      return;
+    }
+    const prevRec = state.cards[card.id] || {};
+    const rating = ok ? (((prevRec.reps || 0) >= 2 && !prevRec.tricky) ? 'easy' : 'good') : 'again';
+    const nextRec = F.gradeCardFSRS6(prevRec, rating, Date.now());
+    const readStr = (prevRec.readStrength || 0) + (ok ? (skillKind === 'listen' ? 0 : 1) : -1);
+    const listenStr = (prevRec.listenStrength || 0) + (ok ? (skillKind === 'listen' ? 1 : 0) : -1);
+    let rescueRem = prevRec.rescueRemaining || 0;
+    if (ok && rescueRem > 0) rescueRem = Math.max(0, rescueRem - 1);
+    if (!ok && (nextRec.lapses || 0) >= 4) rescueRem = 2;
+
+    state.cards[card.id] = Object.assign({}, prevRec, nextRec, {
+      readStrength: Math.max(0, readStr),
+      listenStrength: Math.max(0, listenStr),
+      rescueRemaining: rescueRem,
+      tricky: ok ? (rescueRem > 0 ? prevRec.tricky : false) : true
+    });
+
+    if (ok) {
+      comboCount += 1;
+      if (state.reviewSoon && state.reviewSoon[card.id] && (nextRec.reps || 0) >= 2) {
+        delete state.reviewSoon[card.id];
+      }
+      if (sessionDueIds[card.id]) delete sessionDueIds[card.id];
+      const qEntry = sessionQueue.find(function (q) { return q.cardId === card.id; });
+      if (qEntry) {
+        if (qEntry.step + 1 < RESCUE_OFFSETS.length) queueIntraSessionCard(card.id, qEntry.step + 1);
+        else sessionQueue = sessionQueue.filter(function (q) { return q.cardId !== card.id; });
+      }
+      logReview(card, rating);
+      F.playChime('quizWin', state.muted, comboCount);
+      if (global.SseukScenes) global.SseukScenes.pulse('good', 0.75);
+      maybeInsertDueClearedSlide();
+    } else {
+      comboCount = 0;
+      if (recentMissedIds.indexOf(card.id) === -1) recentMissedIds.unshift(card.id);
+      if (recentMissedIds.length > 6) recentMissedIds.length = 6;
+      queueIntraSessionCard(card.id, 0);
+      logReview(card, 'again');
+      F.playChime('quizWrong', state.muted);
+    }
+  }
+
+  function maybeInsertDueClearedSlide() {
+    if (state.mode !== 'scroll' || dueClearedShown) return;
+    const hadDue = Object.keys(sessionDueIds).length === 0 && sessionDueIds.__hadInitial;
+    if (!hadDue) return;
+    dueClearedShown = true;
+    insertUpcomingSlide(1, { type: 'due_cleared' });
   }
 
   function insertUpcomingSlide(offsetFromActive, item) {
@@ -303,9 +571,101 @@
     }
   }
 
+  function pickNextQuizSlide(card, base, idx, challengeSeq, isBeginnerHangul, twoPartDrills, threePartDrills) {
+    const flow = getFlowMode();
+    const rec = state.cards[card.id] || {};
+    const wantsEarCatchUp = (rec.readStrength || 0) >= 2 && (rec.listenStrength || 0) < (rec.readStrength || 0);
+
+    // Incidental Context Echo: prioritize Wild Read containing a recently missed word
+    if (recentMissedIds.length && lastQuizType !== 'wild') {
+      const echoWild = C.getWildSignForCards(recentMissedIds, usedWildIds, state.stageId);
+      if (echoWild) {
+        usedWildIds[echoWild.id] = true;
+        lastQuizType = 'wild';
+        return { type: 'wild', sign: echoWild, revealed: false };
+      }
+    }
+
+    if (wantsEarCatchUp && lastQuizType !== 'listen') {
+      lastQuizType = 'listen';
+      return pickListenChallenge(card, base);
+    }
+
+    if (flow === 'push' && ((rec.interval || 0) >= 7 || (rec.readStrength || 0) >= 3) && lastQuizType !== 'reverse') {
+      const rev = pickReverseChallenge(card, base);
+      if (rev) {
+        lastQuizType = 'reverse';
+        return rev;
+      }
+    }
+
+    const candidates = ['listen', 'cloze', 'wild', 'poll'];
+    if (isBeginnerHangul && C.BUILDER_DRILLS.length) candidates.unshift('builder');
+    if ((rec.interval || 0) >= 7 || (rec.readStrength || 0) >= 3) candidates.push('reverse');
+
+    const startKind = candidates[challengeSeq % candidates.length];
+    const order = [startKind].concat(candidates.filter(function (k) { return k !== startKind; }));
+
+    for (let k = 0; k < order.length; k++) {
+      const kind = order[k];
+      if (kind === lastQuizType && order.length > 1) continue;
+
+      if (kind === 'builder' && isBeginnerHangul && C.BUILDER_DRILLS.length) {
+        const useThree = (card.stage === 'cb-batchim' || (card.stage === 'cb-syllables' && idx > 30)) && threePartDrills.length;
+        const pool = useThree ? threePartDrills : (twoPartDrills.length ? twoPartDrills : C.BUILDER_DRILLS);
+        const drill = pool[(idx + challengeSeq) % pool.length];
+        lastQuizType = 'builder';
+        return { type: 'builder', drill: drill, pickedL: '', pickedV: '', pickedT: '', solved: false };
+      }
+      if (kind === 'listen') {
+        lastQuizType = 'listen';
+        return pickListenChallenge(card, base);
+      }
+      if (kind === 'cloze') {
+        const cloze = pickClozeChallenge(card, base);
+        if (cloze) {
+          lastQuizType = 'cloze';
+          return cloze;
+        }
+      }
+      if (kind === 'reverse') {
+        const rev = pickReverseChallenge(card, base);
+        if (rev) {
+          lastQuizType = 'reverse';
+          return rev;
+        }
+      }
+      if (kind === 'wild') {
+        const wild = C.getWildSignForCards([card.id].concat(recentCardIds), usedWildIds, state.stageId);
+        if (wild) {
+          usedWildIds[wild.id] = true;
+          lastQuizType = 'wild';
+          return { type: 'wild', sign: wild, revealed: false };
+        }
+      }
+      if (kind === 'poll') {
+        // Sibling Interference Guard: only serve a confusion-pair poll if at least one twin is anchored
+        const pairPool = C.CONFUSION_PAIRS.filter(function (cp) {
+          return cp.ids.some(function (tid) {
+            const tr = state.cards[tid];
+            return tr && (tr.reps || 0) >= 1;
+          });
+        });
+        const poll = pairPool.length
+          ? pairPool[(idx + challengeSeq) % pairPool.length]
+          : C.MINIMAL_PAIRS[(idx + base.length) % C.MINIMAL_PAIRS.length];
+        lastQuizType = 'poll';
+        return { type: 'poll', poll: poll, confusionKey: poll.key || '', answered: null };
+      }
+    }
+    lastQuizType = 'listen';
+    return pickListenChallenge(card, base);
+  }
+
   function appendMoreFypSlides(count) {
     const base = getActiveDeckCards();
     if (!base.length) return;
+    const flow = getFlowMode();
     const familiar = base.filter(function (c) {
       const r = state.cards[c.id];
       return r && (r.reps || 0) >= 1 && !r.tricky;
@@ -313,13 +673,36 @@
     const stretch = base.filter(function (c) {
       const r = state.cards[c.id];
       return !r || (r.reps || 0) === 0 || r.tricky;
-    });
+    }).slice(0, flow === 'ease' ? 2 : 4);
+
+    const stageObj = C.getStage(state.stageId);
+    const isBeginnerHangul = stageObj.tier === 'complete_beginner';
+    const twoPartDrills = C.BUILDER_DRILLS.filter(function (d) { return !d.T; });
+    const threePartDrills = C.BUILDER_DRILLS.filter(function (d) { return Boolean(d.T); });
 
     const added = [];
+    const curLen = feedItems.length;
     for (let i = 0; i < (count || 6); i++) {
-      const isStretchBeat = (waveCursor % 4 === 2);
-      const pool = (isStretchBeat && stretch.length) ? stretch : (familiar.length ? familiar : base);
-      const card = pool[(waveCursor + i) % pool.length];
+      const targetIdx = curLen + added.length;
+      const dueQueued = sessionQueue.find(function (q) { return q.dueAtSlide <= targetIdx; });
+      let card = null;
+      if (dueQueued) {
+        sessionQueue = sessionQueue.filter(function (q) { return q.cardId !== dueQueued.cardId; });
+        card = base.find(function (c) { return c.id === dueQueued.cardId; }) || C.getCardById(dueQueued.cardId);
+      }
+      if (!card) {
+        const isStretchBeat = flow !== 'ease' && sessionSlidesViewed < 35 && (waveCursor % 4 === 2);
+        const pool = (isStretchBeat && stretch.length) ? stretch : (familiar.length ? familiar : base);
+        const recentTail = recentCardIds.slice(-4);
+        for (let tries = 0; tries < pool.length; tries++) {
+          const cand = pool[(waveCursor + i + tries) % pool.length];
+          if (recentTail.indexOf(cand.id) === -1 || pool.length <= 4) {
+            card = cand;
+            break;
+          }
+        }
+        if (!card) card = pool[(waveCursor + i) % pool.length];
+      }
       waveCursor += 1;
       added.push({ type: 'card', card: card, revealed: false });
 
@@ -327,29 +710,26 @@
         const customDeck = getActiveCustomDeck();
         if (customDeck) {
           const drill = L ? L.generateDrillForCustomCard(customDeck, card, base) : null;
-          if (drill) {
+          if (drill && lastQuizType !== 'lang_drill') {
+            lastQuizType = 'lang_drill';
             added.push({ type: 'lang_drill', drill: drill, deck: customDeck, pickedL: '', pickedR: '', answered: null });
           } else if (customDeck.kind === 'language' && base.length >= 3) {
+            lastQuizType = 'listen';
             added.push(pickListenChallenge(card, base));
           }
           continue;
         }
-        // Prioritize unresolved Confusion-Pair Radar items first
+        // Prioritize unresolved Confusion-Pair Radar items once anchored
         const confMap = state.confusions || {};
         const hotKey = Object.keys(confMap).find(function (k) {
           return (confMap[k].misses || 0) > (confMap[k].hits || 0);
         });
         const hotPair = hotKey && C.CONFUSION_PAIRS.find(function (p) { return p.key === hotKey; });
-        if (hotPair) {
+        if (hotPair && lastQuizType !== 'poll') {
+          lastQuizType = 'poll';
           added.push({ type: 'poll', poll: hotPair, confusionKey: hotPair.key, answered: null });
         } else {
-          const wild = C.getWildSignForCards(recentCardIds, usedWildIds, state.stageId);
-          if (wild) {
-            usedWildIds[wild.id] = true;
-            added.push({ type: 'wild', sign: wild, revealed: false });
-          } else {
-            added.push(pickListenChallenge(card, base));
-          }
+          added.push(pickNextQuizSlide(card, base, waveCursor, waveCursor, isBeginnerHangul, twoPartDrills, threePartDrills));
         }
       }
     }
@@ -378,6 +758,37 @@
       });
     }
 
+    // Sibling Interference Spacing on unseen twins
+    if (!customDeck) base = spaceSiblingCards(base);
+
+    // Warm-up & Fatigue Curve: open with 2 familiar wins when returning (skip right after fresh onboarding)
+    if (!justOnboarded && base.length >= 6) {
+      const fam = [];
+      const rest = [];
+      base.forEach(function (c) {
+        const r = state.cards[c.id];
+        if (fam.length < 2 && r && (r.reps || 0) >= 1 && !r.tricky) fam.push(c);
+        else rest.push(c);
+      });
+      if (fam.length === 2) base = fam.concat(rest);
+    }
+
+    const now = Date.now();
+    sessionDueIds = {};
+    let dueCount = 0;
+    base.forEach(function (c) {
+      const r = state.cards[c.id];
+      if ((r && r.due && r.due <= now) || (state.reviewSoon && state.reviewSoon[c.id])) {
+        sessionDueIds[c.id] = true;
+        dueCount += 1;
+      }
+    });
+    if (dueCount > 0) sessionDueIds.__hadInitial = true;
+    dueClearedShown = false;
+    sessionQueue = [];
+    recentMissedIds = [];
+    lastQuizType = '';
+
     const stageObj = C.getStage(state.stageId);
     const isBeginnerHangul = stageObj.tier === 'complete_beginner';
     const twoPartDrills = C.BUILDER_DRILLS.filter(function (d) { return !d.T; });
@@ -393,18 +804,19 @@
     base.forEach(function (card, idx) {
       out.push({ type: 'card', card: card, revealed: false });
       sinceChallenge += 1;
-      const targetGap = CHALLENGE_GAPS[gapCursor % CHALLENGE_GAPS.length];
+      const targetGap = (justOnboarded && idx < 4) ? 3 : CHALLENGE_GAPS[gapCursor % CHALLENGE_GAPS.length];
       if (sinceChallenge >= targetGap && idx < base.length - 1) {
         sinceChallenge = 0;
         gapCursor += 1;
-        const kind = challengeSeq % 5;
         challengeSeq += 1;
 
         if (customDeck) {
           const drill = L ? L.generateDrillForCustomCard(customDeck, card, base) : null;
-          if (drill) {
+          if (drill && lastQuizType !== 'lang_drill') {
+            lastQuizType = 'lang_drill';
             out.push({ type: 'lang_drill', drill: drill, deck: customDeck, pickedL: '', pickedR: '', answered: null });
           } else if (customDeck.kind === 'language' && base.length >= 3) {
+            lastQuizType = 'listen';
             out.push(pickListenChallenge(card, base));
           }
           return;
@@ -415,36 +827,16 @@
           if (wild) {
             seededWild = true;
             usedWildIds[wild.id] = true;
+            lastQuizType = 'wild';
             out.push({ type: 'wild', sign: wild, revealed: false });
             return;
           }
         }
 
-        if (kind === 0 && isBeginnerHangul && C.BUILDER_DRILLS.length) {
-          const useThree = (card.stage === 'cb-batchim' || (card.stage === 'cb-syllables' && idx > 30)) && threePartDrills.length;
-          const pool = useThree ? threePartDrills : (twoPartDrills.length ? twoPartDrills : C.BUILDER_DRILLS);
-          const drill = pool[(idx + challengeSeq) % pool.length];
-          out.push({ type: 'builder', drill: drill, pickedL: '', pickedV: '', pickedT: '', solved: false });
-        } else if (kind === 1) {
-          out.push(pickListenChallenge(card, base));
-        } else if (kind === 2) {
-          const cloze = pickClozeChallenge(card, base);
-          out.push(cloze || pickListenChallenge(base[(idx + 1) % base.length], base));
-        } else if (kind === 3) {
-          const wild = C.getWildSignForCards([card.id], usedWildIds, state.stageId);
-          if (wild) {
-            usedWildIds[wild.id] = true;
-            out.push({ type: 'wild', sign: wild, revealed: false });
-          } else {
-            const poll = C.MINIMAL_PAIRS[(idx + base.length) % C.MINIMAL_PAIRS.length];
-            out.push({ type: 'poll', poll: poll, answered: null });
-          }
-        } else {
-          const poll = C.MINIMAL_PAIRS[(idx + base.length) % C.MINIMAL_PAIRS.length];
-          out.push({ type: 'poll', poll: poll, answered: null });
-        }
+        out.push(pickNextQuizSlide(card, base, idx, challengeSeq, isBeginnerHangul, twoPartDrills, threePartDrills));
       }
     });
+    justOnboarded = false;
     feedItems = out;
   }
 
@@ -744,20 +1136,40 @@
       return slide;
     }
 
+    if (item.type === 'due_cleared') {
+      slide.innerHTML =
+        '<div class="milestone-card due-cleared-card">' +
+          '<span class="stage-eyebrow">Inbox Zero · All Due Cleared</span>' +
+          '<div class="en-gloss">Memory Queue Caught Up</div>' +
+          '<p class="modal-sub">Every due word is refreshed right before forgetting. Unlock 5 new words or wrap up for today.</p>' +
+          '<div class="cta-row">' +
+            '<button type="button" class="btn-secondary" data-dc-stats>View progress</button>' +
+            '<button type="button" class="btn-primary" data-dc-next>5 new words</button>' +
+          '</div>' +
+        '</div>';
+      slide.querySelector('[data-dc-stats]').addEventListener('click', function () { openStatsSheet('overview'); });
+      slide.querySelector('[data-dc-next]').addEventListener('click', function () {
+        appendMoreFypSlides(5);
+        els.feed.scrollBy({ top: els.feed.clientHeight, behavior: 'smooth' });
+      });
+      return slide;
+    }
+
     if (item.type === 'listen') {
       const optsHtml = item.options.map(function (opt) {
-        return '<button type="button" class="choice-row" data-listen-id="' + opt.id + '">' + opt.ko + '</button>';
+        return '<button type="button" class="choice-row" data-listen-id="' + opt.id + '">' + escapeHtml(opt.ko) + '</button>';
       }).join('');
+      const listenLabel = item.fastNative ? 'Listen &amp; Pick · Native 1.15×' : 'Listen &amp; Pick';
       slide.innerHTML =
         '<div class="poll-card">' +
-          '<span class="stage-eyebrow">Listen &amp; Pick</span>' +
+          '<span class="stage-eyebrow">' + listenLabel + '</span>' +
           '<button type="button" class="listen-play-btn" data-listen-play aria-label="Play audio">' +
             '<svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>' +
           '</button>' +
           '<div class="choice-stack">' + optsHtml + '</div>' +
         '</div>';
       slide.querySelector('[data-listen-play]').addEventListener('click', function () {
-        playCardAudio(item.card, 1);
+        playCardAudio(item.card, item.fastNative ? 1.15 : 1);
       });
       slide.querySelectorAll('[data-listen-id]').forEach(function (btn) {
         btn.addEventListener('click', function () {
@@ -766,11 +1178,42 @@
           item.answered = picked;
           const ok = picked === item.card.id;
           btn.classList.add(ok ? 'correct' : 'wrong');
+          applyQuizOutcome(item.card, ok, 'listen');
           if (ok) {
-            F.playChime('good', state.muted);
-            logReview(item.card, 'good');
+            scheduleAutoAdvance(idx);
           } else {
             const rightBtn = slide.querySelector('[data-listen-id="' + item.card.id + '"]');
+            if (rightBtn) rightBtn.classList.add('correct');
+            playCardAudio(item.card, 0.85);
+          }
+        });
+      });
+      return slide;
+    }
+
+    if (item.type === 'reverse') {
+      const optsHtml = item.options.map(function (opt) {
+        return '<button type="button" class="choice-row" data-rev-id="' + opt.id + '">' + escapeHtml(opt.ko) + '</button>';
+      }).join('');
+      slide.innerHTML =
+        '<div class="poll-card">' +
+          '<span class="stage-eyebrow">Reverse Recall</span>' +
+          '<div class="en-gloss">' + escapeHtml(item.card.en) + '</div>' +
+          '<div class="choice-stack">' + optsHtml + '</div>' +
+        '</div>';
+      slide.querySelectorAll('[data-rev-id]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          if (item.answered) return;
+          const picked = btn.getAttribute('data-rev-id');
+          item.answered = picked;
+          const ok = picked === item.card.id;
+          btn.classList.add(ok ? 'correct' : 'wrong');
+          applyQuizOutcome(item.card, ok, 'read');
+          playCardAudio(item.card, 1);
+          if (ok) {
+            scheduleAutoAdvance(idx);
+          } else {
+            const rightBtn = slide.querySelector('[data-rev-id="' + item.card.id + '"]');
             if (rightBtn) rightBtn.classList.add('correct');
           }
         });
@@ -780,13 +1223,13 @@
 
     if (item.type === 'cloze') {
       const optsHtml = item.options.map(function (opt) {
-        return '<button type="button" class="choice-row" data-cloze-id="' + opt.id + '">' + opt.ko + '</button>';
+        return '<button type="button" class="choice-row" data-cloze-id="' + opt.id + '">' + escapeHtml(opt.ko) + '</button>';
       }).join('');
       slide.innerHTML =
         '<div class="poll-card">' +
           '<span class="stage-eyebrow">Fill the Blank</span>' +
-          '<div class="en-gloss">' + item.sentence + '</div>' +
-          '<div class="ex-en">' + item.hint + '</div>' +
+          '<div class="en-gloss">' + escapeHtml(item.sentence) + '</div>' +
+          '<div class="ex-en">' + escapeHtml(item.hint) + '</div>' +
           '<div class="choice-stack">' + optsHtml + '</div>' +
         '</div>';
       slide.querySelectorAll('[data-cloze-id]').forEach(function (btn) {
@@ -796,10 +1239,10 @@
           item.answered = picked;
           const ok = picked === item.card.id;
           btn.classList.add(ok ? 'correct' : 'wrong');
+          applyQuizOutcome(item.card, ok, 'read');
+          playCardAudio(item.card, 1);
           if (ok) {
-            F.playChime('good', state.muted);
-            playCardAudio(item.card, 1);
-            logReview(item.card, 'good');
+            scheduleAutoAdvance(idx);
           } else {
             const rightBtn = slide.querySelector('[data-cloze-id="' + item.card.id + '"]');
             if (rightBtn) rightBtn.classList.add('correct');
@@ -837,13 +1280,15 @@
         if (built === d.target) {
           item.solved = true;
           resEl.classList.add('done');
-          F.playChime('good', state.muted);
+          applyQuizOutcome(null, true, 'read');
+          F.playChime('quizWin', state.muted, comboCount);
           F.speakKo(d.target, 1);
-          logReview(null, 'good');
+          scheduleAutoAdvance(idx);
         } else {
           item.pickedL = '';
           item.pickedV = '';
           item.pickedT = '';
+          F.playChime('quizWrong', state.muted);
           slide.querySelectorAll('.builder-tile').forEach(function (t) { t.classList.remove('picked'); });
           slide.querySelector('[data-slot-l]').textContent = '?';
           slide.querySelector('[data-slot-v]').textContent = '?';
@@ -909,17 +1354,20 @@
           btn.classList.add(isCorrect ? 'correct' : 'wrong');
           state.pollStats = state.pollStats || { right: 0, total: 0 };
           state.pollStats.total += 1;
+          recordFlowResult(isCorrect);
           if (isCorrect) {
             state.pollStats.right += 1;
             comboCount += 1;
             if (item.confusionKey && state.confusions && state.confusions[item.confusionKey]) {
               state.confusions[item.confusionKey].hits = (state.confusions[item.confusionKey].hits || 0) + 1;
             }
-            F.playChime(item.confusionKey ? 'unlock' : 'combo', state.muted, comboCount);
+            F.playChime(item.confusionKey ? 'unlock' : 'quizWin', state.muted, comboCount);
             if (global.SseukScenes) global.SseukScenes.pulse(item.confusionKey ? 'unlock' : 'good', 0.85);
             logReview(null, 'good');
+            scheduleAutoAdvance(idx);
           } else {
             comboCount = 0;
+            F.playChime('quizWrong', state.muted);
             F.saveState(state);
             const other = slide.querySelector('[data-choice="' + p.answer + '"]');
             if (other) other.classList.add('correct');
@@ -931,11 +1379,12 @@
 
     if (item.type === 'wild') {
       const w = item.sign;
+      const wildFontCls = w.style === 'cafe' ? 'font-hand' : (w.style === 'street' || w.style === 'subway' ? 'font-sign' : '');
       slide.innerHTML =
         '<div class="card-stage">' +
           '<span class="stage-eyebrow">Wild Read · ' + w.sub + '</span>' +
           '<div class="wild-card wild-' + (w.style || 'cafe') + '">' +
-            '<div class="wild-ko">' + w.ko + '</div>' +
+            '<div class="wild-ko ' + wildFontCls + '">' + w.ko + '</div>' +
             '<div class="wild-reveal ' + (item.revealed ? '' : 'hidden') + '">' +
               '<div class="wild-en">' + w.en + '</div>' +
               '<div class="wild-rom">' + w.rom + '</div>' +
@@ -986,10 +1435,11 @@
             if (ok) {
               item.answered = 'good';
               comboCount += 1;
-              F.playChime('combo', state.muted, comboCount);
+              F.playChime('quizWin', state.muted, comboCount);
               if (deckLang && dr.speakText && !state.muted && F.speakText) F.speakText(dr.speakText, deckLang.bcp47, 1);
+              scheduleAutoAdvance(idx);
             } else {
-              F.playChime('tap', state.muted);
+              F.playChime('quizWrong', state.muted);
             }
           }
           slide.replaceWith(createSlideElement(item, idx));
@@ -1021,13 +1471,14 @@
             const pick = btn.getAttribute('data-ld-opt');
             item.answered = pick;
             const ok = pick === dr.answer;
-            recordPoll(ok);
+            recordFlowResult(ok);
             if (ok) {
               comboCount += 1;
-              F.playChime('combo', state.muted, comboCount);
+              F.playChime('quizWin', state.muted, comboCount);
+              scheduleAutoAdvance(idx);
             } else {
               comboCount = 0;
-              F.playChime('tap', state.muted);
+              F.playChime('quizWrong', state.muted);
             }
             if (deckLang && dr.speakText && !state.muted && F.speakText) F.speakText(dr.speakText, deckLang.bcp47, 1);
             slide.replaceWith(createSlideElement(item, idx));
@@ -1040,8 +1491,10 @@
     // Standard Hangul / Vocab / Custom Card Slide
     const card = item.card;
     const cardStageId = card.stage || state.stageId;
-    const cp = F.getStageCheckpoint(state, cardStageId);
-    const front = buildFrontHint(card, cp.level, false);
+    const rec = state.cards[card.id] || {};
+    const isRescue = (rec.rescueRemaining || 0) > 0;
+    const cpLevel = F.getEffectiveCardCheckpoint ? F.getEffectiveCardCheckpoint(state, card, cardStageId) : F.getStageCheckpoint(state, cardStageId).level;
+    const front = buildFrontHint(card, isRescue ? 1 : cpLevel, false);
     const cloze = (card.isCustom && D) ? D.parseCloze(card.ko) : null;
     const plainFront = cloze ? cloze.plain : card.ko;
     const isLong = plainFront.length >= 6;
@@ -1051,15 +1504,18 @@
     const eyebrowTitle = customDeck ? customDeck.title : (cardStageObj ? cardStageObj.title : stage.title);
     const frontHtml = cloze ? cloze.masked : escapeHtml(card.ko);
     const showPrompt = idx === 0 && !tapHintShown && !item.revealed && Boolean(front.prompt);
+    const fontClasses = (!card.isCustom && cpLevel >= 3) ? ['font-sign', 'font-serif', ''] : [''];
+    const fontCls = fontClasses[idx % fontClasses.length];
+    if (isRescue && !item.revealed) item.revealed = true;
 
     slide.innerHTML =
       '<div class="card-stage" data-card-id="' + escapeHtml(card.id) + '">' +
-        renderEyebrowHtml(eyebrowTitle, cardStageId) +
-        '<div class="ko-hero ' + (isLong ? 'long-phrase ' : '') + (isCustomLong ? 'custom-long' : '') + '">' + frontHtml + '</div>' +
+        renderEyebrowHtml(eyebrowTitle + (isRescue ? ' <span class="rescue-badge">Rescue</span>' : ''), cardStageId) +
+        '<div class="ko-hero ' + (isLong ? 'long-phrase ' : '') + (isCustomLong ? 'custom-long ' : '') + fontCls + '">' + frontHtml + '</div>' +
         (front.rom ? '<div class="rom-hint">' + escapeHtml(front.rom) + '</div>' : '') +
         (showPrompt ? '<div class="tap-prompt">' + front.prompt + '</div>' : '') +
         '<div class="reveal-box ' + (item.revealed ? '' : 'hidden') + '">' +
-          buildRevealHtml(card, cp.level, cardStageId) +
+          buildRevealHtml(card, isRescue ? 1 : cpLevel, cardStageId) +
         '</div>' +
       '</div>';
 
@@ -1069,8 +1525,36 @@
 
     wireScaffoldButtons(slide);
 
+    // Long-press for 0.72x slow audio + syllable breakdown toast
+    let lpTimer = null;
+    let lpTriggered = false;
+    let lpX = 0;
+    let lpY = 0;
+    slide.addEventListener('pointerdown', function (ev) {
+      if (ev.target && ev.target.closest('button, a, .poll-card, .milestone-card')) return;
+      lpTriggered = false;
+      lpX = ev.clientX;
+      lpY = ev.clientY;
+      clearTimeout(lpTimer);
+      lpTimer = setTimeout(function () {
+        lpTriggered = true;
+        playCardAudio(card, 0.72);
+        const parts = !card.isCustom ? C.decomposeHangul(card.ko).map(function (p) { return p.ch + (p.rom ? '(' + p.rom + ')' : ''); }).join(' · ') : (card.rom || '');
+        showToast('0.72× Slow' + (parts ? ' · ' + parts : ''));
+      }, 480);
+    }, { passive: true });
+    slide.addEventListener('pointermove', function (ev) {
+      if (lpTimer && (Math.abs(ev.clientX - lpX) > 10 || Math.abs(ev.clientY - lpY) > 10)) {
+        clearTimeout(lpTimer);
+        lpTimer = null;
+      }
+    }, { passive: true });
+    slide.addEventListener('pointerup', function () { clearTimeout(lpTimer); }, { passive: true });
+    slide.addEventListener('pointercancel', function () { clearTimeout(lpTimer); }, { passive: true });
+
     // Full-screen tap to flip & play native Korean audio (double-tap marks Tricky)
     slide.addEventListener('click', function (ev) {
+      if (lpTriggered) { lpTriggered = false; return; }
       if (ev.target && ev.target.closest('button, a, .poll-card, .milestone-card')) return;
       const now = Date.now();
       if (now - lastTapTime < 280) {
@@ -1093,43 +1577,56 @@
   }
 
   function renderScrollFeed() {
+    cancelAutoAdvance();
     els.feed.innerHTML = '';
     feedItems.forEach(function (item, idx) {
       els.feed.appendChild(createSlideElement(item, idx));
     });
     activeSlideIdx = 0;
+    resetDwell();
+    slideReplays = 0;
     els.feed.scrollTop = 0;
     updateChrome();
+    if (feedItems[0] && feedItems[0].card) markCardSeen(feedItems[0].card);
+    setTimeout(function () { autoPlaySlide(0); }, 60);
   }
 
   function renderAnkiCard() {
     const cards = getActiveDeckCards();
     const card = cards[ankiIdx % cards.length];
+    markCardSeen(card);
     const rec = state.cards[card.id] || {};
     const ivls = F.previewIntervals(rec, Date.now());
     const cardStageId = card.stage || state.stageId;
     const customDeck = card.isCustom && D ? D.getDeck(state, card.deckId) : null;
     const stage = customDeck ? { title: customDeck.title } : C.getStage(cardStageId);
-    const cp = F.getStageCheckpoint(state, cardStageId);
-    const front = buildFrontHint(card, cp.level, true);
+    const cpLevel = F.getEffectiveCardCheckpoint ? F.getEffectiveCardCheckpoint(state, card, cardStageId) : F.getStageCheckpoint(state, cardStageId).level;
+    const front = buildFrontHint(card, cpLevel, true);
     const cloze = (card.isCustom && D) ? D.parseCloze(card.ko) : null;
     const plainFront = cloze ? cloze.plain : card.ko;
     const isLong = plainFront.length >= 6;
     const isCustomLong = Boolean(card.isCustom && plainFront.length >= 16);
     const frontHtml = cloze ? cloze.masked : escapeHtml(card.ko);
     const showAnkiPrompt = ankiIdx === 0 && !tapHintShown && !ankiRevealed && Boolean(front.prompt);
+    const heroHtml = ankiReverse
+      ? '<div class="ko-hero long-phrase">' + escapeHtml(card.en || plainFront) + '</div>'
+      : '<div class="ko-hero ' + (isLong ? 'long-phrase ' : '') + (isCustomLong ? 'custom-long' : '') + '">' + frontHtml + '</div>';
+    const revealBody = ankiReverse
+      ? '<div class="ko-hero" style="font-size:26px;margin-bottom:4px">' + frontHtml + '</div>' + buildRevealHtml(card, cpLevel, cardStageId)
+      : buildRevealHtml(card, cpLevel, cardStageId);
 
     els.ankiWrap.innerHTML =
       '<div class="card-stage" id="anki-card-tap">' +
         renderEyebrowHtml(stage.title, cardStageId) +
-        '<div class="ko-hero ' + (isLong ? 'long-phrase ' : '') + (isCustomLong ? 'custom-long' : '') + '">' + frontHtml + '</div>' +
-        ((!ankiRevealed && front.rom) ? '<div class="rom-hint">' + escapeHtml(front.rom) + '</div>' : '') +
+        heroHtml +
+        ((!ankiRevealed && !ankiReverse && front.rom) ? '<div class="rom-hint">' + escapeHtml(front.rom) + '</div>' : '') +
         (showAnkiPrompt ? '<div class="tap-prompt">' + front.prompt + '</div>' : '') +
         (ankiRevealed
-          ? '<div class="reveal-box">' + buildRevealHtml(card, cp.level, cardStageId) + '</div>'
+          ? '<div class="reveal-box">' + revealBody + '</div>'
           : '') +
       '</div>' +
       '<div class="anki-dock">' +
+        '<div class="anki-dir-row"><button type="button" class="anki-dir-btn" id="anki-dir-btn">' + (ankiReverse ? 'EN → KO' : 'KO → EN') + '</button></div>' +
         (!ankiRevealed
           ? '<button type="button" class="anki-show-btn" id="anki-show-btn">Show Answer</button>'
           : '<div class="anki-grid">' +
@@ -1143,6 +1640,16 @@
     wireScaffoldButtons(els.ankiWrap);
     if (showAnkiPrompt && state.onboarded) {
       scheduleTapHintFade(els.ankiWrap.querySelector('.tap-prompt'));
+    }
+
+    const dirBtn = els.ankiWrap.querySelector('#anki-dir-btn');
+    if (dirBtn) {
+      dirBtn.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        ankiReverse = !ankiReverse;
+        ankiRevealed = false;
+        renderAnkiCard();
+      });
     }
 
     const revealFn = function () {
@@ -1171,7 +1678,7 @@
           delete state.reviewSoon[card.id];
         }
         logReview(card, rating);
-        F.playChime(rating === 'again' ? 'tap' : 'combo', state.muted, state.streak || 1);
+        F.playChime(rating === 'again' ? 'quizWrong' : 'quizWin', state.muted, state.streak || 1);
         if ((rating === 'good' || rating === 'easy') && global.SseukScenes) {
           global.SseukScenes.pulse('good', rating === 'easy' ? 0.9 : 0.6);
         }
@@ -1185,6 +1692,8 @@
   }
 
   function openSheet(html) {
+    pauseDwell();
+    cancelAutoAdvance();
     const existingCard = !els.sheetRoot.classList.contains('hidden')
       ? els.sheetRoot.querySelector('.sheet-card')
       : null;
@@ -1236,16 +1745,76 @@
   function closeSheet() {
     els.sheetRoot.classList.add('hidden');
     els.sheetRoot.innerHTML = '';
+    resumeDwell();
   }
 
-  function openBreakdownSheet() {
-    const card = currentCard();
+  const SCRIPT_NAMES = {
+    ko: 'Hangul (한글)',
+    ja: 'Hiragana, Katakana & Kanji',
+    'zh-Hans': 'Simplified Hanzi (汉字) & Pinyin',
+    'zh-Hant': 'Traditional Hanzi (漢字) & Zhuyin',
+    es: 'Latin Alphabet (Español)',
+    fr: 'Latin Alphabet (Français)',
+    de: 'Latin Alphabet (Deutsch)',
+    it: 'Latin Alphabet (Italiano)',
+    pt: 'Latin Alphabet (Português)',
+    ru: 'Cyrillic Alphabet (Кириллица)',
+    ar: 'Arabic Script (العربية)',
+    hi: 'Devanagari Script (देवनागरी)',
+    vi: 'Quốc Ngữ (Latin + Tones)',
+    th: 'Thai Script (อักษรไทย)',
+    id: 'Latin Alphabet (Bahasa Indonesia)',
+    tr: 'Latin Alphabet (Türkçe)',
+    nl: 'Latin Alphabet (Nederlands)',
+    pl: 'Latin Alphabet (Polski)'
+  };
+
+  function wireNotesMicButton(expectedText, langBcp47) {
+    const micBtn = els.sheetRoot.querySelector('#notes-mic-btn');
+    const micStatus = els.sheetRoot.querySelector('#notes-mic-status');
+    if (!micBtn || !micStatus) return;
+    const SR = global.SpeechRecognition || global.webkitSpeechRecognition;
+    if (!SR) {
+      micBtn.style.display = 'none';
+      return;
+    }
+    micBtn.addEventListener('click', function () {
+      try {
+        const rec = new SR();
+        rec.lang = langBcp47 || 'ko-KR';
+        rec.interimResults = false;
+        rec.maxAlternatives = 1;
+        micBtn.classList.add('listening');
+        micStatus.textContent = 'Listening… say "' + expectedText + '"';
+        rec.onresult = function (ev) {
+          const heard = (ev.results && ev.results[0] && ev.results[0][0]) ? ev.results[0][0].transcript : '';
+          const norm = function (s) { return String(s || '').replace(/[\s,.!?~]/g, '').toLowerCase(); };
+          const ok = norm(heard) && (norm(heard) === norm(expectedText) || norm(expectedText).indexOf(norm(heard)) !== -1 || norm(heard).indexOf(norm(expectedText)) !== -1);
+          micStatus.textContent = ok ? ('✓ Heard "' + heard + '" — nice!') : ('Heard "' + heard + '" — try once more!');
+        };
+        rec.onerror = function () {
+          micStatus.textContent = 'Could not hear clearly — tap mic to retry.';
+        };
+        rec.onend = function () {
+          micBtn.classList.remove('listening');
+        };
+        rec.start();
+      } catch (_) {
+        micBtn.classList.remove('listening');
+        micStatus.textContent = 'Microphone unavailable here.';
+      }
+    });
+  }
+
+  function openBreakdownSheet(targetCard) {
+    const card = (targetCard && targetCard.id) ? targetCard : currentCard();
     if (!card) return;
 
     if (card.isCustom) {
       const lang = (card.langId && L) ? L.getLanguage(card.langId) : null;
       const cloze = D ? D.parseCloze(card.ko) : { plain: card.ko };
       const subLine = [card.en, card.rom].filter(Boolean).join(' · ');
+      const scriptName = SCRIPT_NAMES[card.langId] || (lang ? lang.english + ' Script' : 'Language Script');
       const tagsHtml = (card.tags && card.tags.length)
         ? '<div class="notes-section"><div class="notes-label">Tags</div><div class="comment-body">' + escapeHtml(card.tags.join(', ')) + '</div></div>'
         : '';
@@ -1262,10 +1831,17 @@
             '<div class="notes-ko" style="font-size:22px">' + escapeHtml(cloze.plain) + '</div>' +
             '<div class="notes-sub">' + escapeHtml(subLine) + '</div>' +
           '</div>' +
-          (lang ? '<button type="button" class="notes-play-btn" id="custom-notes-play" aria-label="Listen">' +
-            '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>' +
-          '</button>' : '') +
+          '<div class="notes-hero-actions">' +
+            (lang ? '<button type="button" class="notes-play-btn notes-mic-btn" id="notes-mic-btn" aria-label="Practice speaking">' +
+              '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/></svg>' +
+            '</button>' : '') +
+            (lang ? '<button type="button" class="notes-play-btn" id="custom-notes-play" aria-label="Listen">' +
+              '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>' +
+            '</button>' : '') +
+          '</div>' +
         '</div>' +
+        '<div class="notes-mic-status" id="notes-mic-status"></div>' +
+        '<div class="notes-section"><div class="notes-label">Alphabet / Script</div><div class="comment-body">' + escapeHtml(scriptName) + '</div></div>' +
         (card.ex ? '<div class="notes-section"><div class="notes-label">Example</div><div class="comment-body">' + escapeHtml(card.ex) + '</div></div>' : '') +
         (card.tip ? '<div class="notes-section"><div class="notes-label">Notes</div><div class="comment-body">' + escapeHtml(card.tip) + '</div></div>' : '') +
         tagsHtml +
@@ -1275,6 +1851,7 @@
       els.sheetRoot.querySelector('#sheet-close').addEventListener('click', closeSheet);
       const playBtn = els.sheetRoot.querySelector('#custom-notes-play');
       if (playBtn) playBtn.addEventListener('click', function () { playCardAudio(card, 1); });
+      if (lang) wireNotesMicButton(cloze.plain, lang.bcp47);
       const editBtn = els.sheetRoot.querySelector('#edit-custom-deck-btn');
       if (editBtn) editBtn.addEventListener('click', function () { openDeckEditorSheet(card.deckId); });
       return;
@@ -1285,18 +1862,67 @@
     const pronSub = card.pron ? '[' + card.pron + ']' : (card.rom || '');
     const subLine = [card.en, pronSub].filter(Boolean).join(' · ');
 
-    const lettersHtml = hasBlocks
+    // Collect unique Hangul letter names (for both single-letter cards AND word cards)
+    const uniqueJamo = [];
+    const seenJamo = {};
+    parts.forEach(function (p) {
+      const chars = p.isBlock ? [p.L, p.V, p.T].filter(Boolean) : [p.ch];
+      chars.forEach(function (ch) {
+        if (!seenJamo[ch]) {
+          seenJamo[ch] = true;
+          const info = C.getJamoInfo ? C.getJamoInfo(ch) : null;
+          if (info) uniqueJamo.push({ ch: ch, info: info });
+        }
+      });
+    });
+
+    const jamoNamesLine = uniqueJamo.length
+      ? '<div class="comment-body" style="font-size:12px;color:var(--muted)">' + uniqueJamo.map(function (item) {
+          return '<strong>' + item.ch + '</strong> ' + escapeHtml(item.info.name) + ' (' + item.info.koName + ' · ' + escapeHtml(item.info.kind) + ')';
+        }).join(' · ') + '</div>'
+      : '';
+
+    const lettersHtml = (parts.length > 0)
       ? '<div class="notes-section">' +
-          '<div class="notes-label">Letters</div>' +
-          '<div class="jamo-list">' + parts.map(function (p) {
-            const desc = p.isBlock ? (p.L + ' + ' + p.V + (p.T ? ' + ' + p.T : '')) : 'Letter';
-            return (
-              '<div class="jamo-chip">' +
-                '<span class="jamo-char">' + p.ch + '</span>' +
-                '<span class="jamo-parts">' + desc + '</span>' +
-                (p.rom ? '<span style="font-size:10.5px;color:var(--muted)">' + p.rom + '</span>' : '') +
-              '</div>'
-            );
+          '<div class="notes-label">Hangul (한글) · Letter Names</div>' +
+          (hasBlocks
+            ? '<div class="jamo-list">' + parts.map(function (p) {
+                const desc = p.isBlock ? (p.L + ' + ' + p.V + (p.T ? ' + ' + p.T : '')) : 'Letter';
+                return (
+                  '<div class="jamo-chip">' +
+                    '<span class="jamo-char">' + p.ch + '</span>' +
+                    '<span class="jamo-parts">' + desc + '</span>' +
+                    (p.rom ? '<span style="font-size:10.5px;color:var(--muted)">' + p.rom + '</span>' : '') +
+                  '</div>'
+                );
+              }).join('') + '</div>'
+            : '') +
+          jamoNamesLine +
+        '</div>'
+      : '';
+
+    const casual = C.getCasualForm ? C.getCasualForm(card) : card.casual;
+    const casualHtml = (casual && casual.ko)
+      ? '<div class="notes-section">' +
+          '<div class="notes-label">Casual (반말)</div>' +
+          '<div class="notes-casual-row">' +
+            '<div>' +
+              '<div class="notes-casual-ko">' + escapeHtml(casual.ko) + '</div>' +
+              (casual.note ? '<div class="notes-casual-note">' + escapeHtml(casual.note) + '</div>' : '') +
+            '</div>' +
+            '<button type="button" class="notes-play-btn" id="notes-casual-play" aria-label="Listen casual">' +
+              '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>' +
+            '</button>' +
+          '</div>' +
+        '</div>'
+      : '';
+
+    const related = C.getRelatedWords ? C.getRelatedWords(card, 3) : [];
+    const relatedHtml = related.length
+      ? '<div class="notes-section">' +
+          '<div class="notes-label">Related Words</div>' +
+          '<div class="related-chips">' + related.map(function (rw) {
+            return '<button type="button" class="related-chip" data-rel-id="' + escapeHtml(rw.id) + '" data-rel-ko="' + escapeHtml(C.getSpeakText(rw)) + '"><strong>' + escapeHtml(rw.ko) + '</strong><span>' + escapeHtml(rw.en) + '</span></button>';
           }).join('') + '</div>' +
         '</div>'
       : '';
@@ -1333,12 +1959,20 @@
           '<div class="notes-ko">' + card.ko + '</div>' +
           '<div class="notes-sub">' + subLine + '</div>' +
         '</div>' +
-        '<button type="button" class="notes-play-btn" data-speak-ko="' + C.getSpeakText(card) + '" data-speak-id="' + card.id + '" aria-label="Listen">' +
-          '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>' +
-        '</button>' +
+        '<div class="notes-hero-actions">' +
+          '<button type="button" class="notes-play-btn notes-mic-btn" id="notes-mic-btn" aria-label="Practice speaking">' +
+            '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/></svg>' +
+          '</button>' +
+          '<button type="button" class="notes-play-btn" data-speak-ko="' + C.getSpeakText(card) + '" data-speak-id="' + card.id + '" aria-label="Listen">' +
+            '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>' +
+          '</button>' +
+        '</div>' +
       '</div>' +
+      '<div class="notes-mic-status" id="notes-mic-status"></div>' +
       lettersHtml +
+      casualHtml +
       exampleHtml +
+      relatedHtml +
       tipHtml
     );
 
@@ -1348,6 +1982,19 @@
         F.speakKo(btn.getAttribute('data-speak-ko'), 0.96, btn.getAttribute('data-speak-id'));
       });
     });
+    const casualPlay = els.sheetRoot.querySelector('#notes-casual-play');
+    if (casualPlay && casual) {
+      casualPlay.addEventListener('click', function () {
+        if (F.speakExtra) F.speakExtra('cas-' + card.id, casual.ko, 'ko-KR', 0.96);
+        else F.speakKo(casual.ko, 0.96);
+      });
+    }
+    els.sheetRoot.querySelectorAll('[data-rel-id]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        F.speakKo(btn.getAttribute('data-rel-ko'), 0.96, btn.getAttribute('data-rel-id'));
+      });
+    });
+    wireNotesMicButton(C.getSpeakText(card), 'ko-KR');
   }
 
   function openThemeSheet(activeCat) {
@@ -1624,10 +2271,28 @@
         '<button type="button" class="stage-row" id="exp-apkg"><div class="stage-row-main"><strong>Anki Package (.apkg)</strong><span>Full SQLite collection — open directly in Anki</span></div><span class="stage-row-check">↓</span></button>' +
         '<button type="button" class="stage-row" id="exp-csv"><div class="stage-row-main"><strong>Spreadsheet / Anki Text (.csv)</strong><span>UTF-8 CSV (Front, Back, Hint, Example, Notes, Tags)</span></div><span class="stage-row-check">↓</span></button>' +
         '<button type="button" class="stage-row" id="exp-json"><div class="stage-row-main"><strong>Sseuk Deck Backup (.json)</strong><span>Preserves deck kind, language &amp; all card fields</span></div><span class="stage-row-check">↓</span></button>' +
+        '<button type="button" class="stage-row" id="exp-link"><div class="stage-row-main"><strong>Shareable Link (#deck=…)</strong><span>Zero-server link (up to 40 cards)</span></div><span class="stage-row-check">🔗</span></button>' +
       '</div>' +
       '<div class="modal-sub" id="exp-status"></div>'
     );
     els.sheetRoot.querySelector('#exp-back').addEventListener('click', function () { openStageSheet('decks'); });
+    const linkBtn = els.sheetRoot.querySelector('#exp-link');
+    if (linkBtn && D.encodeDeckShareHash) {
+      linkBtn.addEventListener('click', function () {
+        try {
+          const hash = D.encodeDeckShareHash(deck);
+          const url = global.location.origin + global.location.pathname + hash;
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(url).catch(function () {});
+          }
+          const st = els.sheetRoot.querySelector('#exp-status');
+          if (st) st.textContent = url.slice(0, 72) + (url.length > 72 ? '…' : '');
+          showToast('Share link copied');
+        } catch (err) {
+          showToast(err && err.message ? err.message : 'Share link failed');
+        }
+      });
+    }
     els.sheetRoot.querySelector('#exp-csv').addEventListener('click', function () {
       D.triggerDownload(D.exportCsv(deck), slug + '.csv', 'text/csv;charset=utf-8');
       showToast('Exported ' + slug + '.csv');
@@ -1700,9 +2365,18 @@
       const txt = pasteEl.value.trim();
       if (!txt) { saveEl.disabled = true; prevEl.textContent = 'Choose a file or paste cards above.'; return; }
       try {
-        const res = txt.charAt(0) === '{' || txt.charAt(0) === '['
-          ? D.importJson(txt, 'Pasted Deck')
-          : D.parseCsvOrTsv(txt, 'Pasted Deck');
+        let res;
+        if (txt.charAt(0) === '{' || txt.charAt(0) === '[') {
+          res = D.importJson(txt, 'Pasted Deck');
+        } else if (D.parseQuickPaste && /\s[-–—:=|]\s/.test(txt)) {
+          res = D.parseQuickPaste(txt, titleEl.value.trim() || 'Quick Paste Deck', langEl.value);
+        } else {
+          try {
+            res = D.parseCsvOrTsv(txt, 'Pasted Deck');
+          } catch (_) {
+            res = D.parseQuickPaste ? D.parseQuickPaste(txt, titleEl.value.trim() || 'Quick Paste Deck', langEl.value) : null;
+          }
+        }
         syncPreview(res);
       } catch (err) {
         prevEl.textContent = err.message || 'Could not parse pasted text';
@@ -1874,11 +2548,43 @@
     renderEditor();
   }
 
+  function saveSearchQuery(q) {
+    const clean = String(q || '').trim();
+    if (!clean) return;
+    state.searchHistory = (state.searchHistory || []).filter(function (x) {
+      return x.toLowerCase() !== clean.toLowerCase();
+    });
+    state.searchHistory.unshift(clean);
+    if (state.searchHistory.length > 10) state.searchHistory.length = 10;
+    F.saveState(state);
+  }
+
+  function getDiscoveredCards() {
+    const seenMap = state.seenCards || {};
+    const recMap = state.cards || {};
+    const list = [];
+    C.CARDS.forEach(function (card) {
+      const rec = recMap[card.id];
+      if (seenMap[card.id] || (rec && (rec.reps || 0) > 0)) {
+        list.push(card);
+      }
+    });
+    (D ? D.getDecks(state) : []).forEach(function (dk) {
+      D.getPlayableCardsForDeck(dk).forEach(function (card) {
+        const rec = recMap[card.id];
+        if (seenMap[card.id] || (rec && (rec.reps || 0) > 0)) {
+          list.push(card);
+        }
+      });
+    });
+    return list;
+  }
+
   function openStageSheet(sectionOrTier, subTab) {
     const knownTiers = { complete_beginner: 1, beginner: 1, medium: 1, advanced: 1 };
     let section = 'languages';
     let tierId = subTab || '';
-    if (sectionOrTier === 'decks' || sectionOrTier === 'languages') {
+    if (sectionOrTier === 'decks' || sectionOrTier === 'languages' || sectionOrTier === 'library') {
       section = sectionOrTier;
     } else if (knownTiers[sectionOrTier]) {
       section = 'languages';
@@ -1893,9 +2599,10 @@
 
     const sectionTabs = [
       { id: 'languages', label: 'Languages' },
-      { id: 'decks', label: 'My Decks' }
+      { id: 'decks', label: 'My Decks' },
+      { id: 'library', label: 'Library' }
     ];
-    const sectionTabsHtml = '<div class="section-switch">' + sectionTabs.map(function (st) {
+    const sectionTabsHtml = '<div class="section-switch" style="grid-template-columns:repeat(3,1fr)">' + sectionTabs.map(function (st) {
       return '<button type="button" class="theme-tab ' + (section === st.id ? 'active' : '') + '" data-sheet-sec="' + st.id + '">' + st.label + '</button>';
     }).join('') + '</div>';
 
@@ -1992,6 +2699,11 @@
           );
         }).join('');
 
+        const starter = D && D.getStarterDeck ? D.getStarterDeck(selLang.id) : null;
+        const starterBtnHtml = starter
+          ? '<button type="button" class="btn-secondary" style="padding:9px 12px;font-size:12.5px" data-load-starter="' + escapeHtml(selLang.id) + '">Starter Deck (20)</button>'
+          : '';
+
         bodyHtml =
           langBarHtml +
           lvTabsHtml +
@@ -2002,12 +2714,13 @@
             '<button type="button" class="btn-primary" style="padding:9px 12px;font-size:13px" data-try-lang="' + escapeHtml(selLang.id) + '" data-try-lvl="' + escapeHtml(sheetSelectedLevel) + '">Try ' + escapeHtml(lvObj.badge) + ' Drill</button>' +
           '</div>' +
           '<div class="deck-actions-row">' +
+            starterBtnHtml +
             '<button type="button" class="btn-secondary" style="padding:9px 12px;font-size:12.5px" data-new-lang-deck="' + escapeHtml(selLang.id) + '">+ ' + escapeHtml(selLang.english) + ' Deck</button>' +
             '<button type="button" class="btn-secondary" style="padding:9px 12px;font-size:12.5px" id="lang-import-btn">Import .apkg / CSV</button>' +
           '</div>' +
           (langDecksHtml ? '<div class="stage-list">' + langDecksHtml + '</div>' : '');
       }
-    } else {
+    } else if (section === 'decks') {
       const decks = (D ? D.getDecks(state) : []).filter(function (d) {
         return d.kind === 'language';
       });
@@ -2032,19 +2745,144 @@
       bodyHtml =
         '<div class="deck-actions-row">' +
           '<button type="button" class="btn-primary" id="new-deck-btn" style="padding:9px 12px;font-size:13px">+ New Deck</button>' +
-          '<button type="button" class="btn-secondary" id="import-deck-btn" style="padding:9px 12px;font-size:13px">Import .apkg / CSV</button>' +
+          '<button type="button" class="btn-secondary" id="import-deck-btn" style="padding:9px 12px;font-size:13px">Import / Paste</button>' +
         '</div>' +
         '<div class="stage-list">' +
           (deckRowsHtml ||
-            '<div class="modal-sub" style="padding:6px 2px">Create a custom deck for any language or import an Anki <code>.apkg</code> / CSV file.</div>' +
+            '<div class="modal-sub" style="padding:6px 2px">Create a custom deck for any language, paste word pairs, or import an Anki <code>.apkg</code> / CSV file.</div>' +
             '<button type="button" class="btn-secondary" id="sample-deck-btn">Try Sample Spanish Deck (5 cards)</button>'
           ) +
         '</div>';
+    } else {
+      const discovered = getDiscoveredCards();
+      const koDiscoveredCount = discovered.filter(function (c) { return !c.isCustom; }).length;
+      const lockedKoCount = Math.max(0, C.CARDS.length - koDiscoveredCount);
+      const qLower = libQuery.trim().toLowerCase();
+
+      const historyChips = (state.searchHistory || []).map(function (hq) {
+        return '<button type="button" class="lib-history-chip" data-history-q="' + escapeHtml(hq) + '">' + escapeHtml(hq) + '</button>';
+      }).join('');
+      const historyHtml = (state.searchHistory && state.searchHistory.length)
+        ? '<div class="lib-history-row">' +
+            '<span style="font-size:10.5px;color:var(--muted)">Recent:</span>' +
+            historyChips +
+            '<button type="button" class="lib-history-chip" id="clear-search-history" style="opacity:0.75">Clear</button>' +
+          '</div>'
+        : '';
+
+      const libSubTabsHtml =
+        '<div class="lib-subtabs">' +
+          '<button type="button" class="theme-tab ' + (libSubTab === 'vocab' ? 'active' : '') + '" data-lib-sub="vocab">Vocab (' + discovered.length + ')</button>' +
+          '<button type="button" class="theme-tab ' + (libSubTab === 'chart' ? 'active' : '') + '" data-lib-sub="chart">Hangul Chart</button>' +
+        '</div>';
+
+      let libContentHtml = '';
+      if (libSubTab === 'vocab') {
+        const filtered = discovered.filter(function (c) {
+          const rec = state.cards[c.id] || {};
+          const isMast = (rec.interval || 0) >= 7;
+          const isFlag = Boolean(rec.tricky || (state.reviewSoon && state.reviewSoon[c.id]));
+          if (libFilter === 'mastered' && !isMast) return false;
+          if (libFilter === 'learning' && isMast) return false;
+          if (libFilter === 'flagged' && !isFlag) return false;
+          if (qLower) {
+            const hay = [c.ko, c.rom, c.en, c.pron].filter(Boolean).join(' ').toLowerCase();
+            if (hay.indexOf(qLower) === -1) return false;
+          }
+          return true;
+        });
+
+        const rowsHtml = filtered.map(function (c) {
+          const rec = state.cards[c.id] || {};
+          const isMast = (rec.interval || 0) >= 7;
+          const isFlag = Boolean(rec.tricky || (state.reviewSoon && state.reviewSoon[c.id]));
+          const badgeTxt = isMast ? 'Mastered' : (isFlag ? 'Flagged' : 'Learning');
+          return (
+            '<div class="lib-row">' +
+              '<button type="button" class="lib-row-main" data-lib-notes="' + escapeHtml(c.id) + '">' +
+                '<strong>' + escapeHtml(c.ko) + '</strong>' +
+                '<span>' + escapeHtml(c.en) + (c.rom ? ' · ' + escapeHtml(c.rom) : '') + '</span>' +
+              '</button>' +
+              '<span class="lib-badge ' + (isMast ? 'mastered' : '') + '">' + badgeTxt + '</span>' +
+              '<button type="button" class="notes-play-btn" style="width:30px;height:30px" data-lib-play="' + escapeHtml(c.id) + '" aria-label="Play">' +
+                '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>' +
+              '</button>' +
+            '</div>'
+          );
+        }).join('');
+
+        libContentHtml =
+          '<div class="lib-filter-row">' +
+            '<div class="lib-filter-pills">' +
+              ['all', 'mastered', 'learning', 'flagged'].map(function (fk) {
+                const lbl = fk.charAt(0).toUpperCase() + fk.slice(1);
+                return '<button type="button" class="lib-filter-pill ' + (libFilter === fk ? 'active' : '') + '" data-lib-filter="' + fk + '">' + lbl + '</button>';
+              }).join('') +
+            '</div>' +
+            '<span style="font-size:11px;color:var(--muted)">' + koDiscoveredCount + '/' + C.CARDS.length + ' Korean</span>' +
+          '</div>' +
+          '<div class="lib-list" id="lib-vocab-list">' +
+            (rowsHtml || '<div class="modal-sub" style="padding:8px 2px">' + (qLower ? 'No discovered cards match "' + escapeHtml(libQuery) + '".' : 'Scroll cards in the feed to grow your vocabulary library!') + '</div>') +
+          '</div>' +
+          (lockedKoCount > 0 ? '<div class="modal-sub" style="font-size:11px">' + lockedKoCount + ' more Korean words unlock as you scroll.</div>' : '');
+      } else {
+        const chart = C.HANGUL_CHART || { basicConsonants: [], tenseConsonants: [], basicVowels: [], compoundVowels: [] };
+        const combined = C.hangulCompose(chartPickC, chartPickV, '');
+        const cInfo = C.getJamoInfo ? C.getJamoInfo(chartPickC) : null;
+        const vInfo = C.getJamoInfo ? C.getJamoInfo(chartPickV) : null;
+        const filterTile = function (item) {
+          if (!qLower) return true;
+          return (item.ch + ' ' + item.rom + ' ' + (item.name || '') + ' ' + (item.tip || '')).toLowerCase().indexOf(qLower) !== -1;
+        };
+        const renderGrid = function (items, kind) {
+          return '<div class="hangul-grid">' + items.filter(filterTile).map(function (it) {
+            const isSel = (kind === 'c' && chartPickC === it.ch) || (kind === 'v' && chartPickV === it.ch);
+            return '<button type="button" class="hangul-tile ' + (isSel ? 'active' : '') + '" data-chart-ch="' + it.ch + '" data-chart-kind="' + kind + '" data-chart-cid="' + escapeHtml(it.cardId || '') + '" data-chart-speak="' + escapeHtml(it.speak || '') + '">' +
+              '<strong>' + it.ch + '</strong>' +
+              '<span>' + escapeHtml(it.rom) + '</span>' +
+            '</button>';
+          }).join('') + '</div>';
+        };
+        const readoutTxt = (cInfo ? (chartPickC + ' ' + cInfo.name + ' (' + cInfo.koName + ')') : chartPickC) +
+          ' + ' +
+          (vInfo ? (chartPickV + ' ' + vInfo.rom) : chartPickV) +
+          ' → ' + combined;
+
+        libContentHtml =
+          '<div class="hangul-combiner">' +
+            '<div>' +
+              '<div style="font-size:18px;font-weight:800">' + chartPickC + ' + ' + chartPickV + ' → <span style="color:var(--accent)">' + combined + '</span></div>' +
+              '<div class="hangul-readout" id="hangul-readout">' + escapeHtml(readoutTxt) + '</div>' +
+            '</div>' +
+            '<button type="button" class="notes-play-btn" id="chart-play-combo" aria-label="Play syllable">' +
+              '<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>' +
+            '</button>' +
+          '</div>' +
+          '<div class="hangul-chart-wrap">' +
+            '<div class="notes-label">Basic Consonants (14)</div>' +
+            renderGrid(chart.basicConsonants, 'c') +
+            '<div class="notes-label">Tense Consonants (5)</div>' +
+            renderGrid(chart.tenseConsonants, 'c') +
+            '<div class="notes-label">Basic Vowels (10)</div>' +
+            renderGrid(chart.basicVowels, 'v') +
+            '<div class="notes-label">Compound Vowels (5)</div>' +
+            renderGrid(chart.compoundVowels, 'v') +
+          '</div>';
+      }
+
+      bodyHtml =
+        '<div class="lib-search-row">' +
+          '<input type="search" id="lib-search-input" class="lib-search-input" placeholder="Search vocab or Hangul…" value="' + escapeHtml(libQuery) + '" />' +
+        '</div>' +
+        historyHtml +
+        libSubTabsHtml +
+        libContentHtml;
     }
 
+    const sheetTitle = section === 'languages' ? 'Languages' : (section === 'decks' ? 'My Decks' : 'Library');
     openSheet(
       '<div class="modal-head">' +
-        '<h3 class="modal-title">' + (section === 'languages' ? 'Languages' : 'My Decks') + '</h3>' +
+        '<h3 class="modal-title">' + sheetTitle + '</h3>' +
         '<button type="button" class="btn-secondary" style="padding:5px 11px;font-size:12px" id="sheet-close">Done</button>' +
       '</div>' +
       sectionTabsHtml +
@@ -2118,6 +2956,23 @@
       els.sheetRoot.querySelectorAll('[data-new-lang-deck]').forEach(function (b) {
         b.addEventListener('click', function () { openDeckEditorSheet('', b.getAttribute('data-new-lang-deck')); });
       });
+      els.sheetRoot.querySelectorAll('[data-load-starter]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          const lid = b.getAttribute('data-load-starter');
+          const tmpl = D && D.getStarterDeck ? D.getStarterDeck(lid) : null;
+          if (!tmpl) return;
+          const existing = D.getDecks(state).find(function (dk) { return dk.title === tmpl.title && dk.langId === lid; });
+          const target = existing || D.createDeck(state, tmpl);
+          state.activeDeckId = target.id;
+          drillSoonMode = false;
+          ankiIdx = 0;
+          ankiRevealed = false;
+          F.saveState(state);
+          closeSheet();
+          showToast('Loaded ' + target.title + ' (' + target.cards.length + ')');
+          refreshCurrentMode();
+        });
+      });
       const langImpBtn = els.sheetRoot.querySelector('#lang-import-btn');
       if (langImpBtn) {
         langImpBtn.addEventListener('click', function () { openImportDeckSheet(sheetSelectedLangId); });
@@ -2136,7 +2991,7 @@
       els.sheetRoot.querySelectorAll('[data-edit-deck]').forEach(function (b) {
         b.addEventListener('click', function () { openDeckEditorSheet(b.getAttribute('data-edit-deck')); });
       });
-    } else {
+    } else if (section === 'decks') {
       els.sheetRoot.querySelector('#new-deck-btn').addEventListener('click', function () { openDeckEditorSheet(''); });
       els.sheetRoot.querySelector('#import-deck-btn').addEventListener('click', function () { openImportDeckSheet(''); });
       const sampleBtn = els.sheetRoot.querySelector('#sample-deck-btn');
@@ -2169,6 +3024,90 @@
       });
       els.sheetRoot.querySelectorAll('[data-export-deck]').forEach(function (b) {
         b.addEventListener('click', function () { openExportDeckSheet(b.getAttribute('data-export-deck')); });
+      });
+    } else {
+      const searchEl = els.sheetRoot.querySelector('#lib-search-input');
+      if (searchEl) {
+        searchEl.addEventListener('input', function () {
+          libQuery = searchEl.value;
+          openStageSheet('library');
+          const nextSearch = els.sheetRoot.querySelector('#lib-search-input');
+          if (nextSearch) {
+            nextSearch.focus();
+            nextSearch.setSelectionRange(libQuery.length, libQuery.length);
+          }
+        });
+        searchEl.addEventListener('keydown', function (ev) {
+          if (ev.key === 'Enter' && searchEl.value.trim()) {
+            saveSearchQuery(searchEl.value);
+            openStageSheet('library');
+          }
+        });
+      }
+      els.sheetRoot.querySelectorAll('[data-history-q]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          libQuery = btn.getAttribute('data-history-q') || '';
+          saveSearchQuery(libQuery);
+          openStageSheet('library');
+        });
+      });
+      const clearHistBtn = els.sheetRoot.querySelector('#clear-search-history');
+      if (clearHistBtn) {
+        clearHistBtn.addEventListener('click', function () {
+          state.searchHistory = [];
+          F.saveState(state);
+          openStageSheet('library');
+        });
+      }
+      els.sheetRoot.querySelectorAll('[data-lib-sub]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          libSubTab = btn.getAttribute('data-lib-sub');
+          libQuery = '';
+          openStageSheet('library');
+        });
+      });
+      els.sheetRoot.querySelectorAll('[data-lib-filter]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          libFilter = btn.getAttribute('data-lib-filter');
+          openStageSheet('library');
+        });
+      });
+      els.sheetRoot.querySelectorAll('[data-lib-play]').forEach(function (btn) {
+        btn.addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          const cid = btn.getAttribute('data-lib-play');
+          const card = C.getCardById(cid) || (D ? D.findCustomCardById(state, cid) : null);
+          if (card) playCardAudio(card, 1);
+        });
+      });
+      els.sheetRoot.querySelectorAll('[data-lib-notes]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          if (libQuery.trim()) saveSearchQuery(libQuery);
+          const cid = btn.getAttribute('data-lib-notes');
+          const card = C.getCardById(cid) || (D ? D.findCustomCardById(state, cid) : null);
+          if (card) openBreakdownSheet(card);
+        });
+      });
+      const comboBtn = els.sheetRoot.querySelector('#chart-play-combo');
+      if (comboBtn) {
+        comboBtn.addEventListener('click', function () {
+          const syll = C.hangulCompose(chartPickC, chartPickV, '');
+          F.speakKo(syll, 1);
+        });
+      }
+      els.sheetRoot.querySelectorAll('[data-chart-ch]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          const ch = btn.getAttribute('data-chart-ch');
+          const kind = btn.getAttribute('data-chart-kind');
+          const cid = btn.getAttribute('data-chart-cid');
+          const spk = btn.getAttribute('data-chart-speak');
+          if (kind === 'c') chartPickC = ch;
+          else chartPickV = ch;
+          if (cid) F.speakKo(ch, 1, cid);
+          else if (spk) F.speakKo(spk, 1);
+          else F.speakKo(C.hangulCompose(chartPickC, chartPickV, ''), 1);
+          openStageSheet('library');
+        });
       });
     }
   }
@@ -2218,6 +3157,8 @@
         '<button type="button" class="theme-tab ' + (tab === 'details' ? 'active' : '') + '" data-stats-tab="details">Activity &amp; Backup</button>' +
       '</div>';
 
+    const forecast = F.computeMemoryForecast ? F.computeMemoryForecast(state, C.CARDS, Date.now()) : { dueNow: 0, dueTomorrow: 0, mastered: st.mastery.mastered };
+
     const overviewHtml =
       '<div class="stats-grid">' +
         '<div class="stat-box"><strong>' + st.todayCount + '/' + st.dailyGoal + '</strong><span>Today</span><div class="goal-track"><div class="goal-fill" style="width:' + st.goalPct + '%"></div></div></div>' +
@@ -2245,6 +3186,11 @@
           '<span class="legend-item"><i class="legend-dot reviewing"></i>Reviewing: ' + st.mastery.reviewing + '</span>' +
           '<span class="legend-item"><i class="legend-dot learning"></i>Learning: ' + st.mastery.learning + '</span>' +
           '<span class="legend-item"><i class="legend-dot soon"></i>Soon: ' + st.mastery.reviewSoonCount + '</span>' +
+        '</div>' +
+        '<div class="forecast-strip">' +
+          '<div class="forecast-item"><strong>' + forecast.dueNow + '</strong><span>Due now</span></div>' +
+          '<div class="forecast-item"><strong>' + forecast.dueTomorrow + '</strong><span>Tomorrow</span></div>' +
+          '<div class="forecast-item"><strong>' + forecast.mastered + '</strong><span>Mastered</span></div>' +
         '</div>' +
         (st.mastery.reviewSoonCount > 0
           ? '<button type="button" class="btn-primary" style="padding:8px 12px;font-size:12px" id="drill-soon-btn">Practice Review Soon (' + st.mastery.reviewSoonCount + ')</button>'
@@ -2288,6 +3234,11 @@
         '<div class="cta-row">' +
           '<button type="button" class="btn-secondary" id="export-backup-btn">Copy code</button>' +
           '<button type="button" class="btn-secondary" id="import-backup-btn">Restore</button>' +
+        '</div>' +
+        '<div class="cta-row">' +
+          '<button type="button" class="btn-secondary" id="export-file-backup-btn">Save / Share .json</button>' +
+          '<button type="button" class="btn-secondary" id="import-file-backup-btn">Load .json</button>' +
+          '<input type="file" id="import-file-backup-input" accept=".json,.txt" class="hidden" />' +
         '</div>' +
         '<div id="backup-restore-wrap" class="hidden" style="display:flex;gap:6px">' +
           '<input type="text" id="backup-code-input" class="backup-input" placeholder="Paste SSEUK1:... code" />' +
@@ -2392,13 +3343,55 @@
       applyBtn.addEventListener('click', function () {
         try {
           const code = els.sheetRoot.querySelector('#backup-code-input').value;
-          state = F.importBackup(code);
+          state = F.importBackupPayload ? F.importBackupPayload(code) : F.importBackup(code);
           applyTheme(state.theme);
           closeSheet();
           refreshCurrentMode();
           showToast('Backup restored');
         } catch (_) {
           showToast('Invalid backup code');
+        }
+      });
+    }
+
+    const expFileBtn = els.sheetRoot.querySelector('#export-file-backup-btn');
+    if (expFileBtn && F.exportBackupFilePayload) {
+      expFileBtn.addEventListener('click', async function () {
+        const payload = F.exportBackupFilePayload(state);
+        const filename = 'sseuk-backup-' + new Date().toISOString().slice(0, 10) + '.json';
+        try {
+          if (navigator.share && typeof File !== 'undefined') {
+            const file = new File([payload], filename, { type: 'application/json' });
+            if (!navigator.canShare || navigator.canShare({ files: [file] })) {
+              await navigator.share({ title: 'Sseuk Progress Backup', files: [file] });
+              showToast('Backup shared');
+              return;
+            }
+          }
+        } catch (_) {}
+        if (D && D.triggerDownload) {
+          D.triggerDownload(payload, filename, 'application/json');
+          showToast('Saved ' + filename);
+        }
+      });
+    }
+
+    const impFileBtn = els.sheetRoot.querySelector('#import-file-backup-btn');
+    const impFileInput = els.sheetRoot.querySelector('#import-file-backup-input');
+    if (impFileBtn && impFileInput) {
+      impFileBtn.addEventListener('click', function () { impFileInput.click(); });
+      impFileInput.addEventListener('change', async function () {
+        const f = impFileInput.files && impFileInput.files[0];
+        if (!f) return;
+        try {
+          const txt = await f.text();
+          state = F.importBackupPayload ? F.importBackupPayload(txt) : F.importBackup(txt);
+          applyTheme(state.theme);
+          closeSheet();
+          refreshCurrentMode();
+          showToast('Backup restored');
+        } catch (_) {
+          showToast('Invalid backup file');
         }
       });
     }
@@ -2433,20 +3426,42 @@
   }
 
   function launchOnboarding() {
+    pauseDwell();
     OB.renderOnboarding(els.modalRoot, state, function (res) {
       state.onboarded = true;
       state.tier = res.tier;
       state.stageId = res.stageId;
       if (res.mode) state.mode = res.mode;
       drillSoonMode = false;
+      justOnboarded = true;
       F.saveState(state);
       els.modalRoot.classList.add('hidden');
       els.modalRoot.innerHTML = '';
+      resumeDwell();
       refreshCurrentMode();
     });
   }
 
   function bindEvents() {
+    const unlockOnce = function () {
+      if (!audioUnlocked) {
+        audioUnlocked = true;
+        if (F.unlockAudio) F.unlockAudio();
+        if (pendingAutoplaySlide !== null) {
+          const targetIdx = pendingAutoplaySlide;
+          pendingAutoplaySlide = null;
+          autoPlaySlide(targetIdx === activeSlideIdx ? activeSlideIdx : targetIdx);
+        }
+      }
+    };
+    document.addEventListener('pointerdown', unlockOnce, { passive: true });
+    document.addEventListener('keydown', unlockOnce, { passive: true });
+
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) pauseDwell();
+      else resumeDwell();
+    });
+
     els.tabScroll.addEventListener('click', function () {
       if (state.mode === 'scroll') return;
       state.mode = 'scroll';
@@ -2456,6 +3471,7 @@
 
     els.tabAnki.addEventListener('click', function () {
       if (state.mode === 'anki') return;
+      cancelAutoAdvance();
       state.mode = 'anki';
       ankiRevealed = false;
       F.saveState(state);
@@ -2469,13 +3485,18 @@
       state.muted = !state.muted;
       F.saveState(state);
       updateChrome();
+      if (!state.muted && state.mode === 'scroll') {
+        autoPlaySlide(activeSlideIdx);
+      }
     });
 
     els.railLike.addEventListener('click', function () {
       toggleTricky(currentCard());
     });
 
-    els.railBreakdown.addEventListener('click', openBreakdownSheet);
+    els.railBreakdown.addEventListener('click', function () {
+      openBreakdownSheet();
+    });
 
     els.railSoon.addEventListener('click', function () {
       toggleReviewSoon(currentCard());
@@ -2511,13 +3532,16 @@
     });
 
     let scrollTimer = null;
+    let autoplayTimer = null;
     els.feed.addEventListener('scroll', function () {
+      cancelAutoAdvance();
+      clearTimeout(autoplayTimer);
       clearTimeout(scrollTimer);
       scrollTimer = setTimeout(function () {
         const h = els.feed.clientHeight || 1;
         const nextIdx = Math.max(0, Math.min(feedItems.length - 1, Math.round(els.feed.scrollTop / h)));
         if (nextIdx > activeSlideIdx) {
-          const dwellMs = Date.now() - slideEnteredAt;
+          const dwellMs = getActiveDwellMs();
           F.playChime('tick', state.muted);
           const prevItem = feedItems[activeSlideIdx];
           if (prevItem && prevItem.type === 'card') {
@@ -2526,58 +3550,68 @@
             if (recentCardIds.length > 10) recentCardIds.shift();
 
             const prevRec = state.cards[cId] || {};
-            const struggled = dwellMs > 3800 || (prevItem.revealed && slideReplays >= 2);
-            const confident = dwellMs < 2400 && !prevItem.revealed && slideReplays === 0;
+            const isSkim = dwellMs < 450 && !prevItem.revealed && slideReplays === 0;
+            const struggled = (prevItem.revealed && slideReplays >= 2) || (prevItem.revealed && dwellMs > 4500) || dwellMs > 7000;
 
-            if (struggled) {
-              comboCount = 0;
-              state.cards[cId] = Object.assign({}, prevRec, F.gradeCardFSRS6(prevRec, 'hard', Date.now()));
-              logReview(prevItem.card, 'hard');
-              if (!getActiveCustomDeck()) {
-                // Schedule micro-echo 3 slides ahead
-                const deckPool = getActiveDeckCards();
-                insertUpcomingSlide(3, pickListenChallenge(prevItem.card, deckPool));
-                // Confusion-Pair Radar
-                const confPair = C.getConfusionForCard(cId);
-                if (confPair) {
-                  state.confusions = state.confusions || {};
-                  const curConf = state.confusions[confPair.key] || { misses: 0, hits: 0 };
-                  curConf.misses += 1;
-                  state.confusions[confPair.key] = curConf;
-                  insertUpcomingSlide(4, { type: 'poll', poll: confPair, confusionKey: confPair.key, answered: null });
+            if (!isSkim) {
+              if (struggled) {
+                comboCount = 0;
+                const nextRec = F.gradeCardFSRS6(prevRec, 'hard', Date.now());
+                const rescueRem = (nextRec.lapses || 0) >= 4 ? 2 : (prevRec.rescueRemaining || 0);
+                state.cards[cId] = Object.assign({}, prevRec, nextRec, { rescueRemaining: rescueRem });
+                if (recentMissedIds.indexOf(cId) === -1) recentMissedIds.unshift(cId);
+                if (recentMissedIds.length > 6) recentMissedIds.length = 6;
+                queueIntraSessionCard(cId, 0);
+                logReview(prevItem.card, 'hard');
+                if (!getActiveCustomDeck()) {
+                  const deckPool = getActiveDeckCards();
+                  insertUpcomingSlide(3, pickListenChallenge(prevItem.card, deckPool));
+                  const confPair = C.getConfusionForCard(cId);
+                  if (confPair) {
+                    state.confusions = state.confusions || {};
+                    const curConf = state.confusions[confPair.key] || { misses: 0, hits: 0 };
+                    curConf.misses += 1;
+                    state.confusions[confPair.key] = curConf;
+                    insertUpcomingSlide(4, { type: 'poll', poll: confPair, confusionKey: confPair.key, answered: null });
+                  }
                 }
-              }
-            } else {
-              const autoRating = (confident && (prevRec.reps || 0) >= 2 && !prevRec.tricky) ? 'easy' : 'good';
-              comboCount += 1;
-              state.cards[cId] = Object.assign({}, prevRec, F.gradeCardFSRS6(prevRec, autoRating, Date.now()));
-              logReview(prevItem.card, autoRating);
-              F.playChime('combo', state.muted, comboCount);
-              if (global.SseukScenes) global.SseukScenes.pulse('good', confident ? 0.65 : 0.35);
+              } else {
+                // Passive attentive scroll caps implicit rating at 'good' (never auto-'easy')
+                const nextRec = F.gradeCardFSRS6(prevRec, 'good', Date.now());
+                comboCount += 1;
+                const readStr = (prevRec.readStrength || 0) + 1;
+                state.cards[cId] = Object.assign({}, prevRec, nextRec, { readStrength: readStr });
+                if (sessionDueIds[cId]) delete sessionDueIds[cId];
+                logReview(prevItem.card, 'good');
+                F.playChime('combo', state.muted, comboCount);
+                if (global.SseukScenes) global.SseukScenes.pulse('good', 0.45);
+                maybeInsertDueClearedSlide();
 
-              if (!getActiveCustomDeck()) {
-                // Short-Term Memory Callback -> Wild Read unlock
-                const wild = C.getWildSignForCards(recentCardIds, usedWildIds, state.stageId);
-                if (wild && (comboCount % 4 === 0 || recentCardIds.length >= 3)) {
-                  usedWildIds[wild.id] = true;
-                  insertUpcomingSlide(2, { type: 'wild', sign: wild, revealed: false });
+                if (!getActiveCustomDeck()) {
+                  const wild = C.getWildSignForCards(recentCardIds, usedWildIds, state.stageId);
+                  if (wild && (comboCount % 4 === 0 || recentCardIds.length >= 3)) {
+                    usedWildIds[wild.id] = true;
+                    insertUpcomingSlide(2, { type: 'wild', sign: wild, revealed: false });
+                  }
                 }
               }
             }
           }
         }
         activeSlideIdx = nextIdx;
-        slideEnteredAt = Date.now();
+        sessionSlidesViewed += 1;
+        resetDwell();
         slideReplays = 0;
-        if (activeSlideIdx >= feedItems.length - 5) {
-          appendMoreFypSlides(6);
-        }
         const activeItem = feedItems[activeSlideIdx];
-        if (activeItem && activeItem.type === 'listen') {
-          playCardAudio(activeItem.card, 1);
+        if (activeItem && activeItem.card) markCardSeen(activeItem.card);
+        if (activeSlideIdx >= feedItems.length - 5) {
+          setTimeout(function () { appendMoreFypSlides(6); }, 0);
         }
+        autoplayTimer = setTimeout(function () {
+          autoPlaySlide(activeSlideIdx);
+        }, 45);
         updateChrome();
-      }, 90);
+      }, 80);
     }, { passive: true });
 
     document.addEventListener('keydown', function (e) {
@@ -2634,6 +3668,21 @@
 
   function init() {
     cacheDom();
+    if (global.location && global.location.hash && global.location.hash.indexOf('deck=') !== -1 && D && D.decodeDeckShareHash) {
+      try {
+        const shared = D.decodeDeckShareHash(global.location.hash);
+        if (shared && shared.cards && shared.cards.length) {
+          const created = D.createDeck(state, shared);
+          state.activeDeckId = created.id;
+          state.onboarded = true;
+          F.saveState(state);
+          if (global.history && global.history.replaceState) {
+            global.history.replaceState(null, '', global.location.pathname + global.location.search);
+          }
+          showToast('Imported shared deck: ' + created.title);
+        }
+      } catch (_) {}
+    }
     applyTheme(state.theme);
     bindEvents();
     refreshCurrentMode();

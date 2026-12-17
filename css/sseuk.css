@@ -380,7 +380,8 @@ button:focus-visible {
   height: 100%;
   overflow-y: scroll;
   scroll-snap-type: y mandatory;
-  scroll-behavior: smooth;
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
   scrollbar-width: none;
 }
 
@@ -394,6 +395,7 @@ button:focus-visible {
   height: 100dvh;
   scroll-snap-align: start;
   scroll-snap-stop: always;
+  contain: layout style paint;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2788,6 +2790,350 @@ button:focus-visible {
 [data-theme="sagepaper"] .ko-drill-strip,
 [data-theme="milk-tea"] .ko-drill-strip,
 [data-theme="lavender"] .ko-drill-strip,
-[data-theme="ivory-grid"] .ko-drill-strip {
+[data-theme="ivory-grid"] .ko-drill-strip,
+[data-theme="clouds-dyn"] .lib-row,
+[data-theme="hanji"] .lib-row,
+[data-theme="hinoki"] .lib-row,
+[data-theme="rose"] .lib-row,
+[data-theme="sagepaper"] .lib-row,
+[data-theme="milk-tea"] .lib-row,
+[data-theme="lavender"] .lib-row,
+[data-theme="ivory-grid"] .lib-row,
+[data-theme="clouds-dyn"] .hangul-tile,
+[data-theme="hanji"] .hangul-tile,
+[data-theme="hinoki"] .hangul-tile,
+[data-theme="rose"] .hangul-tile,
+[data-theme="sagepaper"] .hangul-tile,
+[data-theme="milk-tea"] .hangul-tile,
+[data-theme="lavender"] .hangul-tile,
+[data-theme="ivory-grid"] .hangul-tile {
   background: rgba(22, 22, 29, 0.04);
+}
+
+/* v28: Notes Casual + Word Web + Mic Shadowing */
+.notes-hero-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.notes-mic-btn.listening {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: rgba(254, 44, 85, 0.14);
+}
+
+.notes-mic-status {
+  font-size: 11.5px;
+  color: var(--muted);
+  margin-top: -4px;
+}
+
+.notes-casual-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.notes-casual-ko {
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.notes-casual-note {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.related-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.related-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  font-size: 12px;
+}
+
+.related-chip strong {
+  font-weight: 800;
+}
+
+.related-chip span {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+/* v28: Real-World Font Variation & Leech Rescue */
+.ko-hero.font-sign,
+.wild-ko.font-sign {
+  letter-spacing: 0.02em;
+  font-weight: 900;
+}
+
+.ko-hero.font-serif,
+.wild-ko.font-serif {
+  font-family: Georgia, "Noto Serif KR", "AppleMyungjo", serif;
+}
+
+.ko-hero.font-hand,
+.wild-ko.font-hand {
+  font-family: "Apple SD Gothic Neo", "Nanum Pen Script", "Segoe UI", cursive, sans-serif;
+  letter-spacing: 0.01em;
+}
+
+.rescue-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(245, 158, 11, 0.22);
+  color: #fbbf24;
+  font-size: 10px;
+  font-weight: 800;
+  vertical-align: middle;
+}
+
+.anki-dir-row {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 6px;
+}
+
+.anki-dir-btn {
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+/* v28: Compact Memory Forecast Strip in Progress Overview */
+.forecast-strip {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+
+.forecast-item {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 4px;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.forecast-item strong {
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 800;
+}
+
+/* v28: Expanding Library, Hangul Chart & Search History */
+.lib-search-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.lib-search-input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 11px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.lib-history-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+
+.lib-history-chip {
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.lib-subtabs {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+}
+
+.lib-filter-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.lib-filter-pills {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.lib-filter-pill {
+  padding: 4px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.lib-filter-pill.active {
+  background: var(--ink);
+  color: var(--bg);
+  border-color: var(--ink);
+  font-weight: 700;
+}
+
+.lib-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 250px;
+  overflow-y: auto;
+}
+
+.lib-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 11px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.lib-row-main {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.lib-row-main strong {
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.lib-row-main span {
+  font-size: 11.5px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lib-badge {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.lib-badge.mastered {
+  color: var(--good);
+  border-color: rgba(52, 199, 142, 0.4);
+}
+
+.hangul-chart-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 295px;
+  overflow-y: auto;
+}
+
+.hangul-combiner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 11px;
+  border-radius: 11px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.hangul-readout {
+  font-size: 12px;
+  color: var(--muted);
+  min-height: 16px;
+}
+
+.hangul-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 5px;
+}
+
+.hangul-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 3px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.04);
+  gap: 1px;
+}
+
+.hangul-tile.active {
+  border-color: var(--accent);
+  background: rgba(254, 44, 85, 0.14);
+}
+
+.hangul-tile strong {
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.hangul-tile span {
+  font-size: 9.5px;
+  color: var(--muted);
+}
+
+.paste-textarea {
+  width: 100%;
+  min-height: 76px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  resize: vertical;
 }

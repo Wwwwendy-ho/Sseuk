@@ -150,6 +150,57 @@
     'a-kkk': '크크크', 'a-cry': '유유'
   };
 
+  const CASUAL_MAP = {
+    's-hi': { ko: '안녕!', note: 'With close friends & younger people' },
+    's-thx': { ko: '고마워', note: 'Casual thanks with friends' },
+    's-sry': { ko: '미안해', note: 'Casual sorry' },
+    's-exc': { ko: '잠깐만!', note: 'Hold on / just a sec' },
+    's-yes': { ko: '응 / 어', note: 'Casual yeah' },
+    's-no': { ko: '아니', note: 'Casual nope' },
+    's-pls': { ko: '줘', note: 'Give me (close friends)' },
+    's-howmuch': { ko: '얼마야?', note: 'How much is it? (casual)' },
+    's-ok': { ko: '괜찮아', note: 'Totally fine (casual)' },
+    's-idk': { ko: '잘 몰라', note: 'No idea (casual)' },
+    's-good': { ko: '좋아!', note: 'I like it / sounds good' },
+    's-yum': { ko: '맛있어!', note: 'So good! (casual)' },
+    's-name': { ko: '이름이 뭐야?', note: 'What’s your name? (casual)' },
+    's-eng': { ko: '영어 할 줄 알아?', note: 'Do you speak English? (casual)' },
+    's-bye': { ko: '잘 가!', note: 'Bye! / Get home safe (casual)' },
+    's-water': { ko: '물 좀 줘', note: 'Pass the water (casual)' },
+    's-help': { ko: '도와줘!', note: 'Help me! (casual)' },
+    's-slow': { ko: '천천히 말해 줘', note: 'Say it slower (casual)' },
+    's-again': { ko: '다시 한번만!', note: 'One more time! (casual)' },
+    'd-pay': { ko: '내가 낼게', note: 'I’ll pay / my treat (casual)' },
+    'd-spicy': { ko: '매워!', note: 'It’s spicy! (casual)' },
+    'd-sweet': { ko: '달아!', note: 'It’s sweet! (casual)' },
+    'd-cool': { ko: '시원해!', note: 'So refreshing! (casual)' },
+    'd-warm': { ko: '따뜻해', note: 'It’s warm (casual)' },
+    'd-wait': { ko: '얼마나 기다려야 돼?', note: 'How long’s the wait? (casual)' },
+    'm-eat': { ko: '먹어', note: 'Eat / I’m eating (casual)' },
+    'm-drink': { ko: '마셔', note: 'Drink / I’m drinking (casual)' },
+    'm-see': { ko: '봐', note: 'Look / I’m watching (casual)' },
+    'm-hear': { ko: '들어', note: 'Listen (casual)' },
+    'm-speak': { ko: '말해', note: 'Speak / tell me (casual)' },
+    'm-read': { ko: '읽어', note: 'Read (casual)' },
+    'm-buy': { ko: '사', note: 'Buy it (casual)' },
+    'm-know': { ko: '알아 / 몰라', note: 'I know / I don’t know (casual)' },
+    'm-tired': { ko: '피곤해', note: 'So tired (casual)' },
+    'm-busy': { ko: '바빠', note: 'I’m busy (casual)' },
+    'm-bored': { ko: '심심해', note: 'I’m bored (casual)' },
+    'm-happy': { ko: '행복해', note: 'I’m happy (casual)' },
+    'm-worry': { ko: '걱정 마', note: 'Don’t worry (casual)' },
+    'm-wait': { ko: '기다려', note: 'Wait up (casual)' },
+    'm-meet': { ko: '만나자', note: 'Let’s meet up (casual)' },
+    'm-like': { ko: '좋아해', note: 'I like it / you (casual)' },
+    'm-want': { ko: '필요해', note: 'I need it (casual)' },
+    'p-try': { ko: '해 봐!', note: 'Try it! (casual)' },
+    'p-must': { ko: '가야 해', note: 'Gotta go (casual)' },
+    'p-want': { ko: '가고 싶어', note: 'Wanna go (casual)' },
+    'a-real': { ko: '진짜?', note: 'For real? (casual)' },
+    'a-well': { ko: '글쎄...', note: 'Hmm, dunno (casual)' },
+    'a-anyway': { ko: '아무튼 고마워!', note: 'Anyway thanks! (casual)' }
+  };
+
   function c(id, stage, ko, rom, en, ex, exEn, tip, pron, speak) {
     return {
       id: id,
@@ -161,7 +212,8 @@
       exEn: exEn || '',
       tip: tip || '',
       pron: pron || PRON_MAP[id] || '',
-      speak: speak || SPEAK_MAP[id] || ''
+      speak: speak || SPEAK_MAP[id] || '',
+      casual: CASUAL_MAP[id] || null
     };
   }
 
@@ -421,7 +473,7 @@
     { prompt: 'Which means "to buy"?', a: { ko: '사다', sub: 'sada' }, b: { ko: '싸다', sub: 'ssada (cheap)' }, answer: 'a' },
     { prompt: 'Which means "PULL"?', a: { ko: '미세요', sub: 'push' }, b: { ko: '당기세요', sub: 'pull' }, answer: 'b' },
     { prompt: 'Which means "I have to go"?', a: { ko: '가야 해요', sub: 'must go' }, b: { ko: '가고 싶어요', sub: 'want to go' }, answer: 'a' },
-    { prompt: 'Which vowel says "oh" (↑)?', a: { ko: 'ㅜ', sub: 'u (down)' }, b: { ko: 'ㅗ', sub: 'o (up)' }, answer: 'b' },
+    { prompt: 'Which vowel says "oh"?', a: { ko: 'ㅜ', sub: 'u (oo)' }, b: { ko: 'ㅗ', sub: 'o (oh)' }, answer: 'b' },
     { prompt: 'Which is "cooked rice / meal"?', a: { ko: '밥', sub: 'bap' }, b: { ko: '밤', sub: 'bam (night)' }, answer: 'a' },
     { prompt: 'Which means "It’s okay"?', a: { ko: '감사합니다', sub: 'thank you' }, b: { ko: '괜찮아요', sub: 'it’s okay' }, answer: 'b' }
   ];
@@ -430,7 +482,7 @@
   const PLACEMENT_QUESTIONS = [
     {
       id: 'q1',
-      prompt: 'Which vowel sounds like "ah" (vertical line, tick right)?',
+      prompt: 'Which vowel sounds like "ah"?',
       ko: 'ㅏ vs ㅓ',
       options: [
         { label: 'ㅏ', correct: true },
@@ -640,17 +692,25 @@
     { id: 'w-pull', style: 'door', ko: '당기세요', rom: 'dang-gi-se-yo', en: 'PULL', sub: 'Glass Door Sign', triggers: ['i-pull', 'i-push'], speakId: 'i-pull' },
     { id: 'w-soldout', style: 'cafe', ko: '품절', rom: 'pum-jeol', en: 'SOLD OUT', sub: 'Bakery Tag', triggers: ['i-soldout', 'i-sale'], speakId: 'i-soldout' },
     { id: 'w-daebak', style: 'chat', ko: '대박!! 진짜요?!', rom: 'dae-bak jin-jja-yo', en: 'No way!! Really?!', sub: 'Group Chat', triggers: ['a-daebak', 'a-jinjja'], speakId: 'a-daebak' },
-    { id: 'w-fighting', style: 'chat', ko: '오늘도 화이팅!', rom: 'o-neul-do hwa-i-ting', en: 'You got this today!', sub: 'Morning Text', triggers: ['a-fighting', 'd-today'], speakId: 'a-fighting' }
+    { id: 'w-fighting', style: 'chat', ko: '오늘도 화이팅!', rom: 'o-neul-do hwa-i-ting', en: 'You got this today!', sub: 'Morning Text', triggers: ['a-fighting', 'd-today'], speakId: 'a-fighting' },
+    { id: 'w-katalk-where', style: 'chat', ko: '지금 어디야?', rom: 'ji-geum eo-di-ya', en: 'Where are you right now?', sub: 'KakaoTalk Ping', triggers: ['d-now', 'd-friend'], speakId: 'd-now' },
+    { id: 'w-transfer', style: 'subway', ko: '환승 통로', rom: 'hwan-seung tong-no', en: 'Transfer Passage', sub: 'Subway Sign', triggers: ['d-transfer', 'd-sub'], speakId: 'd-transfer' },
+    { id: 'w-saltbread', style: 'cafe', ko: '아아 + 소금빵', rom: 'a-a + so-geum-ppang', en: 'Iced Americano + Salt Bread', sub: 'Bakery Chalkboard', triggers: ['d-ice', 'bt-pp'], speakId: 'd-ice' },
+    { id: 'w-delivery', style: 'chat', ko: '배달 완료', rom: 'bae-dal wan-ryo', en: 'Delivery Completed', sub: 'Doorstep Alert', triggers: ['m-arrive', 'd-togo'], speakId: 'm-arrive' },
+    { id: 'w-whattoeat', style: 'chat', ko: '오늘 뭐 먹지?', rom: 'o-neul mwo meok-ji', en: 'What should we eat today?', sub: 'Lunch Chat', triggers: ['m-eat', 'd-today'], speakId: 'm-eat' },
+    { id: 'w-waitsec', style: 'chat', ko: '잠깐만 기다려!', rom: 'jam-kkan-man gi-da-ryeo', en: 'Wait just a second!', sub: 'Friend Text', triggers: ['m-wait', 's-exc'], speakId: 'm-wait' },
+    { id: 'w-waitlist', style: 'door', ko: '웨이팅 등록', rom: 'we-i-ting deung-nok', en: 'Join the Waitlist', sub: 'Cafe Tablet', triggers: ['i-wait', 'd-wait'], speakId: 'i-wait' },
+    { id: 'w-wifi', style: 'cafe', ko: '무료 와이파이', rom: 'mu-ryo wa-i-pa-i', en: 'Free Wi-Fi', sub: 'Counter Sticker', triggers: ['d-wifi', 'd-menu'], speakId: 'd-wifi' }
   ];
 
   const CONFUSION_PAIRS = [
-    { key: 'v-a-eo', ids: ['v-a', 'v-eo'], prompt: 'Which vowel says "ah" (tick right)?', a: { ko: 'ㅏ', sub: 'a · "ah"' }, b: { ko: 'ㅓ', sub: 'eo · "uh"' }, answer: 'a' },
-    { key: 'v-o-u', ids: ['v-o', 'v-u'], prompt: 'Which vowel says "oh" (points UP)?', a: { ko: 'ㅜ', sub: 'u · "oo"' }, b: { ko: 'ㅗ', sub: 'o · "oh"' }, answer: 'b' },
-    { key: 'v-ae-e', ids: ['v-ae', 'v-e'], prompt: 'Which is ㅐ (ae · H-shape)?', a: { ko: 'ㅐ', sub: 'ae' }, b: { ko: 'ㅔ', sub: 'e' }, answer: 'a' },
-    { key: 'c-g-k', ids: ['c-g', 'c-k'], prompt: 'Which is aspirated "k" (with extra bar)?', a: { ko: 'ㄱ', sub: 'g / k' }, b: { ko: 'ㅋ', sub: 'k (puff)' }, answer: 'b' },
+    { key: 'v-a-eo', ids: ['v-a', 'v-eo'], prompt: 'Which vowel says "ah"?', a: { ko: 'ㅏ', sub: 'a · "ah"' }, b: { ko: 'ㅓ', sub: 'eo · "uh"' }, answer: 'a' },
+    { key: 'v-o-u', ids: ['v-o', 'v-u'], prompt: 'Which vowel says "oh"?', a: { ko: 'ㅜ', sub: 'u · "oo"' }, b: { ko: 'ㅗ', sub: 'o · "oh"' }, answer: 'b' },
+    { key: 'v-ae-e', ids: ['v-ae', 'v-e'], prompt: 'Which vowel is "ae"?', a: { ko: 'ㅐ', sub: 'ae' }, b: { ko: 'ㅔ', sub: 'e' }, answer: 'a' },
+    { key: 'c-g-k', ids: ['c-g', 'c-k'], prompt: 'Which is aspirated "k"?', a: { ko: 'ㄱ', sub: 'g / k' }, b: { ko: 'ㅋ', sub: 'k (puff)' }, answer: 'b' },
     { key: 'c-d-t', ids: ['c-d', 'c-t'], prompt: 'Which is aspirated "t"?', a: { ko: 'ㄷ', sub: 'd / t' }, b: { ko: 'ㅌ', sub: 't (puff)' }, answer: 'b' },
-    { key: 'c-b-p', ids: ['c-b', 'c-p'], prompt: 'Which is "b / p" (cup shape)?', a: { ko: 'ㅂ', sub: 'b / p' }, b: { ko: 'ㅍ', sub: 'p (puff)' }, answer: 'a' },
-    { key: 'c-j-ch', ids: ['c-j', 'c-ch'], prompt: 'Which is "ch" (with top hat)?', a: { ko: 'ㅈ', sub: 'j' }, b: { ko: 'ㅊ', sub: 'ch' }, answer: 'b' },
+    { key: 'c-b-p', ids: ['c-b', 'c-p'], prompt: 'Which is "b / p"?', a: { ko: 'ㅂ', sub: 'b / p' }, b: { ko: 'ㅍ', sub: 'p (puff)' }, answer: 'a' },
+    { key: 'c-j-ch', ids: ['c-j', 'c-ch'], prompt: 'Which is "ch"?', a: { ko: 'ㅈ', sub: 'j' }, b: { ko: 'ㅊ', sub: 'ch' }, answer: 'b' },
     { key: 'sy-sa-seo', ids: ['sy-sa', 'sy-seo'], prompt: 'Which syllable says "seo"?', a: { ko: '사', sub: 'sa' }, b: { ko: '서', sub: 'seo' }, answer: 'b' },
     { key: 'sy-so-su', ids: ['sy-so', 'sy-su'], prompt: 'Which syllable says "su"?', a: { ko: '소', sub: 'so' }, b: { ko: '수', sub: 'su' }, answer: 'b' },
     { key: 'sy-guk-han', ids: ['sy-guk', 'sy-han'], prompt: 'Which syllable says "guk"?', a: { ko: '국', sub: 'guk' }, b: { ko: '한', sub: 'han' }, answer: 'a' },
@@ -692,6 +752,206 @@
     return null;
   }
 
+  const CONSONANT_FAMILIES = [
+    ['ㄱ', 'ㄲ', 'ㅋ'],
+    ['ㄷ', 'ㄸ', 'ㅌ'],
+    ['ㅂ', 'ㅃ', 'ㅍ'],
+    ['ㅅ', 'ㅆ'],
+    ['ㅈ', 'ㅉ', 'ㅊ']
+  ];
+
+  function sameConsonantFamily(c1, c2) {
+    if (!c1 || !c2 || c1 === c2) return false;
+    return CONSONANT_FAMILIES.some(function (fam) {
+      return fam.indexOf(c1) !== -1 && fam.indexOf(c2) !== -1;
+    });
+  }
+
+  function hangulSimilarity(koA, koB) {
+    const a = String(koA || '').trim();
+    const b = String(koB || '').trim();
+    if (!a || !b || a === b) return 0;
+    const pa = decomposeHangul(a);
+    const pb = decomposeHangul(b);
+    if (!pa.length || !pb.length) return 0;
+    let score = 0;
+    if (Math.abs(a.length - b.length) === 0) score += 2;
+    else if (Math.abs(a.length - b.length) === 1) score += 1;
+
+    const minLen = Math.min(pa.length, pb.length);
+    for (let i = 0; i < minLen; i++) {
+      const xa = pa[i];
+      const xb = pb[i];
+      if (xa.ch === xb.ch) score += 3;
+      if (xa.L && xb.L && xa.L === xb.L) score += 2;
+      else if (sameConsonantFamily(xa.L, xb.L)) score += 2.5;
+      if (xa.V && xb.V && xa.V === xb.V) score += 2;
+      if (xa.T && xb.T && xa.T === xb.T) score += 1.5;
+    }
+    return score;
+  }
+
+  function areConfusableSiblings(idA, idB) {
+    if (!idA || !idB || idA === idB) return false;
+    return CONFUSION_PAIRS.some(function (cp) {
+      return cp.ids.indexOf(idA) !== -1 && cp.ids.indexOf(idB) !== -1;
+    });
+  }
+
+  function getCasualForm(card) {
+    if (!card) return null;
+    return card.casual || CASUAL_MAP[card.id] || null;
+  }
+
+  const SEMANTIC_WEBS = [
+    ['s-yum', 'd-spicy', 'd-sweet', 'd-cool', 'm-eat'],
+    ['d-sub', 'd-exit', 'd-transfer', 'd-card', 'd-line'],
+    ['d-today', 'd-tmrw', 'd-now', 'd-time'],
+    ['d-ice', 'd-menu', 'd-order', 'd-pay', 'd-togo', 'd-size', 'd-shot'],
+    ['s-hi', 's-thx', 's-sry', 's-ok', 's-bye'],
+    ['i-pull', 'i-push', 'i-open', 'i-wait', 'i-full', 'i-soldout'],
+    ['m-tired', 'm-busy', 'm-bored', 'm-happy', 'm-worry'],
+    ['p-must', 'p-want', 'p-may', 'p-mustnot', 'p-try']
+  ];
+
+  function getRelatedWords(card, limit) {
+    if (!card || card.isCustom) return [];
+    const max = limit || 3;
+    const ko = String(card.ko || '');
+    const blocks = [];
+    for (const ch of ko) {
+      const code = ch.charCodeAt(0);
+      if (code >= 0xAC00 && code <= 0xD7A3 && ch !== '다' && ch !== '요' && ch !== '하') {
+        blocks.push(ch);
+      }
+    }
+
+    const found = [];
+    const seen = {};
+    seen[card.id] = true;
+
+    // 1. Shared Hangul morpheme/syllable block
+    if (blocks.length) {
+      for (let i = 0; i < CARDS.length && found.length < max; i++) {
+        const cand = CARDS[i];
+        if (seen[cand.id]) continue;
+        if (blocks.some(function (b) { return cand.ko.indexOf(b) !== -1; })) {
+          seen[cand.id] = true;
+          found.push(cand);
+        }
+      }
+    }
+
+    // 2. Semantic family fallback
+    if (found.length < max) {
+      const fam = SEMANTIC_WEBS.find(function (arr) { return arr.indexOf(card.id) !== -1; });
+      if (fam) {
+        for (let i = 0; i < fam.length && found.length < max; i++) {
+          const cid = fam[i];
+          if (seen[cid]) continue;
+          const match = getCardById(cid);
+          if (match) {
+            seen[cid] = true;
+            found.push(match);
+          }
+        }
+      }
+    }
+    return found;
+  }
+
+  const HANGUL_CHART = {
+    basicConsonants: [
+      { ch: 'ㄱ', rom: 'g / k', name: 'giyeok', tip: 'Soft g at start, k at end', cardId: 'c-g' },
+      { ch: 'ㄴ', rom: 'n', name: 'nieun', tip: 'L-corner like a nose', cardId: 'c-n' },
+      { ch: 'ㄷ', rom: 'd / t', name: 'digeut', tip: 'Like a doorway d', cardId: 'c-d' },
+      { ch: 'ㄹ', rom: 'r / l', name: 'rieul', tip: 'Flipped r between vowels, l at end', cardId: 'c-r' },
+      { ch: 'ㅁ', rom: 'm', name: 'mieum', tip: 'Square mouth m', cardId: 'c-m' },
+      { ch: 'ㅂ', rom: 'b / p', name: 'bieup', tip: 'Cup/bucket shape b', cardId: 'c-b' },
+      { ch: 'ㅅ', rom: 's / sh', name: 'siot', tip: 'Softens to sh before ㅣ', cardId: 'c-s' },
+      { ch: 'ㅇ', rom: 'silent / ng', name: 'ieung', tip: 'Silent at top, -ng at bottom', cardId: 'c-ng' },
+      { ch: 'ㅈ', rom: 'j', name: 'jieut', tip: 'Soft j sound', cardId: 'c-j' },
+      { ch: 'ㅊ', rom: 'ch', name: 'chieut', tip: 'ㅈ + top hat = aspirated ch', cardId: 'c-ch' },
+      { ch: 'ㅋ', rom: 'k', name: 'kieuk', tip: 'ㄱ + bar = strong breath k', cardId: 'c-k' },
+      { ch: 'ㅌ', rom: 't', name: 'tieut', tip: 'ㄷ + bar = strong breath t', cardId: 'c-t' },
+      { ch: 'ㅍ', rom: 'p', name: 'pieup', tip: 'Strong breath p', cardId: 'c-p' },
+      { ch: 'ㅎ', rom: 'h', name: 'hieut', tip: 'Person with hat = h', cardId: 'c-h' }
+    ],
+    tenseConsonants: [
+      { ch: 'ㄲ', rom: 'kk', name: 'ssang-giyeok', tip: 'Tight un-breathed kk (콩 vs 공)', speak: '까' },
+      { ch: 'ㄸ', rom: 'tt', name: 'ssang-digeut', tip: 'Tight un-breathed tt (딸)', speak: '따' },
+      { ch: 'ㅃ', rom: 'pp', name: 'ssang-bieup', tip: 'Tight un-breathed pp (빵)', speak: '빠' },
+      { ch: 'ㅆ', rom: 'ss', name: 'ssang-siot', tip: 'Sharp un-breathed ss (싸다)', speak: '싸' },
+      { ch: 'ㅉ', rom: 'jj', name: 'ssang-jieut', tip: 'Tight un-breathed jj (짜다)', speak: '짜' }
+    ],
+    basicVowels: [
+      { ch: 'ㅏ', rom: 'a', tip: 'Points right: "ah"', cardId: 'v-a' },
+      { ch: 'ㅑ', rom: 'ya', tip: 'Two strokes right: "yah"', cardId: 'v-ya' },
+      { ch: 'ㅓ', rom: 'eo', tip: 'Points left: "uh"', cardId: 'v-eo' },
+      { ch: 'ㅕ', rom: 'yeo', tip: 'Two strokes left: "yuh"', cardId: 'v-yeo' },
+      { ch: 'ㅗ', rom: 'o', tip: 'Points up: rounded "oh"', cardId: 'v-o' },
+      { ch: 'ㅛ', rom: 'yo', tip: 'Two strokes up: "yoh"', cardId: 'v-yo' },
+      { ch: 'ㅜ', rom: 'u', tip: 'Points down: "oo"', cardId: 'v-u' },
+      { ch: 'ㅠ', rom: 'yu', tip: 'Two strokes down: "yoo"', cardId: 'v-yu' },
+      { ch: 'ㅡ', rom: 'eu', tip: 'Flat smile: "eu"', cardId: 'v-eu' },
+      { ch: 'ㅣ', rom: 'i', tip: 'Vertical line: "ee"', cardId: 'v-i' }
+    ],
+    compoundVowels: [
+      { ch: 'ㅐ', rom: 'ae', tip: 'H-shape: "eh"', cardId: 'v-ae' },
+      { ch: 'ㅔ', rom: 'e', tip: 'ㅓ + ㅣ: "eh"', cardId: 'v-e' },
+      { ch: 'ㅘ', rom: 'wa', tip: 'ㅗ + ㅏ combined: "wa"', speak: '와' },
+      { ch: 'ㅝ', rom: 'wo', tip: 'ㅜ + ㅓ combined: "wo"', speak: '워' },
+      { ch: 'ㅢ', rom: 'ui', tip: 'ㅡ + ㅣ combined: "eui"', speak: '의' }
+    ]
+  };
+
+  const JAMO_NAMES = {
+    'ㄱ': { name: 'giyeok', koName: '기역', rom: 'g / k', kind: 'Consonant' },
+    'ㄲ': { name: 'ssang-giyeok', koName: '쌍기역', rom: 'kk', kind: 'Tense Consonant' },
+    'ㄴ': { name: 'nieun', koName: '니은', rom: 'n', kind: 'Consonant' },
+    'ㄷ': { name: 'digeut', koName: '디귿', rom: 'd / t', kind: 'Consonant' },
+    'ㄸ': { name: 'ssang-digeut', koName: '쌍디귿', rom: 'tt', kind: 'Tense Consonant' },
+    'ㄹ': { name: 'rieul', koName: '리을', rom: 'r / l', kind: 'Consonant' },
+    'ㅁ': { name: 'mieum', koName: '미음', rom: 'm', kind: 'Consonant' },
+    'ㅂ': { name: 'bieup', koName: '비읍', rom: 'b / p', kind: 'Consonant' },
+    'ㅃ': { name: 'ssang-bieup', koName: '쌍비읍', rom: 'pp', kind: 'Tense Consonant' },
+    'ㅅ': { name: 'siot', koName: '시옷', rom: 's / sh', kind: 'Consonant' },
+    'ㅆ': { name: 'ssang-siot', koName: '쌍시옷', rom: 'ss', kind: 'Tense Consonant' },
+    'ㅇ': { name: 'ieung', koName: '이응', rom: 'silent / -ng', kind: 'Consonant' },
+    'ㅈ': { name: 'jieut', koName: '지읒', rom: 'j', kind: 'Consonant' },
+    'ㅉ': { name: 'ssang-jieut', koName: '쌍지읒', rom: 'jj', kind: 'Tense Consonant' },
+    'ㅊ': { name: 'chieut', koName: '치읓', rom: 'ch', kind: 'Consonant' },
+    'ㅋ': { name: 'kieuk', koName: '키읔', rom: 'k', kind: 'Consonant' },
+    'ㅌ': { name: 'tieut', koName: '티읕', rom: 't', kind: 'Consonant' },
+    'ㅍ': { name: 'pieup', koName: '피읖', rom: 'p', kind: 'Consonant' },
+    'ㅎ': { name: 'hieut', koName: '히읗', rom: 'h', kind: 'Consonant' },
+    'ㅏ': { name: 'a', koName: '아', rom: 'a · "ah"', kind: 'Vowel' },
+    'ㅐ': { name: 'ae', koName: '애', rom: 'ae · "eh"', kind: 'Compound Vowel' },
+    'ㅑ': { name: 'ya', koName: '야', rom: 'ya · "yah"', kind: 'Vowel' },
+    'ㅒ': { name: 'yae', koName: '얘', rom: 'yae', kind: 'Compound Vowel' },
+    'ㅓ': { name: 'eo', koName: '어', rom: 'eo · "uh"', kind: 'Vowel' },
+    'ㅔ': { name: 'e', koName: '에', rom: 'e · "eh"', kind: 'Compound Vowel' },
+    'ㅕ': { name: 'yeo', koName: '여', rom: 'yeo · "yuh"', kind: 'Vowel' },
+    'ㅖ': { name: 'ye', koName: '예', rom: 'ye', kind: 'Compound Vowel' },
+    'ㅗ': { name: 'o', koName: '오', rom: 'o · "oh"', kind: 'Vowel' },
+    'ㅘ': { name: 'wa', koName: '와', rom: 'wa', kind: 'Compound Vowel' },
+    'ㅙ': { name: 'wae', koName: '왜', rom: 'wae', kind: 'Compound Vowel' },
+    'ㅚ': { name: 'oe', koName: '외', rom: 'oe', kind: 'Compound Vowel' },
+    'ㅛ': { name: 'yo', koName: '요', rom: 'yo · "yoh"', kind: 'Vowel' },
+    'ㅜ': { name: 'u', koName: '우', rom: 'u · "oo"', kind: 'Vowel' },
+    'ㅝ': { name: 'wo', koName: '워', rom: 'wo', kind: 'Compound Vowel' },
+    'ㅞ': { name: 'we', koName: '웨', rom: 'we', kind: 'Compound Vowel' },
+    'ㅟ': { name: 'wi', koName: '위', rom: 'wi', kind: 'Compound Vowel' },
+    'ㅠ': { name: 'yu', koName: '유', rom: 'yu · "yoo"', kind: 'Vowel' },
+    'ㅡ': { name: 'eu', koName: '으', rom: 'eu', kind: 'Vowel' },
+    'ㅢ': { name: 'ui', koName: '의', rom: 'ui / eui', kind: 'Compound Vowel' },
+    'ㅣ': { name: 'i', koName: '이', rom: 'i · "ee"', kind: 'Vowel' }
+  };
+
+  function getJamoInfo(ch) {
+    return JAMO_NAMES[ch] || null;
+  }
+
   global.SseukCurriculum = {
     TIERS: TIERS,
     STAGES: STAGES,
@@ -701,8 +961,15 @@
     PLACEMENT_QUESTIONS: PLACEMENT_QUESTIONS,
     WILD_SIGNS: WILD_SIGNS,
     CONFUSION_PAIRS: CONFUSION_PAIRS,
+    HANGUL_CHART: HANGUL_CHART,
+    JAMO_NAMES: JAMO_NAMES,
+    getJamoInfo: getJamoInfo,
     hangulCompose: hangulCompose,
     decomposeHangul: decomposeHangul,
+    hangulSimilarity: hangulSimilarity,
+    areConfusableSiblings: areConfusableSiblings,
+    getCasualForm: getCasualForm,
+    getRelatedWords: getRelatedWords,
     scorePlacement: scorePlacement,
     getStage: getStage,
     getTier: getTier,

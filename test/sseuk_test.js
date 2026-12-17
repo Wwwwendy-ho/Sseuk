@@ -738,6 +738,130 @@ function startServer() {
     assert.notStrictEqual(koBamboo.dataUrl, esBamboo.dataUrl, 'Damyang Bamboo and Andalusian Reed canvases must render different pixels');
     assert.notStrictEqual(koCafe.dataUrl, esCafe.dataUrl, 'Hongdae Cafe and Madrid Cafe canvases must render different pixels');
 
+    // v28 Feature Suite: Autoplay, Skim Floor, R(t) Ranking, Forecast, Notes (Alphabet Names + Casual + Word Web), Starter Decks, Quick Paste, Share Link, File Backup, Expanding Library, Hangul Chart & Search History
+    const v28Core = await page.evaluate(() => {
+      const F = window.SseukFSRS;
+      const C = window.SseukCurriculum;
+      const D = window.SseukDecks;
+      const st = F.loadState();
+
+      // 1. No visual shape giveaways in quiz prompts
+      const qPrompts = C.PLACEMENT_QUESTIONS.map((q) => q.prompt)
+        .concat(C.MINIMAL_PAIRS.map((p) => p.prompt))
+        .concat(C.CONFUSION_PAIRS.map((p) => p.prompt))
+        .join(' ');
+      const hasShapeGiveaway = /tick right|points right|points up|H-shape|cup shape|top hat/i.test(qPrompts);
+
+      // 2. Scroll container uses native flick momentum (no scroll-behavior: smooth)
+      const feedSb = getComputedStyle(document.getElementById('feed-viewport')).scrollBehavior;
+
+      // 3. R(t) ranking prioritizes desirable-difficulty (R ~ 0.80) over mastered (R ~ 0.99)
+      const now = Date.now();
+      const testState = Object.assign({}, st, {
+        reviewSoon: {},
+        cards: {
+          'v-a': { fsrsS: 30, fsrsD: 5, fsrsLast: now - 0.1 * 86400000, reps: 4, interval: 30, due: now + 29 * 86400000 },
+          'v-eo': { fsrsS: 5, fsrsD: 5, fsrsLast: now - 1.2 * 86400000, reps: 2, interval: 5, due: now + 3 * 86400000 }
+        }
+      });
+      const ranked = F.rankDeckByRetrievability([C.getCardById('v-a'), C.getCardById('v-eo')], testState, now);
+
+      // 4. Per-card hint fade (mastered fades to 4 while unseen stays 1)
+      const cpMastered = F.getEffectiveCardCheckpoint({
+        checkpoints: { 'cb-vowels': { level: 1, stepCount: 0, maxReached: 1, manual: false } },
+        cards: { 'v-a': { reps: 5, interval: 10, readStrength: 4 } }
+      }, C.getCardById('v-a'), 'cb-vowels');
+      const cpUnseen = F.getEffectiveCardCheckpoint({
+        checkpoints: { 'cb-vowels': { level: 1, stepCount: 0, maxReached: 1, manual: false } },
+        cards: {}
+      }, C.getCardById('v-eo'), 'cb-vowels');
+
+      // 5. Memory forecast & Quick Paste & Share Link
+      const fc = F.computeMemoryForecast(testState, C.CARDS, now);
+      const pasted = D.parseQuickPaste('사랑 - love\n우정 - friendship', 'Quick Test', 'ko');
+      const shareHash = D.encodeDeckShareHash(pasted);
+      const decoded = D.decodeDeckShareHash(shareHash);
+
+      // 6. 4x20 Starter Decks
+      const starterCounts = ['ja', 'zh-Hans', 'es', 'fr'].map((lid) => D.getStarterDeck(lid).cards.length);
+
+      // 7. JSON File Backup round-trip
+      const filePayload = F.exportBackupFilePayload(st);
+      const restored = F.importBackupPayload(filePayload);
+
+      return {
+        hasShapeGiveaway,
+        feedSb,
+        rankedFirst: ranked[0].id,
+        cpMastered,
+        cpUnseen,
+        fcMastered: fc.mastered,
+        pastedCount: pasted.cards.length,
+        decodedTitle: decoded.title,
+        starterCounts,
+        restoredOk: typeof restored.cards === 'object',
+        jamoName: C.getJamoInfo('ㄱ').name
+      };
+    });
+    assert.strictEqual(v28Core.hasShapeGiveaway, false, 'Quiz prompts must not give away Hangul shape clues');
+    assert.notStrictEqual(v28Core.feedSb, 'smooth', 'feed-viewport should not force scroll-behavior: smooth');
+    assert.strictEqual(v28Core.rankedFirst, 'v-eo', 'R(t) ranking should prioritize desirable-difficulty card over R=0.99 card');
+    assert.strictEqual(v28Core.cpMastered, 4, 'Mastered card should fade hints per-card to 4');
+    assert.strictEqual(v28Core.cpUnseen, 1, 'Unseen card should keep Guided hints (1)');
+    assert(v28Core.fcMastered >= 1, 'Memory forecast should count mastered cards');
+    assert.strictEqual(v28Core.pastedCount, 2, 'Quick Paste parser should parse 2 pairs');
+    assert.strictEqual(v28Core.decodedTitle, 'Quick Test', 'Share link round-trip title mismatch');
+    assert.deepStrictEqual(v28Core.starterCounts, [20, 20, 20, 20], 'All 4 starter decks should have 20 cards');
+    assert.strictEqual(v28Core.restoredOk, true, 'JSON file backup round-trip failed');
+    assert.strictEqual(v28Core.jamoName, 'giyeok', 'Jamo info should return giyeok for ㄱ');
+
+    // Verify extra neural MP3s in audio/extra/ return 200 OK
+    for (const extraKey of ['st-ja-01', 'st-zh-01', 'st-es-01', 'st-fr-01', 'cas-s-thx']) {
+      const exRes = await page.evaluate(async (k) => {
+        const res = await fetch(`./audio/extra/${k}.mp3`);
+        const b = await res.blob();
+        return { ok: res.ok, size: b.size };
+      }, extraKey);
+      assert.strictEqual(exRes.ok, true, `extra/${extraKey}.mp3 should return 200`);
+      assert(exRes.size > 1000, `extra/${extraKey}.mp3 should be > 1KB`);
+    }
+
+    // Verify Notes shows Hangul letter names + Casual (반말) + Related Words on s-thx
+    await page.click('#stage-pill');
+    await page.click('[data-stage-tier="beginner"]');
+    await page.click('[data-pick-stage="beg-survival"]');
+    await page.evaluate(() => {
+      const feed = document.getElementById('feed-viewport');
+      const slide = document.querySelector('[data-card-id="s-thx"]').closest('.feed-slide');
+      feed.scrollTo({ top: slide.offsetTop, behavior: 'instant' });
+      feed.dispatchEvent(new Event('scroll'));
+    });
+    await page.waitForTimeout(200);
+    await page.click('#rail-breakdown');
+    const richNotesText = await page.textContent('#sheet-root');
+    assert(richNotesText.includes('Hangul (한글)'), 'Notes should show Hangul (한글) alphabet name');
+    assert(richNotesText.includes('giyeok') || richNotesText.includes('기역'), 'Notes should show letter names');
+    assert(richNotesText.includes('Casual (반말)') && richNotesText.includes('고마워'), 'Notes should show Casual (반말) 고마워');
+    assert(richNotesText.includes('Related Words'), 'Notes should show Related Words web');
+    await page.click('#sheet-close');
+
+    // Verify Expanding Library + Search History + Hangul Chart inside #stage-pill -> Library
+    await page.click('#stage-pill');
+    await page.click('[data-sheet-sec="library"]');
+    const libText = await page.textContent('#sheet-root');
+    assert(libText.includes('Vocab ('), 'Library should show Vocab subtab with discovered count');
+    assert(libText.includes('more Korean words unlock'), 'Library should show expanding unlock counter');
+    await page.fill('#lib-search-input', 'thank');
+    await page.press('#lib-search-input', 'Enter');
+    const afterSearchText = await page.textContent('#sheet-root');
+    assert(afterSearchText.includes('감사합니다'), 'Library search should find 감사합니다');
+    assert(afterSearchText.includes('Recent:'), 'Search history chip should persist after search');
+    await page.click('[data-lib-sub="chart"]');
+    await page.click('[data-chart-ch="ㅎ"]');
+    const chartReadout = await page.textContent('#hangul-readout');
+    assert(chartReadout.includes('hieut') && chartReadout.includes('하'), 'Hangul Chart combiner should show ㅎ hieut -> 하');
+    await page.click('#sheet-close');
+
     const dayStreakVal = await page.evaluate(() => JSON.parse(localStorage.getItem('sseuk-state-v1')).dayStreak);
     assert(dayStreakVal >= 1, 'Calendar dayStreak should be >= 1');
 

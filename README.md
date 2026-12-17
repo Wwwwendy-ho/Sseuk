@@ -5,15 +5,16 @@ TikTok-style Korean doomscrolling & FSRS-6 Anki PWA — from **Hangul letters & 
 - **Live App**: https://wwwwendy-ho.github.io/Sseuk/
 
 ## Core Experience
-- **Adaptive FYP Scroll Engine**: Just-in-time infinite queue with an 80/20 confidence wave, variable-interval challenges, implicit dwell/hesitation detection, Confusion-Pair Radar duels, and **Real-World "Wild Read"** Korean sign & chat cards.
-- **Theme-Reactive Backgrounds & Combo Audio**: Ascending pentatonic Web Audio chimes, subtle swipe/flip tactile ticks, and living Canvas 2D scenes that pulse with your streak.
-- **Anki Mode**: 21-weight FSRS-6 spaced repetition with a calm frosted `Show Answer` button and color-coded rating buttons (`Again` dark crimson, `Hard` orange-red, `Good` emerald green, `Easy` gold & sparkly) with live interval previews.
+- **TikTok-Style Autoplay & Minimal-Input Scroll Engine**: Audio plays immediately as each card snaps into view (next-2-slides pre-buffering, zero lag during fast flicks), while periodic active quizzes (`650ms` auto-advance on win) verify active reading without self-grading fatigue.
+- **Adaptive FSRS-6 Brain**: Ranks cards by live Retrievability `R(t)` (`0.65–0.90` desirable-difficulty band + cooling-down pre-warm), enforces an idle-safe dwell clock + `<450ms` skim floor, spaces confusable Hangul twins (`Sibling Interference Spacing`), activates **Leech Rescue** (`0.75×` slow audio + tips) at `4+` lapses, and adjusts hint fade per card.
+- **Theme-Reactive Backgrounds & Combo Audio**: Ascending pentatonic Web Audio chimes, distinct haptic signatures, and living Canvas 2D scenes that pulse with your streak.
+- **Anki Mode**: 21-weight FSRS-6 spaced repetition with `KO → EN` / `EN → KO` flip, frosted `Show Answer`, and color-coded rating buttons with live interval previews.
 - **3-Choice Onboarding & Placement**: Instant start (*"Can you read Korean letters?"* → **Start from zero (Hangul)**, **I know the basics**, or **Find my level (30s quiz)**).
 
-## Curriculum & Native Audio
-- **224 Curated Cards across 11 Stages**: Basic Vowels → Basic Consonants → **Syllable Bits** (`사`, `서`, `국`, etc.) → First Words & Loanwords → Batchim & Double Consonants → Survival Essentials → Daily Life → Core Verbs → A2–B1 Patterns → Texting & K-Drama Slang → Street Signs & Idioms.
-- **Native Korean Audio**: 224 pre-generated neural Korean MP3 clips (`ko-KR-SunHiNeural` in `audio/`) with automatic `speechSynthesis` fallback.
-- **Spoken Pronunciation & Reading Checkpoints**: Spoken-Korean pronunciation brackets (e.g. `[감사함니다]`) and a 4-dot **Checkpoints** progress bar (`Guided` → `Hints` → `Hangul` → `Solo`) inside **Progress** so learners transition smoothly to reading pure Korean.
+## Curriculum, Library & Native Audio
+- **224 Curated Korean Cards + Expanding Library**: Cards unlock into your **Library** as you encounter them, complete with search + persistent **Search History** and an interactive **Hangul Chart** (clickable consonants, vowels, and live syllable combiner).
+- **Rich Notes**: Shows **Hangul (한글) letter names** (e.g. `ㄱ giyeok (기역)`), **Casual (`반말`)** equivalents with native audio, **Related Words** webs, spoken-Korean pronunciation brackets (`[감사함니다]`), and optional mic shadowing.
+- **Native Neural Audio**: 224 Korean MP3 clips (`audio/`) + 128 extra native MP3s (`audio/extra/`) for Korean casual forms and **4×20 Starter Decks** (`Japanese`, `Mandarin`, `Spanish`, `French`) with automatic `speechSynthesis` fallback.
 
 ## 18 Languages × 3 Learner Levels & Custom Decks
 - **Unified `Languages` Tab (Korean Default)**: Opens on **Korean · 한국어** with its full 11-stage curriculum and Checkpoint system, with a 1-tap `Switch (18)` picker inside the same tab.

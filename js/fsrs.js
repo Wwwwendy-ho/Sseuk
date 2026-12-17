@@ -24,10 +24,86 @@
     return Math.pow(1 + FSRS_FACTOR * Math.max(0, tDays) / s, FSRS_DECAY);
   }
 
-  function fsrsInterval(s, retention, maxIvl) {
+  function fsrsInterval(s, retention, maxIvl, useFuzz) {
     const r = retention || FSRS_RETENTION;
     const raw = (s / FSRS_FACTOR) * (Math.pow(r, 1 / FSRS_DECAY) - 1);
-    return clamp(Math.round(raw), 1, maxIvl || 36500);
+    let ivl = clamp(Math.round(raw), 1, maxIvl || 36500);
+    if (useFuzz && ivl >= 4) {
+      const span = Math.max(1, Math.round(ivl * 0.05));
+      const delta = Math.floor(Math.random() * (span * 2 + 1)) - span;
+      ivl = clamp(ivl + delta, 2, maxIvl || 36500);
+    }
+    return ivl;
+  }
+
+  function cardRetrievability(rec, now) {
+    if (!rec || !rec.fsrsS || !rec.fsrsLast) return null;
+    const elapsedDays = Math.max(0, ((now || Date.now()) - rec.fsrsLast) / DAY_MS);
+    return fsrsR(elapsedDays, rec.fsrsS);
+  }
+
+  function isCoolingDown(rec, now) {
+    if (!rec || !rec.fsrsS || !rec.fsrsLast || !rec.reps) return false;
+    const tNow = now || Date.now();
+    const rNow = cardRetrievability(rec, tNow);
+    const rLater = cardRetrievability(rec, tNow + 12 * 3600000);
+    return rNow !== null && rNow >= 0.84 && rLater !== null && rLater < 0.85;
+  }
+
+  function rankDeckByRetrievability(cards, state, now) {
+    const tNow = now || Date.now();
+    const soonMap = (state && state.reviewSoon) || {};
+    const recMap = (state && state.cards) || {};
+    const curStage = (state && state.stageId) || '';
+
+    function tierFor(card) {
+      if (soonMap[card.id]) return { tier: 0, score: 0 };
+      const rec = recMap[card.id] || {};
+      if (rec.tricky || ((rec.lapses || 0) >= 4 && (rec.rescueRemaining || 0) > 0)) {
+        return { tier: 1, score: -(rec.lapses || 0) };
+      }
+      const r = cardRetrievability(rec, tNow);
+      if (r === null) {
+        return { tier: 5, score: card.stage === curStage ? 0 : 1 };
+      }
+      if (r >= 0.65 && r <= 0.90) {
+        return { tier: 2, score: Math.abs(r - 0.80) };
+      }
+      if (r < 0.65) {
+        return { tier: 3, score: r };
+      }
+      if (isCoolingDown(rec, tNow)) {
+        return { tier: 4, score: r };
+      }
+      return { tier: 6, score: r };
+    }
+
+    return (cards || []).slice().sort(function (a, b) {
+      const ta = tierFor(a);
+      const tb = tierFor(b);
+      if (ta.tier !== tb.tier) return ta.tier - tb.tier;
+      if (ta.score !== tb.score) return ta.score - tb.score;
+      const ca = recMap[a.id] || {};
+      const cb = recMap[b.id] || {};
+      return (ca.due || 0) - (cb.due || 0);
+    });
+  }
+
+  function computeMemoryForecast(state, cards, now) {
+    const tNow = now || Date.now();
+    const tTomorrow = tNow + DAY_MS;
+    const recMap = (state && state.cards) || {};
+    let dueNow = 0;
+    let dueTomorrow = 0;
+    let mastered = 0;
+    (cards || []).forEach(function (card) {
+      const rec = recMap[card.id];
+      if (!rec || !rec.reps) return;
+      if ((rec.interval || 0) >= 7) mastered += 1;
+      if (rec.due && rec.due <= tNow) dueNow += 1;
+      else if (rec.due && rec.due <= tTomorrow) dueTomorrow += 1;
+    });
+    return { dueNow: dueNow, dueTomorrow: dueTomorrow, mastered: mastered };
   }
 
   function fsrsNextD(d, g) {
@@ -72,7 +148,7 @@
       : (g === 1 ? fsrsForgetS(mem.d, mem.s, fsrsR(elapsedDays, mem.s))
         : fsrsRecallS(mem.d, mem.s, fsrsR(elapsedDays, mem.s), g));
     const d = fsrsNextD(mem.d, g);
-    return { s: s, d: d, ivl: fsrsInterval(s, retention, maxIvl) };
+    return { s: s, d: d, ivl: fsrsInterval(s, retention, maxIvl, opts.fuzz !== false) };
   }
 
   const RATING_G = { again: 1, hard: 2, good: 3, easy: 4 };
@@ -82,7 +158,7 @@
     const g = RATING_G[rating] || 3;
     const prev = card || { reps: 0, lapses: 0, state: 'new', learningStep: 0 };
     const mem = (prev.fsrsS && prev.fsrsD) ? { s: prev.fsrsS, d: prev.fsrsD, last: prev.fsrsLast } : null;
-    const res = fsrsReview(mem, g, tNow, { retention: retention || FSRS_RETENTION });
+    const res = fsrsReview(mem, g, tNow, { retention: retention || FSRS_RETENTION, fuzz: true });
 
     let dueMs;
     let state = prev.state || 'new';
@@ -159,12 +235,13 @@
     state.checkpoints = state.checkpoints || {};
     const rec = state.checkpoints[stageId];
     if (!rec) {
-      return { level: 1, stepCount: 0, maxReached: 1 };
+      return { level: 1, stepCount: 0, maxReached: 1, manual: false };
     }
     return {
       level: clamp(rec.level || 1, 1, 4),
       stepCount: rec.stepCount || 0,
-      maxReached: clamp(rec.maxReached || rec.level || 1, 1, 4)
+      maxReached: clamp(rec.maxReached || rec.level || 1, 1, 4),
+      manual: Boolean(rec.manual)
     };
   }
 
@@ -175,9 +252,26 @@
     state.checkpoints[stageId] = {
       level: nextLvl,
       stepCount: 0,
-      maxReached: Math.max(prev.maxReached, nextLvl)
+      maxReached: Math.max(prev.maxReached, nextLvl),
+      manual: true
     };
     return state.checkpoints[stageId];
+  }
+
+  function getEffectiveCardCheckpoint(state, card, stageId) {
+    const base = getStageCheckpoint(state, stageId);
+    if (!card || card.isCustom) return base.level;
+    if (base.manual) return base.level;
+    const rec = state.cards && state.cards[card.id];
+    if (!rec || !rec.reps) return base.level;
+    if (rec.rescueRemaining > 0 || rec.tricky || ((rec.lapses || 0) > 0 && (rec.readStrength || 0) < 2)) {
+      return clamp(base.level - 1, 1, 4);
+    }
+    const bonus = ((rec.interval || 0) >= 7 || (rec.readStrength || 0) >= 4) ? 3
+      : ((rec.interval || 0) >= 3 || (rec.readStrength || 0) >= 3) ? 2
+      : ((rec.readStrength || 0) >= 2 || (rec.reps || 0) >= 2) ? 1
+      : 0;
+    return clamp(Math.max(base.level, 1 + bonus), 1, 4);
   }
 
   function advanceCheckpointProgress(state, stageId) {
@@ -233,8 +327,10 @@
       recentLog: [],
       cards: {}, // cardId -> FSRS record + tricky
       reviewSoon: {}, // cardId -> timestamp queued
-      checkpoints: {}, // stageId -> { level, stepCount, maxReached }
+      checkpoints: {}, // stageId -> { level, stepCount, maxReached, manual }
       confusions: {}, // pairKey -> { misses, hits }
+      seenCards: {}, // cardId -> firstSeenTimestamp
+      searchHistory: [], // up to 10 recent unique search queries
       activeDeckId: '',
       customDecks: [],
       saved: {}  // legacy alias migrated to reviewSoon
@@ -269,6 +365,8 @@
       merged.pollStats = Object.assign({ right: 0, total: 0 }, merged.pollStats || {});
       merged.recentLog = Array.isArray(merged.recentLog) ? merged.recentLog : [];
       merged.dailyGoal = merged.dailyGoal || 20;
+      merged.seenCards = merged.seenCards || {};
+      merged.searchHistory = Array.isArray(merged.searchHistory) ? merged.searchHistory.slice(0, 10) : [];
       merged.activeDeckId = merged.activeDeckId || '';
       merged.customDecks = Array.isArray(merged.customDecks) ? merged.customDecks : [];
       return merged;
@@ -473,16 +571,77 @@
       throw new Error('Invalid backup code');
     }
     const merged = Object.assign(defaultState(), parsed);
+    merged.seenCards = merged.seenCards || {};
+    merged.searchHistory = Array.isArray(merged.searchHistory) ? merged.searchHistory.slice(0, 10) : [];
     saveState(merged);
     return merged;
   }
 
-  // Native neural MP3 playback (ko-KR-SunHiNeural) with seamless speechSynthesis fallback
+  function exportBackupFilePayload(state) {
+    return JSON.stringify({
+      format: 'sseuk-backup-v1',
+      exportedAt: new Date().toISOString(),
+      code: exportBackup(state),
+      state: state
+    }, null, 2);
+  }
+
+  function importBackupPayload(rawText) {
+    const trimmed = String(rawText || '').trim();
+    if (!trimmed) throw new Error('Empty backup');
+    if (trimmed.indexOf('SSEUK1:') === 0 || trimmed.charAt(0) !== '{') {
+      return importBackup(trimmed);
+    }
+    const parsed = JSON.parse(trimmed);
+    if (parsed && typeof parsed.code === 'string' && parsed.code.indexOf('SSEUK1:') === 0) {
+      return importBackup(parsed.code);
+    }
+    const candidate = (parsed && parsed.state && typeof parsed.state === 'object') ? parsed.state : parsed;
+    if (!candidate || typeof candidate !== 'object' || typeof candidate.cards !== 'object') {
+      throw new Error('Invalid backup file');
+    }
+    const merged = Object.assign(defaultState(), candidate);
+    merged.seenCards = merged.seenCards || {};
+    merged.searchHistory = Array.isArray(merged.searchHistory) ? merged.searchHistory.slice(0, 10) : [];
+    saveState(merged);
+    return merged;
+  }
+
+  // Native neural MP3 playback (ko-KR-SunHiNeural + extra starter/casual clips) with seamless speechSynthesis fallback
   let audioPlayer = null;
+  let audioCtx = null;
+
+  function unlockAudio() {
+    try {
+      const Ctx = global.AudioContext || global.webkitAudioContext;
+      if (Ctx) {
+        if (!audioCtx) audioCtx = new Ctx();
+        if (audioCtx.state === 'suspended') audioCtx.resume().catch(function () {});
+      }
+    } catch (_) {}
+  }
+
+  function isAutoplayBlockedErr(err) {
+    if (!err) return false;
+    const msg = String(err.message || '');
+    return err.name === 'NotAllowedError' || /not allowed|gesture|interact/i.test(msg);
+  }
+
+  function stopActiveSpeech() {
+    try {
+      if (global.speechSynthesis && global.speechSynthesis.cancel) {
+        global.speechSynthesis.cancel();
+      }
+    } catch (_) {}
+    try {
+      if (audioPlayer) audioPlayer.pause();
+    } catch (_) {}
+  }
+
   function speakWithSynth(text, rate, bcp47) {
     try {
       if (!global.speechSynthesis || !text) return false;
-      global.speechSynthesis.cancel();
+      stopActiveSpeech();
       const clean = String(text).replace(/[()\-~]/g, ' ').trim();
       if (!clean) return false;
       const targetLang = bcp47 || 'ko-KR';
@@ -501,47 +660,95 @@
     }
   }
 
-  function speakText(text, bcp47, rate) {
+  function speakText(text, bcp47, rate, opts) {
+    if (opts && opts.isAuto && navigator.userActivation && !navigator.userActivation.hasBeenActive) {
+      if (opts.onBlocked) opts.onBlocked();
+      return false;
+    }
     return speakWithSynth(text, rate, bcp47 || 'en-US');
   }
 
-  function speakKo(text, rate, cardId) {
+  function playAudioUrl(url, fallbackText, bcp47, rate, opts) {
+    opts = opts || {};
     try {
-      let cid = cardId;
-      if (!cid && global.SseukCurriculum && global.SseukCurriculum.findCardByKo) {
-        const match = global.SseukCurriculum.findCardByKo(text);
-        if (match) cid = match.id;
-      }
-      if (cid && typeof Audio !== 'undefined') {
+      if (url && typeof Audio !== 'undefined') {
+        stopActiveSpeech();
         if (!audioPlayer) audioPlayer = new Audio();
-        audioPlayer.pause();
-        audioPlayer.src = './audio/' + encodeURIComponent(cid) + '.mp3';
+        audioPlayer.src = url;
         audioPlayer.playbackRate = rate || 1;
         audioPlayer.onerror = function () {
-          speakWithSynth(text, rate);
+          if (!opts.isAuto) {
+            speakWithSynth(fallbackText, rate, bcp47);
+          } else if (opts.onBlocked) {
+            opts.onBlocked();
+          }
         };
         const p = audioPlayer.play();
         if (p && typeof p.catch === 'function') {
-          p.catch(function () {
-            speakWithSynth(text, rate);
+          p.catch(function (err) {
+            if (isAutoplayBlockedErr(err)) {
+              if (opts.onBlocked) opts.onBlocked();
+              return;
+            }
+            if (!opts.isAuto) {
+              speakWithSynth(fallbackText, rate, bcp47);
+            }
           });
         }
         return true;
       }
-      return speakWithSynth(text, rate);
+      if (opts.isAuto && navigator.userActivation && !navigator.userActivation.hasBeenActive) {
+        if (opts.onBlocked) opts.onBlocked();
+        return false;
+      }
+      return speakWithSynth(fallbackText, rate, bcp47);
     } catch (_) {
-      return speakWithSynth(text, rate);
+      if (!opts.isAuto) return speakWithSynth(fallbackText, rate, bcp47);
+      if (opts.onBlocked) opts.onBlocked();
+      return false;
     }
   }
 
-  // Subtle Web Audio feedback chimes + ascending pentatonic combo ladder (no external assets)
-  let audioCtx = null;
+  function speakKo(text, rate, cardId, opts) {
+    let cid = cardId;
+    if (!cid && global.SseukCurriculum && global.SseukCurriculum.findCardByKo) {
+      const match = global.SseukCurriculum.findCardByKo(text);
+      if (match) cid = match.id;
+    }
+    const url = cid ? ('./audio/' + encodeURIComponent(cid) + '.mp3') : '';
+    return playAudioUrl(url, text, 'ko-KR', rate || 1, opts);
+  }
+
+  function speakExtra(extraKey, fallbackText, bcp47, rate, opts) {
+    const url = extraKey ? ('./audio/extra/' + encodeURIComponent(extraKey) + '.mp3') : '';
+    return playAudioUrl(url, fallbackText, bcp47 || 'ko-KR', rate || 1, opts);
+  }
+
+  const prebufferedUrls = {};
+  function prebufferAudioUrls(urls) {
+    if (!Array.isArray(urls) || typeof fetch !== 'function') return;
+    urls.slice(0, 2).forEach(function (u) {
+      if (!u || prebufferedUrls[u]) return;
+      prebufferedUrls[u] = true;
+      try {
+        fetch(u, { cache: 'force-cache' }).catch(function () {});
+      } catch (_) {}
+    });
+  }
+
+  // Subtle Web Audio feedback chimes + ascending pentatonic combo ladder + distinct haptics
   const PENTATONIC = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66, 1318.51];
 
   function playChime(kind, muted, comboStep) {
     try {
       if (navigator.vibrate && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) {
-        navigator.vibrate(kind === 'unlock' ? [10, 20, 14] : (kind === 'tick' ? 5 : 8));
+        const pattern = (kind === 'unlock' || kind === 'milestone') ? [10, 20, 14]
+          : kind === 'quizWin' ? [8, 22, 12]
+          : kind === 'quizWrong' ? [18, 16, 10]
+          : kind === 'heart' ? [8, 14]
+          : kind === 'tick' ? 5
+          : 8;
+        navigator.vibrate(pattern);
       }
     } catch (_) {}
     if (muted) return;
@@ -567,7 +774,22 @@
         return;
       }
 
-      if (kind === 'combo' || (kind === 'good' && comboStep)) {
+      if (kind === 'quizWrong') {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(240, now);
+        osc.frequency.exponentialRampToValueAtTime(185, now + 0.12);
+        gain.gain.setValueAtTime(0.04, now);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.14);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.15);
+        return;
+      }
+
+      if (kind === 'combo' || kind === 'quizWin' || (kind === 'good' && comboStep)) {
         const idx = Math.max(0, (comboStep || 1) - 1) % PENTATONIC.length;
         const freq = PENTATONIC[idx];
         const osc = audioCtx.createOscillator();
@@ -584,7 +806,7 @@
         return;
       }
 
-      const notes = kind === 'streak' ? [523.25, 659.25, 783.99, 1046.5]
+      const notes = (kind === 'streak' || kind === 'milestone') ? [523.25, 659.25, 783.99, 1046.5]
         : kind === 'unlock' ? [523.25, 783.99, 1174.66]
         : kind === 'heart' ? [587.33, 880]
         : kind === 'good' ? [523.25, 659.25]
@@ -694,6 +916,11 @@
     FSRS_W: FSRS_W,
     CHECKPOINTS: CHECKPOINTS,
     AUDIO_CACHE_NAME: AUDIO_CACHE_NAME,
+    fsrsR: fsrsR,
+    cardRetrievability: cardRetrievability,
+    isCoolingDown: isCoolingDown,
+    rankDeckByRetrievability: rankDeckByRetrievability,
+    computeMemoryForecast: computeMemoryForecast,
     fsrsReview: fsrsReview,
     gradeCardFSRS6: gradeCardFSRS6,
     previewIntervals: previewIntervals,
@@ -705,11 +932,18 @@
     computeStats: computeStats,
     exportBackup: exportBackup,
     importBackup: importBackup,
+    exportBackupFilePayload: exportBackupFilePayload,
+    importBackupPayload: importBackupPayload,
     getStageCheckpoint: getStageCheckpoint,
     setStageCheckpoint: setStageCheckpoint,
+    getEffectiveCardCheckpoint: getEffectiveCardCheckpoint,
     advanceCheckpointProgress: advanceCheckpointProgress,
     maskRomanization: maskRomanization,
+    unlockAudio: unlockAudio,
+    playAudioUrl: playAudioUrl,
+    prebufferAudioUrls: prebufferAudioUrls,
     speakKo: speakKo,
+    speakExtra: speakExtra,
     speakText: speakText,
     playChime: playChime,
     getOfflineAudioStatus: getOfflineAudioStatus,
