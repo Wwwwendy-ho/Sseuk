@@ -48,8 +48,17 @@
     function drawQuiz() {
       const q = cur.PLACEMENT_QUESTIONS[quizIdx];
       const total = cur.PLACEMENT_QUESTIONS.length;
-      const optsHtml = q.options.map(function (opt, idx) {
-        return '<button type="button" class="quiz-opt" data-qopt="' + idx + '">' + opt.label + '</button>';
+      const headOpts = q.options.slice(0, 3);
+      for (let i = headOpts.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const tmp = headOpts[i];
+        headOpts[i] = headOpts[j];
+        headOpts[j] = tmp;
+      }
+      const displayOpts = headOpts.concat(q.options.slice(3));
+      const optsHtml = displayOpts.map(function (opt) {
+        const origIdx = q.options.indexOf(opt);
+        return '<button type="button" class="quiz-opt" data-qopt="' + origIdx + '">' + opt.label + '</button>';
       }).join('');
 
       container.innerHTML =

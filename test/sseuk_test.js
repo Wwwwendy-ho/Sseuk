@@ -578,7 +578,9 @@ function startServer() {
     await page.screenshot({ path: path.join(SHOTS_DIR, '52-v16-japanese-3levels.png') });
     await page.click('[data-sel-lvl="intermediate"]');
     await page.click('[data-try-lang="ja"][data-try-lvl="intermediate"]');
+    assert.strictEqual(await page.locator('#sheet-root .drill-opt-sub').count(), 0, 'Language drill subtitles must stay hidden before answering');
     await page.click('[data-demo-opt="で"]');
+    assert((await page.locator('#sheet-root .drill-opt-sub').count()) > 0, 'Language drill subtitles should reveal after answering');
     assert((await page.textContent('#sheet-root .drill-explain')).includes('で'), 'Japanese intermediate drill should explain で');
     await page.click('[data-demo-lvl="advanced"]');
     await page.click('[data-demo-opt="お帰りになりました"]');
@@ -814,6 +816,19 @@ function startServer() {
     assert.deepStrictEqual(v28Core.starterCounts, [20, 20, 20, 20], 'All 4 starter decks should have 20 cards');
     assert.strictEqual(v28Core.restoredOk, true, 'JSON file backup round-trip failed');
     assert.strictEqual(v28Core.jamoName, 'giyeok', 'Jamo info should return giyeok for ㄱ');
+
+    // v29 Anti-Giveaway checks: poll subtitles hidden before answer & builder target hidden
+    const antiGiveaway = await page.evaluate(() => {
+      const C = window.SseukCurriculum;
+      const pollSubsHidden = Array.from(document.querySelectorAll('.poll-options .poll-sub')).every((el) => el.classList.contains('hidden'));
+      const builderResTexts = Array.from(document.querySelectorAll('[data-slot-res]')).map((el) => el.textContent.trim());
+      const buildersHidden = builderResTexts.every((t) => t === '?');
+      const q1Ko = C.PLACEMENT_QUESTIONS[0].ko;
+      return { pollSubsHidden, buildersHidden, q1Ko };
+    });
+    assert.strictEqual(antiGiveaway.pollSubsHidden, true, 'Quick Check poll subtitles must be hidden before answering');
+    assert.strictEqual(antiGiveaway.buildersHidden, true, 'Syllable Builder target slot must show ? before solving');
+    assert.strictEqual(antiGiveaway.q1Ko.includes('ㅜ'), true, 'Placement q1 should not eliminate ㅜ');
 
     // Verify extra neural MP3s in audio/extra/ return 200 OK
     for (const extraKey of ['st-ja-01', 'st-zh-01', 'st-es-01', 'st-fr-01', 'cas-s-thx']) {

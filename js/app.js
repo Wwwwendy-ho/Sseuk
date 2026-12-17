@@ -470,7 +470,7 @@
 
   function pickClozeChallenge(card, pool) {
     if (!card.ex || card.ex.indexOf(card.ko) === -1) return null;
-    const masked = card.ex.replace(card.ko, '____');
+    const masked = card.ex.split(card.ko).join('____');
     const distractors = pickSmartDistractors(card, pool, 2);
     if (distractors.length < 2) return null;
     const options = shuffleArray([card].concat(distractors));
@@ -1264,7 +1264,7 @@
             '<span class="builder-slot" data-slot-v>?</span>' +
             (hasFinal ? '<span>+</span><span class="builder-slot" data-slot-t>?</span>' : '') +
             '<span>→</span>' +
-            '<span class="builder-slot" data-slot-res>' + d.target + '</span>' +
+            '<span class="builder-slot" data-slot-res>' + (item.solved ? d.target : '?') + '</span>' +
           '</div>' +
           '<div class="builder-grid">' +
             d.consonants.map(function (ch) { return '<button type="button" class="builder-tile" data-bl="' + ch + '">' + ch + '</button>'; }).join('') +
@@ -1279,6 +1279,7 @@
         const resEl = slide.querySelector('[data-slot-res]');
         if (built === d.target) {
           item.solved = true;
+          resEl.textContent = d.target;
           resEl.classList.add('done');
           applyQuizOutcome(null, true, 'read');
           F.playChime('quizWin', state.muted, comboCount);
@@ -1335,14 +1336,25 @@
 
     if (item.type === 'poll') {
       const p = item.poll;
+      if (!item.pollOrder) {
+        item.pollOrder = Math.random() < 0.5 ? ['a', 'b'] : ['b', 'a'];
+      }
+      const subHiddenCls = item.answered ? '' : ' hidden';
+      const pollBtnsHtml = item.pollOrder.map(function (key) {
+        const opt = p[key];
+        const cls = item.answered
+          ? (key === p.answer ? 'correct' : (item.answered === key ? 'wrong' : ''))
+          : '';
+        return '<button type="button" class="poll-btn ' + cls + '" data-choice="' + key + '">' +
+          '<span class="poll-ko">' + opt.ko + '</span>' +
+          '<span class="poll-sub' + subHiddenCls + '">' + opt.sub + '</span>' +
+        '</button>';
+      }).join('');
       slide.innerHTML =
         '<div class="poll-card">' +
           '<span class="stage-eyebrow">Quick Check</span>' +
           '<div class="en-gloss">' + p.prompt + '</div>' +
-          '<div class="poll-options">' +
-            '<button type="button" class="poll-btn" data-choice="a"><span class="poll-ko">' + p.a.ko + '</span><span class="poll-sub">' + p.a.sub + '</span></button>' +
-            '<button type="button" class="poll-btn" data-choice="b"><span class="poll-ko">' + p.b.ko + '</span><span class="poll-sub">' + p.b.sub + '</span></button>' +
-          '</div>' +
+          '<div class="poll-options">' + pollBtnsHtml + '</div>' +
         '</div>';
 
       slide.querySelectorAll('.poll-btn').forEach(function (btn) {
@@ -1352,6 +1364,7 @@
           item.answered = choice;
           const isCorrect = choice === p.answer;
           btn.classList.add(isCorrect ? 'correct' : 'wrong');
+          slide.querySelectorAll('.poll-sub').forEach(function (s) { s.classList.remove('hidden'); });
           state.pollStats = state.pollStats || { right: 0, total: 0 };
           state.pollStats.total += 1;
           recordFlowResult(isCorrect);
@@ -1451,11 +1464,12 @@
           b.addEventListener('click', function () { item.pickedR = b.getAttribute('data-ld-r'); checkCompose(); });
         });
       } else {
-        const optsHtml = dr.options.map(function (o) {
+        if (!item.shuffledOptions) item.shuffledOptions = shuffleArray(dr.options);
+        const optsHtml = item.shuffledOptions.map(function (o) {
           const cls = item.answered ? (o.label === dr.answer ? 'ok' : (item.answered === o.label ? 'bad' : '')) : '';
           return '<button type="button" class="choice-row ' + cls + '" data-ld-opt="' + escapeHtml(o.label) + '">' +
             '<span>' + escapeHtml(o.label) + '</span>' +
-            (o.sub ? '<span class="drill-opt-sub">' + escapeHtml(o.sub) + '</span>' : '') +
+            ((item.answered && o.sub) ? '<span class="drill-opt-sub">' + escapeHtml(o.sub) + '</span>' : '') +
           '</button>';
         }).join('');
         slide.innerHTML =
@@ -2117,6 +2131,7 @@
     let pickedL = '';
     let pickedR = '';
     let pickedChoice = '';
+    let demoShuffledOpts = {};
 
     function renderDemo() {
       const lv = L.getLevelFeature(lang.id, curLevel);
@@ -2150,14 +2165,15 @@
           '</div>' +
           '<div class="drill-explain">' + (solved ? ('✓ ' + escapeHtml(dr.explain)) : '') + '</div>';
       } else {
+        if (!demoShuffledOpts[curLevel]) demoShuffledOpts[curLevel] = shuffleArray(dr.options);
         bodyHtml =
           '<div class="poll-prompt">' + escapeHtml(dr.prompt) + '</div>' +
           '<div class="choice-stack">' +
-            dr.options.map(function (o) {
+            demoShuffledOpts[curLevel].map(function (o) {
               const cls = pickedChoice ? (o.label === dr.answer ? 'ok' : (pickedChoice === o.label ? 'bad' : '')) : '';
               return '<button type="button" class="choice-row ' + cls + '" data-demo-opt="' + escapeHtml(o.label) + '">' +
                 '<span>' + escapeHtml(o.label) + '</span>' +
-                (o.sub ? '<span class="drill-opt-sub">' + escapeHtml(o.sub) + '</span>' : '') +
+                ((pickedChoice && o.sub) ? '<span class="drill-opt-sub">' + escapeHtml(o.sub) + '</span>' : '') +
               '</button>';
             }).join('') +
           '</div>' +

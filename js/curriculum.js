@@ -483,7 +483,7 @@
     {
       id: 'q1',
       prompt: 'Which vowel sounds like "ah"?',
-      ko: 'ㅏ vs ㅓ',
+      ko: 'ㅏ · ㅓ · ㅜ',
       options: [
         { label: 'ㅏ', correct: true },
         { label: 'ㅓ', correct: false },
