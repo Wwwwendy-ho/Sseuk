@@ -1032,12 +1032,11 @@
   function buildFrontHint(card, cpLevel, isAnki) {
     if (card && card.isCustom) {
       return {
-        rom: card.rom || '',
+        rom: '',
         prompt: isAnki ? 'Tap card or Show Answer' : 'Tap anywhere to reveal'
       };
     }
-    if (cpLevel === 1) return { rom: card.rom, prompt: isAnki ? 'Tap card or Show Answer' : 'Tap anywhere to reveal' };
-    if (cpLevel === 2) return { rom: F.maskRomanization(card.rom), prompt: isAnki ? 'Tap card or Show Answer' : 'Tap anywhere to reveal' };
+    if (cpLevel <= 2) return { rom: '', prompt: isAnki ? 'Tap card or Show Answer' : 'Tap anywhere to reveal' };
     if (cpLevel === 3) return { rom: '', prompt: isAnki ? 'Read aloud, then Show Answer' : 'Read aloud, then tap' };
     return { rom: '', prompt: isAnki ? 'Solo reading · Show Answer' : 'Tap to check' };
   }
@@ -1048,6 +1047,7 @@
       return (
         (cloze.hasCloze ? '<div class="ex-ko">' + cloze.revealed + '</div>' : '') +
         '<div class="en-gloss">' + escapeHtml(card.en) + '</div>' +
+        (card.rom ? '<div class="ex-en">' + escapeHtml(card.rom) + '</div>' : '') +
         (card.ex ? '<div class="ex-en">' + escapeHtml(card.ex) + '</div>' : '') +
         (card.tip ? '<div class="tip-line">' + escapeHtml(card.tip) + '</div>' : '')
       );
@@ -1065,7 +1065,7 @@
     if (cpLevel === 1) {
       return (
         '<div class="en-gloss">' + card.en + '</div>' +
-        (soundBracket ? '<div class="ex-en">' + soundBracket + '</div>' : '') +
+        '<div class="ex-en">' + (soundBracket ? soundBracket + ' · ' : '') + card.rom + '</div>' +
         (card.ex ? '<div class="ex-ko">' + card.ex + '</div>' : '') +
         (card.exEn ? '<div class="ex-en">' + card.exEn + '</div>' : '') +
         (card.tip ? '<div class="tip-line">' + card.tip + '</div>' : '')

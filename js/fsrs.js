@@ -225,8 +225,8 @@
   }
 
   const CHECKPOINTS = [
-    { level: 1, name: 'Guided', desc: 'Hangul + full pronunciation + full tips', cardsToAdvance: 6 },
-    { level: 2, name: 'Light Hints', desc: 'Hangul + masked sound hint (g···); full gloss on tap', cardsToAdvance: 6 },
+    { level: 1, name: 'Guided', desc: 'Clean Korean front; tap for full pronunciation, example & tips', cardsToAdvance: 6 },
+    { level: 2, name: 'Light Hints', desc: 'Clean Korean front; tap for sound, example & translation', cardsToAdvance: 6 },
     { level: 3, name: 'Pure Hangul', desc: 'Korean only on front; tap to reveal meaning & sound', cardsToAdvance: 6 },
     { level: 4, name: 'Solo Reading', desc: 'Raw Korean immersion; concise meaning check only', cardsToAdvance: 0 }
   ];

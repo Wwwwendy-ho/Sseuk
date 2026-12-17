@@ -829,6 +829,7 @@ function startServer() {
     assert.strictEqual(antiGiveaway.pollSubsHidden, true, 'Quick Check poll subtitles must be hidden before answering');
     assert.strictEqual(antiGiveaway.buildersHidden, true, 'Syllable Builder target slot must show ? before solving');
     assert.strictEqual(antiGiveaway.q1Ko.includes('ㅜ'), true, 'Placement q1 should not eliminate ㅜ');
+    assert.strictEqual(await page.locator('.rom-hint').count(), 0, 'Unrevealed cards must never show .rom-hint bottom text');
 
     // Verify extra neural MP3s in audio/extra/ return 200 OK
     for (const extraKey of ['st-ja-01', 'st-zh-01', 'st-es-01', 'st-fr-01', 'cas-s-thx']) {
